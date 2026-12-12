@@ -5,7 +5,6 @@ import {
   Button,
   Paper,
   Typography,
-  TextField,
   MenuItem,
   FormControl,
   InputLabel,
@@ -17,8 +16,9 @@ import {
 } from '@mui/material';
 import { RootState, AppDispatch } from '../../store';
 import { fetchUsers } from '../../store/slices/userSlice';
-import { fetchLoans, transferLoans } from '../../store/slices/loanSlice';
-import { User, Loan, LoanTransferDto } from '../../types';
+import { fetchLoans } from '../../store/slices/loanSlice';
+import { User, Loan } from '../../types';
+import api from '../../services/api';
 
 const LoanTransfer: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
@@ -49,12 +49,13 @@ const LoanTransfer: React.FC = () => {
 
   const handleTransfer = async () => {
     if (sourceUser && targetUser && selectedLoans.length > 0) {
-      const transferData: LoanTransferDto = {
-        sourceUsername: sourceUser,
-        targetUsername: targetUser,
+      const transferData = {
+        fromUsername: sourceUser,
+        toUsername: targetUser,
         loanIds: selectedLoans,
       };
-      await dispatch(transferLoans(transferData));
+      await api.post('/loans/transfer', transferData);
+      dispatch(fetchLoans());
       setSourceUser('');
       setTargetUser('');
       setSelectedLoans([]);
@@ -69,7 +70,7 @@ const LoanTransfer: React.FC = () => {
 
   if (loading) {
     return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="80vh">
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
         <CircularProgress />
       </Box>
     );
@@ -82,7 +83,7 @@ const LoanTransfer: React.FC = () => {
       </Typography>
 
       <Paper sx={{ p: 3 }}>
-        <Box display="flex" flexDirection="column" gap={3}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <FormControl fullWidth>
             <InputLabel>Source User</InputLabel>
             <Select
