@@ -11,8 +11,3 @@ export const store = configureStore({
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
-
-// Add type for useDispatch
-declare module 'react-redux' {
-  interface DefaultRootState extends RootState {}
-} 
