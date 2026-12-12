@@ -4,7 +4,7 @@ Use this React and TypeScript app to browse users and loans, see who is out of o
 
 ## Run locally
 
-Start the Spring Boot API on port 8080. With Node.js 22 and npm installed, open PowerShell in this folder. Run `npm.cmd ci` on first setup or after the lockfile changes.
+Start the Spring Boot API on port 8080. With Node.js 22.13+ or 26 and npm installed, open PowerShell in this folder. Run `npm.cmd ci` on first setup or after the lockfile changes.
 
 ```powershell
 npm.cmd ci
@@ -28,4 +28,4 @@ With the Python service running, ask **How many loans does ALEX have?** A fresh 
 - [App.tsx](src/App.tsx) defines the routes. The [loan transfer component](src/pages/LoanTransfer/index.tsx) has no route in the current app.
 - [api.ts](src/services/api.ts) sets the Axios base URL to `http://localhost:8080/api`. If records fail to load, check [the user count](http://localhost:8080/api/users/count).
 - [ChatbotWidget.tsx](src/components/ChatbotWidget.tsx) posts JSON to `http://localhost:8000/api/v1/process`, reads plain text, and refreshes both Redux lists after a successful response. If only chat fails, check [chatbot health](http://localhost:8000/health).
-- [vite.config.ts](vite.config.ts) sets the ports and build output. Run `npm.cmd run lint` for ESLint and `npm.cmd run build` for TypeScript checks and a build in `build/`. The config selects Terser, which is missing from the current installation. If Vite reports a missing minifier, install it with `npm.cmd install --save-dev terser`. Stop the dev server before running `npm.cmd run preview -- --host localhost` because both use port 3001.
+- [vite.config.ts](vite.config.ts) sets the ports and build output. Run `npm.cmd run lint` for ESLint and `npm.cmd run build` for TypeScript checks and a build in `build/`. Vite uses Terser to minify the production bundle. Stop the dev server before running `npm.cmd run preview -- --host localhost` because both use port 3001.
