@@ -21,7 +21,7 @@ Open [the dashboard](http://localhost:3001/). Use `localhost` because the backen
 | `/users` and `/users/:id` | Find ALEX and open the user record to check OOO status. |
 | `/loans` and `/loans/:id` | Look for the OOO marker next to an assigned user and open a loan. |
 
-With the Python service running, ask **How many loans does ALEX have?** A fresh database has two. The widget displays the conversation locally and sends only the latest message. Include the username in each request.
+With the Python service running, ask **How many loans does ALEX have?** A fresh database has two. Follow up with **Is he out of office?** The widget sends your message and a session ID. The chatbot remembers the last 10 exchanges. Use **New Chat** to forget the conversation and cancel any pending transfer. See [conversation memory](../loan-user-agentic-python-service/README.md#follow-up-questions-and-new-chat).
 
 ## Where to make changes
 
