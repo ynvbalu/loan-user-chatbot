@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { 
   Box, 
@@ -18,7 +18,6 @@ import { UpdateUserDto } from '../../types';
 
 const UserDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
   const { selectedUser: user, loading } = useSelector((state: RootState) => state.users);
   const [isEditing, setIsEditing] = useState(false);
@@ -68,7 +67,7 @@ const UserDetail: React.FC = () => {
 
   if (loading) {
     return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="80vh">
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
         <CircularProgress />
       </Box>
     );
@@ -80,7 +79,7 @@ const UserDetail: React.FC = () => {
 
   return (
     <Box>
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Typography variant="h4">User Details</Typography>
         <Button 
           variant="contained" 
@@ -94,7 +93,7 @@ const UserDetail: React.FC = () => {
         {isEditing ? (
           <form onSubmit={handleSubmit}>
             <Grid container spacing={3}>
-              <Grid item xs={12} sm={6}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
                   label="Username"
@@ -104,7 +103,7 @@ const UserDetail: React.FC = () => {
                   required
                 />
               </Grid>
-              <Grid item xs={12} sm={6}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
                   label="First Name"
@@ -114,7 +113,7 @@ const UserDetail: React.FC = () => {
                   required
                 />
               </Grid>
-              <Grid item xs={12} sm={6}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
                   label="Last Name"
@@ -124,7 +123,7 @@ const UserDetail: React.FC = () => {
                   required
                 />
               </Grid>
-              <Grid item xs={12} sm={6}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
                   label="Email"
@@ -135,7 +134,7 @@ const UserDetail: React.FC = () => {
                   required
                 />
               </Grid>
-              <Grid item xs={12} sm={6}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
                   label="Phone Number"
@@ -144,7 +143,7 @@ const UserDetail: React.FC = () => {
                   onChange={handleInputChange}
                 />
               </Grid>
-              <Grid item xs={12}>
+              <Grid size={{ xs: 12 }}>
                 <FormControlLabel
                   control={
                     <Switch
@@ -156,8 +155,8 @@ const UserDetail: React.FC = () => {
                   label="Out of Office"
                 />
               </Grid>
-              <Grid item xs={12}>
-                <Box display="flex" gap={2}>
+              <Grid size={{ xs: 12 }}>
+                <Box sx={{ display: 'flex', gap: 2 }}>
                   <Button type="submit" variant="contained" color="primary">
                     Save Changes
                   </Button>
