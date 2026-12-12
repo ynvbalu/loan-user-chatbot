@@ -1,6 +1,5 @@
 from fastapi import APIRouter, HTTPException
 import logging
-import traceback
 from src.core.models import UserInput, LoanTransferResponse, UserCountResponse
 from src.core.agent import create_agent
 from fastapi.responses import PlainTextResponse
@@ -74,22 +73,17 @@ async def process_input(user_input: UserInput) -> str:
     try:
         logger.info(f"Processing input: {user_input.text}")
         result = await agent_executor.ainvoke({"input": user_input.text})
-        logger.info(f"Agent result: {result}")
-        
-        # Extract just the output message from the result
-        if isinstance(result, dict) and "output" in result:
-            return result["output"]
-        elif isinstance(result, dict) and "message" in result:
-            return result["message"]
-        elif isinstance(result, str):
-            return result
-        else:
-            return str(result)
-            
-    except Exception as e:
-        logger.error(f"Error processing input: {str(e)}")
-        logger.error(f"Full traceback: {traceback.format_exc()}")
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        ) 
+    except Exception as exc:
+        logger.exception("Chat processing failed")
+        raise HTTPException(status_code=500, detail="Chat processing failed.") from exc
+
+    answer = (result.get("output") or result.get("message")) if isinstance(result, dict) else result
+    if isinstance(answer, str) and answer.strip():
+        return answer.strip()
+
+    # A tool may already have changed data. Show its result without replaying the request.
+    if isinstance(result, dict):
+        for action, observation in reversed(result.get("intermediate_steps", [])):
+            if action.tool != "_Exception" and isinstance(observation, str) and observation.strip():
+                return observation.strip()
+    raise HTTPException(status_code=502, detail="The assistant returned no answer.")
