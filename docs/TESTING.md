@@ -1,0 +1,51 @@
+# Browser tests on Windows
+
+Run from the repository root in PowerShell. Complete the [first-run setup](../README.md#first-run-on-windows) through dependency installation. The E2E runner uses the service's Python 3.11 virtual environment, Maven, JDK 21, Node, npm and installed Microsoft Edge. You can leave your regular app open.
+
+```powershell
+.\Run-E2E-Tests.cmd
+```
+
+The first run installs the separate [Playwright package](../e2e/package.json) using its lockfile. Reinstall with `npm.cmd --prefix e2e ci` after a lockfile change. The default exercises the Mistral client with scripted responses. No provider key or paid call is needed. Package installation, Maven dependencies and the first OpenAI tokenizer download may require network access.
+
+## Useful commands
+
+```powershell
+# Watch the tests or run one matching scenario.
+.\Run-E2E-Tests.cmd --headed
+.\Run-E2E-Tests.cmd -g "confirmation moves"
+
+# Run the same suite with the OpenAI client.
+$env:E2E_PROVIDER = 'openai'
+.\Run-E2E-Tests.cmd
+$env:E2E_PROVIDER = 'mistral'
+
+# View the latest HTML report.
+npm.cmd --prefix e2e run report
+```
+
+If Edge is unavailable, set `$env:E2E_BROWSER = 'chrome'` for installed Chrome. Use one worker and one run at a time because scenarios share the disposable seed data. A new browser context isolates each conversation. Each run replaces the previous report.
+
+## What runs
+
+| Component | Loopback port | Behavior |
+| --- | --- | --- |
+| React | 13001 | Vite builds into a separate cache directory and serves a preview with the test API addresses. |
+| FastAPI | 18000 | Runs the real LangChain executor, memory, approval handling and Python tools. |
+| Spring Boot | 18080 | Uses a separate in-memory H2 database with four users and eight loans. |
+
+[Playwright configuration](../e2e/playwright.config.ts) starts the three processes via [serve.py](../e2e/serve.py) and stops them at the end. It refuses to reuse a running service. Keep these ports free. Startup logs are in `e2e/backend.log` and `e2e/ui.log`. Failed mocked runs capture screenshots and traces under `e2e/test-results/`. Keep artifacts private since traces can include session IDs and request content.
+
+The [model stub](../e2e/model_stub.py) intercepts the SDK's HTTP transport for streamed tool calls and field extraction. No browser or Spring business response is fabricated. The lost-response scenario intentionally aborts a browser request. The [suite](../e2e/tests/chatbot.spec.ts) checks the rendered dashboard, empty input, user and loan lookups, follow-ups, refresh, session separation, reset, history limits, cancellations, status changes and single-use transfers. The history tests count prior user messages in the outgoing prompt. Transfer tests check loan IDs directly against Spring. The scripted model exercises application behavior without measuring a real model's reasoning quality.
+
+## Optional live smoke check
+
+The [live test](../e2e/tests/live.spec.ts) sends three read-only questions about synthetic data. It can incur charges. Supply only the chosen provider's key through a private process environment (`OPENAI_API_KEY` or `MISTRAL_API_KEY`). The E2E runner skips the service's `.env` file and disables live traces and screenshots.
+
+```powershell
+$env:E2E_PROVIDER = 'mistral'
+$env:E2E_LIVE = '1'
+try { .\Run-E2E-Tests.cmd } finally { Remove-Item Env:E2E_LIVE }
+```
+
+Keep the [Python, Java and frontend checks](../AGENTS.md#windows-verification) alongside these tests. They cover error paths and exact token boundaries that are easier to exercise below the browser layer.
