@@ -1,48 +1,28 @@
-from langchain.agents import AgentExecutor
-from langchain_core.agents import AgentActionMessageLog, AgentFinish
+from langchain_classic.agents import AgentExecutor
+from langchain_classic.agents.format_scratchpad.tools import format_to_tool_messages
+from langchain_classic.agents.output_parsers.tools import parse_ai_message_to_tool_action
+from langchain_core.agents import AgentFinish
 from langchain_core.exceptions import OutputParserException
-from langchain_core.messages import ToolMessage
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.utils.function_calling import convert_to_openai_tool
-from langchain.prompts import (MessagesPlaceholder, HumanMessagePromptTemplate,
+from langchain_core.prompts import (MessagesPlaceholder, HumanMessagePromptTemplate,
                                ChatPromptTemplate, SystemMessagePromptTemplate)
 import logging
-import json
 from .tools import transfer_loan, get_user_count, check_user_ooo, check_user_loans, set_user_ooo, llm
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
-def _tool_messages(steps):
-    """Pair each tool result with the assistant call that requested it."""
-    messages = []
-    for action, result in steps:
-        if isinstance(action, AgentActionMessageLog):
-            request = action.message_log[0]
-            call = request.additional_kwargs["tool_calls"][0]
-            messages.extend([request, ToolMessage(content=str(result), tool_call_id=call["id"])])
-    return messages
-
-
 def _parse_reply(message):
-    calls = message.additional_kwargs.get("tool_calls")
-    if not calls:
-        return AgentFinish(return_values={"output": message.content}, log=message.content)
-    if len(calls) != 1:
+    # Streamed replies store parsed calls on AIMessage.tool_calls.
+    if message.invalid_tool_calls:
+        raise OutputParserException("Invalid tool arguments")
+    reply = parse_ai_message_to_tool_action(message)
+    if isinstance(reply, AgentFinish):
+        return AgentFinish(return_values={"output": message.text.strip()}, log=message.text)
+    if len(reply) != 1:
         raise OutputParserException("Expected one tool call at a time")
-    function = calls[0]["function"]
-    try:
-        args = json.loads(function["arguments"] or "{}")
-    except json.JSONDecodeError as exc:
-        raise OutputParserException("Invalid tool arguments") from exc
-    if not isinstance(args, dict):
-        raise OutputParserException("Expected a tool argument object")
-    return AgentActionMessageLog(
-        tool=function["name"],
-        tool_input=args.get("__arg1", args),
-        log=f"Calling {function['name']}",
-        message_log=[message],
-    )
+    return reply[0]
 
 
 def create_agent():
@@ -128,7 +108,7 @@ def create_agent():
     # Keep status checks and dependent transfers sequential.
     agent = (
         RunnablePassthrough.assign(
-            agent_scratchpad=lambda data: _tool_messages(data["intermediate_steps"])
+            agent_scratchpad=lambda data: format_to_tool_messages(data["intermediate_steps"])
         )
         | chat_prompt
         | llm.bind(tools=[convert_to_openai_tool(t) for t in tools_list], parallel_tool_calls=False)
@@ -141,8 +121,7 @@ def create_agent():
         tools=tools_list,
         handle_parsing_errors=True,
         max_iterations=3,
-        verbose=True,
-        return_direct=True
+        return_intermediate_steps=True,
     )
     logger.debug(f"AgentExecutor created: {agent_executor}")
 
