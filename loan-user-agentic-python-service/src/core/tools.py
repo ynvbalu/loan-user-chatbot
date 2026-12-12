@@ -2,6 +2,8 @@ from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
 from urllib.parse import quote
 import requests
+import re
+from src.core.memory import Transfer, current_turn
 import json
 import logging
 import sys
@@ -26,13 +28,14 @@ logger.debug(f"OpenAI model initialized with model={OPENAI_MODEL}, temperature={
 
 class TransferLoanTool(BaseTool):
     name: str = "transfer_loan"
+    return_direct: bool = True
     description: str = """Transfer loans between users. The input can be in natural language.
     Examples:
     - "Transfer loans from user1 to user2"
     - "Move user1's loans to user2"
     - "Send funds from user1 to user2"
     - "Give user1's loans to user2"
-    - "Transfer loan IDs 1,2,3 from user1 to user2"
+    This tool only supports all loans. For specific loan IDs, direct the user to the API.
     The tool will understand the request and make the transfer.
     IMPORTANT: The transfer will only proceed if the source user (user1) is confirmed to be OOO."""
 
@@ -68,34 +71,62 @@ class TransferLoanTool(BaseTool):
                 logger.warning("Missing username(s) in extraction")
                 return "Could not identify both source and destination users. Please try rephrasing."
             
-            # Use the exact source from the transfer, without asking the model to parse it again.
-            source = quote(from_username, safe="")
-            status = requests.get(f"{BASE_API_URL}/api/users/username/{source}/ooo", timeout=10)
-            status.raise_for_status()
-            if status.json() is not True:
-                return f"Cannot transfer loans: {from_username} is not confirmed to be out of office."
+            if from_username == to_username:
+                return "Please specify two different usernames."
 
-            loans = requests.get(f"{BASE_API_URL}/api/loans/username/{source}/has-loans", timeout=10)
-            loans.raise_for_status()
-            if loans.json().get("hasLoans") is not True:
-                return f"Cannot transfer loans: User '{from_username}' has no loans to transfer."
-
-            response = requests.post(
-                LOAN_TRANSFER_API_URL,
-                json={
-                    "fromUsername": from_username,
-                    "toUsername": to_username,
-                    "requireSourceOoo": True,
-                },
-                timeout=10,
+            turn = current_turn.get()
+            original = turn.text if turn else input_str
+            # Only a fully specified command can proceed without a second turn.
+            explicit = re.fullmatch(
+                rf"(?:please\s+)?(?:transfer|move|reassign)\s+(?:all\s+)?(?:the\s+)?loans\s+"
+                rf"from\s+{re.escape(from_username)}\s+to\s+{re.escape(to_username)}[.!]?",
+                original.strip(), re.IGNORECASE,
             )
-            if response.status_code in (404, 409):
-                return f"Cannot transfer loans: {response.json()['message']}"
-            response.raise_for_status()
-            return f"Successfully transferred loans from {from_username} to {to_username}"
-        except Exception as e:
-            logger.error(f"Error in transfer_loan: {str(e)}", exc_info=True)
-            return f"Failed to transfer loans: {str(e)}"
+            if not explicit:
+                if turn is None:
+                    return "Please specify both usernames: transfer all loans from SOURCE to DESTINATION."
+                turn.proposal = Transfer(from_username, to_username)
+                return (f"Transfer all loans from {from_username} to {to_username}? "
+                        "Reply Yes to confirm or No to cancel.")
+            return execute_transfer(from_username, to_username)
+        except Exception:
+            logger.exception("Transfer request could not be interpreted")
+            return "Could not understand the transfer. Please specify both usernames."
+
+
+def execute_transfer(from_username: str, to_username: str) -> str:
+    """Check current data at execution time, including after a confirmation."""
+    try:
+        # Use the exact source from the transfer, without asking the model to parse it again.
+        source = quote(from_username, safe="")
+        status = requests.get(f"{BASE_API_URL}/api/users/username/{source}/ooo", timeout=10)
+        status.raise_for_status()
+        if status.json() is not True:
+            return f"Cannot transfer loans: {from_username} is not confirmed to be out of office."
+
+        loans = requests.get(f"{BASE_API_URL}/api/loans/username/{source}/has-loans", timeout=10)
+        loans.raise_for_status()
+        if loans.json().get("hasLoans") is not True:
+            return f"Cannot transfer loans: User '{from_username}' has no loans to transfer."
+
+        response = requests.post(
+            LOAN_TRANSFER_API_URL,
+            json={
+                "fromUsername": from_username,
+                "toUsername": to_username,
+                "requireSourceOoo": True,
+            },
+            timeout=10,
+        )
+        if response.status_code in (404, 409):
+            return f"Cannot transfer loans: {response.json()['message']}"
+        response.raise_for_status()
+        return f"Successfully transferred loans from {from_username} to {to_username}"
+
+    except Exception:
+        logger.exception("Transfer failed")
+        return "Failed to transfer loans. Check both users' assignments before retrying."
+
 
 class GetUserCountTool(BaseTool):
     name: str = "get_user_count"
