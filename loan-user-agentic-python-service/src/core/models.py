@@ -1,10 +1,14 @@
+from uuid import UUID
 from pydantic import BaseModel, Field
 from typing import Dict, Any, Optional, Union
 
 class UserInput(BaseModel):
     """Input model for processing natural language requests."""
+    session_id: UUID | None = Field(default=None, description="Reuse a UUID for follow-up messages")
     text: str = Field(
         ...,
+        min_length=1,
+        max_length=4000,
         description="The natural language text to process",
         example="Transfer loans from user1 to user2"
     )
