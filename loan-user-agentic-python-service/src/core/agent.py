@@ -1,0 +1,150 @@
+from langchain.agents import AgentExecutor
+from langchain_core.agents import AgentActionMessageLog, AgentFinish
+from langchain_core.exceptions import OutputParserException
+from langchain_core.messages import ToolMessage
+from langchain_core.runnables import RunnablePassthrough
+from langchain_core.utils.function_calling import convert_to_openai_tool
+from langchain.prompts import (MessagesPlaceholder, HumanMessagePromptTemplate,
+                               ChatPromptTemplate, SystemMessagePromptTemplate)
+import logging
+import json
+from .tools import transfer_loan, get_user_count, check_user_ooo, check_user_loans, set_user_ooo, llm
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
+
+def _tool_messages(steps):
+    """Pair each tool result with the assistant call that requested it."""
+    messages = []
+    for action, result in steps:
+        if isinstance(action, AgentActionMessageLog):
+            request = action.message_log[0]
+            call = request.additional_kwargs["tool_calls"][0]
+            messages.extend([request, ToolMessage(content=str(result), tool_call_id=call["id"])])
+    return messages
+
+
+def _parse_reply(message):
+    calls = message.additional_kwargs.get("tool_calls")
+    if not calls:
+        return AgentFinish(return_values={"output": message.content}, log=message.content)
+    if len(calls) != 1:
+        raise OutputParserException("Expected one tool call at a time")
+    function = calls[0]["function"]
+    try:
+        args = json.loads(function["arguments"] or "{}")
+    except json.JSONDecodeError as exc:
+        raise OutputParserException("Invalid tool arguments") from exc
+    if not isinstance(args, dict):
+        raise OutputParserException("Expected a tool argument object")
+    return AgentActionMessageLog(
+        tool=function["name"],
+        tool_input=args.get("__arg1", args),
+        log=f"Calling {function['name']}",
+        message_log=[message],
+    )
+
+
+def create_agent():
+    """Create and configure the LangChain agent."""
+    logger.debug("Starting agent creation process")
+    
+    logger.debug("Setting up agent prompt...")
+    system_message = SystemMessagePromptTemplate.from_template(
+        """You are a helpful assistant that helps with loan transfers and user information. 
+        You can understand natural language requests for:
+        1. Transferring loans between users
+        2. Getting information about users
+        3. Checking if users are Out of Office (OOO)
+        4. Checking if users have loans
+        5. Setting users' OOO status
+        
+        For loan transfers, you MUST follow these rules:
+        1. ALWAYS check if the source user (user1) is OOO before proceeding with any transfer
+        2. Only proceed with the transfer if the source user is confirmed to be OOO
+        3. If the source user is not OOO, explain why the transfer cannot proceed
+        4. Consider the following scenarios:
+           - If user1 is OOO: Proceed with transfer to user2
+           - If user1 is not OOO: Reject the transfer and explain why
+           - If OOO status is unclear: Ask for clarification
+        
+        You can understand various ways of expressing transfer requests, such as:
+        - "Transfer loans from user1 to user2"
+        - "Move user1's loans to user2"
+        - "Send funds from user1 to user2"
+        - "Give user1's loans to user2"
+        
+        For user information, you can handle questions like:
+        - "How many users are there?"
+        - "What's the total number of users?"
+        - "Get me the user count"
+        - "Count of users"
+        
+        For OOO status checks, you can handle questions like:
+        - "Is user1 OOO?"
+        - "Check if user1 is out of office"
+        - "Is user1 available?"
+        - "Get OOO status for user1"
+
+        For setting OOO status, you can handle requests like:
+        - "Set user1 as OOO"
+        - "Mark user1 as out of office"
+        - "Update user1's OOO status to true"
+        - "Change user1's availability to out of office"
+
+        For loan checks, you can handle questions like:
+        - "Does user1 have any loans?"
+        - "Check if user1 has loans"
+        - "How many loans does user1 have?"
+        - "Get loan count for user1"
+        
+        When processing transfer requests:
+        1. First check the OOO status of the source user
+        2. Only proceed with the transfer if OOO status is confirmed
+        3. Provide clear explanations for your decisions
+        4. Handle edge cases gracefully
+        
+        DO NOT try to format or modify the input text. Pass it directly to the appropriate tool.
+        The tools will handle understanding the request and providing the information."""
+    )
+    logger.debug(f"System message template created: {system_message}")
+
+    human_message = HumanMessagePromptTemplate.from_template("{input}")
+    logger.debug(f"Human message template created: {human_message}")
+
+    agent_scratchpad = MessagesPlaceholder(variable_name="agent_scratchpad")
+    logger.debug(f"Agent scratchpad placeholder created: {agent_scratchpad}")
+
+    chat_prompt = ChatPromptTemplate.from_messages([
+        system_message,
+        human_message,
+        agent_scratchpad
+    ])
+    logger.debug(f"Chat prompt template created: {chat_prompt}")
+
+    tools_list = [transfer_loan, get_user_count, check_user_ooo, check_user_loans, set_user_ooo]
+    logger.debug(f"Tools initialized: {[tool.name for tool in tools_list]}")
+
+    # Keep status checks and dependent transfers sequential.
+    agent = (
+        RunnablePassthrough.assign(
+            agent_scratchpad=lambda data: _tool_messages(data["intermediate_steps"])
+        )
+        | chat_prompt
+        | llm.bind(tools=[convert_to_openai_tool(t) for t in tools_list], parallel_tool_calls=False)
+        | _parse_reply
+    )
+
+    logger.debug("Creating AgentExecutor...")
+    agent_executor = AgentExecutor(
+        agent=agent,
+        tools=tools_list,
+        handle_parsing_errors=True,
+        max_iterations=3,
+        verbose=True,
+        return_direct=True
+    )
+    logger.debug(f"AgentExecutor created: {agent_executor}")
+
+    logger.info("Agent creation completed successfully")
+    return agent_executor 
