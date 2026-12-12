@@ -12,8 +12,8 @@ BASE_API_URL="http://localhost:8080"
 LOAN_TRANSFER_API_URL = f"{BASE_API_URL}/api/loans/transfer"
 
 # OpenAI Settings
-OPENAI_MODEL = "gpt-3.5-turbo-1106"
-OPENAI_TEMPERATURE = 0
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5.6-terra")
+OPENAI_TEMPERATURE = 1
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
 if not OPENAI_API_KEY:

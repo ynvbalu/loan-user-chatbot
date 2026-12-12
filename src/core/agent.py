@@ -1,13 +1,49 @@
 from langchain.agents import AgentExecutor
-from langchain.agents.openai_functions_agent.base import OpenAIFunctionsAgent
+from langchain_core.agents import AgentActionMessageLog, AgentFinish
+from langchain_core.exceptions import OutputParserException
+from langchain_core.messages import ToolMessage
+from langchain_core.runnables import RunnablePassthrough
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain.prompts import (MessagesPlaceholder, HumanMessagePromptTemplate,
                                ChatPromptTemplate, SystemMessagePromptTemplate)
 import logging
-import sys
+import json
 from .tools import transfer_loan, get_user_count, check_user_ooo, check_user_loans, set_user_ooo, llm
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
+
+def _tool_messages(steps):
+    """Pair each tool result with the assistant call that requested it."""
+    messages = []
+    for action, result in steps:
+        if isinstance(action, AgentActionMessageLog):
+            request = action.message_log[0]
+            call = request.additional_kwargs["tool_calls"][0]
+            messages.extend([request, ToolMessage(content=str(result), tool_call_id=call["id"])])
+    return messages
+
+
+def _parse_reply(message):
+    calls = message.additional_kwargs.get("tool_calls")
+    if not calls:
+        return AgentFinish(return_values={"output": message.content}, log=message.content)
+    if len(calls) != 1:
+        raise OutputParserException("Expected one tool call at a time")
+    function = calls[0]["function"]
+    try:
+        args = json.loads(function["arguments"] or "{}")
+    except json.JSONDecodeError as exc:
+        raise OutputParserException("Invalid tool arguments") from exc
+    if not isinstance(args, dict):
+        raise OutputParserException("Expected a tool argument object")
+    return AgentActionMessageLog(
+        tool=function["name"],
+        tool_input=args.get("__arg1", args),
+        log=f"Calling {function['name']}",
+        message_log=[message],
+    )
+
 
 def create_agent():
     """Create and configure the LangChain agent."""
@@ -89,13 +125,15 @@ def create_agent():
     tools_list = [transfer_loan, get_user_count, check_user_ooo, check_user_loans, set_user_ooo]
     logger.debug(f"Tools initialized: {[tool.name for tool in tools_list]}")
 
-    logger.debug("Creating OpenAIFunctionsAgent...")
-    agent = OpenAIFunctionsAgent(
-        llm=llm,
-        tools=tools_list,
-        prompt=chat_prompt
+    # Keep status checks and dependent transfers sequential.
+    agent = (
+        RunnablePassthrough.assign(
+            agent_scratchpad=lambda data: _tool_messages(data["intermediate_steps"])
+        )
+        | chat_prompt
+        | llm.bind(tools=[convert_to_openai_tool(t) for t in tools_list], parallel_tool_calls=False)
+        | _parse_reply
     )
-    logger.debug(f"OpenAIFunctionsAgent created: {agent}")
 
     logger.debug("Creating AgentExecutor...")
     agent_executor = AgentExecutor(

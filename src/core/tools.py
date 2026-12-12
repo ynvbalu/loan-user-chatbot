@@ -18,6 +18,7 @@ logger.debug("Initializing OpenAI model...")
 llm = ChatOpenAI(
     model=OPENAI_MODEL,
     temperature=OPENAI_TEMPERATURE,
+    model_kwargs={"reasoning_effort": "none"} if OPENAI_MODEL == "gpt-5.6-terra" else {},
     api_key=OPENAI_API_KEY
 )
 logger.debug(f"OpenAI model initialized with model={OPENAI_MODEL}, temperature={OPENAI_TEMPERATURE}")
