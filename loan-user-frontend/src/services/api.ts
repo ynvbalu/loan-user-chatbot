@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { User, Loan, CreateUserDto, UpdateUserDto, CreateLoanDto, UpdateLoanDto } from '../types';
 
-const API_BASE_URL = 'http://localhost:8080/api';
+const API_BASE_URL = import.meta.env.VITE_BACKEND_API_URL || 'http://localhost:8080/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -36,4 +36,4 @@ export const loanApi = {
   checkLoanExists: (id: number) => api.get<boolean>(`/loans/exists/${id}`),
 };
 
-export default api; 
+export default api;

@@ -1,6 +1,6 @@
 # Implementation progress
 
-**2026-12-12 · Phase 4.1** — Token-aware history implemented and tested locally. Week 1 baseline `057e584` on `main`. Phase 4.2 has not started.
+**2026-12-12 · Phase 4.1.2** — Playwright browser regression tests passed locally. Week 1 baseline `057e584` on `main`. Phase 4.2 has not started.
 
 ## Phase 4 tracker
 
@@ -10,6 +10,7 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | --- | --- | --- | --- |
 | 4.1 | Token budget within the ten-exchange limit | Optional live follow-up smoke check | Automated checks passed |
 | 4.1.1 | Select OpenAI or Mistral at startup | None reported | Offline checks passed, local testing confirmed by owner |
+| 4.1.2 | Playwright browser suite and isolated services | Optional live provider smoke check | 16 scenarios passed for each mocked provider |
 | 4.2 | UUID isolation, locks, separate proposal and turn | Structured references, lifecycle and concurrency tests | Planned |
 | 4.3 | Inline templates and extraction instructions | Versioned assets, loader validation and rollback tests | Planned |
 | 4.4 | Five statically bound tools | Discovery, then loan analysis, OOO management and reassignment skills | Planned |
@@ -24,7 +25,14 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | [test_memory.py](../loan-user-agentic-python-service/tests/test_memory.py) | History window, session isolation, reset, sessionless calls, resolved follow-ups and next-turn confirmation |
 | [test_transfer.py](../loan-user-agentic-python-service/tests/test_transfer.py) | Explicit true OOO requirement, failed lookup protection and backend recheck flag |
 | [LoanApiTest.java](../loan-user-backend-service/src/test/java/com/loan/LoanApiTest.java) | Dates, existence and counts, ownership validation and OOO recheck |
-| [Frontend scripts](../loan-user-frontend/package.json) | Lint and TypeScript/Vite build. No automated test script or tracked UI test suite. |
+| [Frontend scripts](../loan-user-frontend/package.json) | Lint and TypeScript/Vite build |
+| [Playwright](../e2e/tests/chatbot.spec.ts) | Dashboard, chat, context, approvals, OOO, ownership and failed requests |
+
+## Phase 4.1.2 browser verification
+
+Ran `.\Run-E2E-Tests.cmd` in headless Edge on Windows with `E2E_PROVIDER` set to `mistral` and then `openai`. All 16 cases passed in each mode with the model transport stubbed. The initial run exposed a Vite dev-server conflict and a test message larger than the available budget. The runner now serves a separate preview build. The history test uses eight individually valid messages to trigger trimming. A failed run produced a screenshot and trace, and the successful run produced the HTML report.
+
+Verified that the test ports closed and the original services passed `.\Start-Chatbot.cmd --check` afterward. The Python suite passed 23 tests per provider, all four Java tests passed, and frontend lint and build passed. The optional [live smoke test](TESTING.md#optional-live-smoke-check) was discovered but no paid model calls were run. LangChain emitted a deprecation warning for the existing `InMemoryChatMessageHistory` class.
 
 ## Phase 4.1.1 provider selection
 

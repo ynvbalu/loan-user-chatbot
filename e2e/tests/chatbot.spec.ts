@@ -1,0 +1,190 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { ask, openChat } from './chat';
+import { backend } from '../playwright.config';
+
+const api = backend + '/api';
+const status = 'Is Alex out of office?';
+const followUp = 'How many loans does he have?';
+const proposal = 'Transfer his loans to Linda';
+
+async function propose(page: Page) {
+  await ask(page, status, /alex is Out of Office/i);
+  await ask(page, proposal, /alex to linda.*confirm/i);
+}
+
+async function loans(request: APIRequestContext, username: string) {
+  const result = await request.get(api + '/loans/username/' + username);
+  expect(result.ok()).toBeTruthy();
+  return (await result.json() as { id: number }[]).map(loan => loan.id).sort();
+}
+
+test('dashboard displays seeded users, loans and availability', async ({ page }) => {
+  await page.goto('/');
+  for (const [title, value] of [['Total Users', '4'], ['Total Loans', '8'], ['OOO Users', '2']]) {
+    await expect(page.getByText(title, { exact: true }).locator('..').getByRole('heading', {
+      name: value, exact: true,
+    })).toBeVisible();
+  }
+});
+
+test('empty input is disabled and chat can reopen', async ({ page }) => {
+  await openChat(page);
+  await page.getByPlaceholder(/Type your message/).fill('   ');
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Close chatbot' }).click();
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await expect(page.getByLabel('Chat history')).toBeVisible();
+});
+
+test('user count travels through the agent and Spring API', async ({ page }) => {
+  await openChat(page);
+  await ask(page, 'Count users', /There are 4 users/);
+});
+
+test('unknown user is reported', async ({ page }) => {
+  await openChat(page);
+  await ask(page, 'Is Nobody OOO?', /does not exist/);
+});
+
+test('history supplies a pronoun then switches to the latest user', async ({ page }) => {
+  await openChat(page);
+  await ask(page, status, /alex is Out of Office/i);
+  await ask(page, followUp, /alex has 2 loan/i);
+  await ask(page, 'Is Linda OOO?', /linda is in office/i);
+  await ask(page, 'How many loans does she have?', /linda has 2 loan/i);
+});
+
+test('reload restores messages and server continuity', async ({ page }) => {
+  await openChat(page);
+  await ask(page, status, /Out of Office/);
+  await page.reload();
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await expect(page.getByLabel('Chat history').locator('pre')).toHaveCount(1);
+  await ask(page, followUp, /alex has 2 loan/i);
+});
+
+test('New Chat deletes pending approval and prior context', async ({ page }) => {
+  await openChat(page);
+  await propose(page);
+  const reset = page.waitForResponse(r => r.request().method() === 'DELETE' && r.url().includes('/sessions/'));
+  await page.getByRole('button', { name: 'New Chat' }).click();
+  expect((await reset).status()).toBe(204);
+  await expect(page.getByLabel('Chat history').locator('pre')).toHaveCount(0);
+  await ask(page, 'Yes', /no pending/);
+  await ask(page, followUp, /Which username/);
+});
+
+test('independent browser contexts cannot share a pending transfer', async ({ page, browser }) => {
+  await openChat(page);
+  await propose(page);
+  const other = await browser.newPage({ baseURL: new URL(page.url()).origin });
+  try {
+    await openChat(other);
+    await ask(other, 'Yes', /no pending/);
+    await ask(other, followUp, /Which username/);
+    await ask(page, 'No', /cancelled/);
+  } finally {
+    await other.close();
+  }
+});
+
+test('history keeps only the last ten short exchanges', async ({ page }) => {
+  await openChat(page);
+  for (let i = 0; i < 12; i++) {
+    await ask(page, 'padding ' + i, /Recorded/);
+  }
+  await ask(page, 'History check', /History pairs: 10\. Oldest: padding 2\./);
+});
+
+test('long messages trim older pairs before the ten-exchange cap', async ({ page }) => {
+  await openChat(page);
+  // Each message fits both counters, but eight cannot fit either input budget.
+  for (let i = 0; i < 8; i++) {
+    await ask(page, 'padding ' + i + '海'.repeat(1800), /Recorded/);
+  }
+  await ask(page, status, /Out of Office/);
+  await ask(page, followUp, /alex has 2 loan/i);
+  await ask(page, 'History check', /History pairs: [2-9]\. Oldest: (padding [1-7]|is alex o)/);
+});
+
+test('a changed OOO status blocks a previously proposed transfer', async ({ page, request }) => {
+  const original = await loans(request, 'alex');
+  await openChat(page);
+  await propose(page);
+  const url = api + '/users/username/alex/ooo';
+  try {
+    expect((await request.put(url, { data: { oooStatus: false } })).ok()).toBeTruthy();
+    await ask(page, 'Yes', /Cannot transfer loans/);
+    expect(await loans(request, 'alex')).toEqual(original);
+  } finally {
+    expect((await request.put(url, { data: { oooStatus: true } })).ok()).toBeTruthy();
+  }
+});
+
+test('cancelling a proposal preserves ownership', async ({ page, request }) => {
+  const original = await loans(request, 'alex');
+  await openChat(page);
+  await propose(page);
+  await ask(page, 'No', /cancelled/);
+  await ask(page, 'Yes', /no pending/);
+  expect(await loans(request, 'alex')).toEqual(original);
+});
+
+test('an in-office source cannot transfer loans', async ({ page, request }) => {
+  const original = await loans(request, 'linda');
+  await openChat(page);
+  await ask(page, 'Transfer loans from Linda to Alex', /Cannot transfer loans/);
+  expect(await loans(request, 'linda')).toEqual(original);
+});
+
+test('confirmation moves the correct loans once and refreshes the loan table', async ({ page, request }) => {
+  const original = await loans(request, 'alex');
+  const destination = await loans(request, 'linda');
+  expect(original).toHaveLength(2);
+  await openChat(page, '/loans');
+  const rows = page.getByRole('row');
+  await expect(rows.filter({ hasText: 'ALEX' })).toHaveCount(2);
+  try {
+    await propose(page);
+    expect(await loans(request, 'alex')).toEqual(original);
+    await ask(page, 'Yes', /Successfully transferred/);
+    await expect(rows.filter({ hasText: 'ALEX' })).toHaveCount(0);
+    await expect(rows.filter({ hasText: 'LINDA' })).toHaveCount(4);
+    await ask(page, 'Yes', /no pending/);
+    expect(await loans(request, 'alex')).toEqual([]);
+    expect(await loans(request, 'linda')).toEqual([...destination, ...original].sort());
+  } finally {
+    const moved = (await loans(request, 'linda')).filter(id => original.includes(id));
+    if (moved.length) {
+      const restored = await request.post(api + '/loans/transfer', {
+        data: { fromUsername: 'linda', toUsername: 'alex', loanIds: moved },
+      });
+      expect(restored.ok()).toBeTruthy();
+    }
+  }
+});
+
+test('OOO update refreshes the dashboard and subsequent status checks', async ({ page, request }) => {
+  await openChat(page);
+  try {
+    await ask(page, 'Mark Linda as OOO', /Successfully set user linda/i);
+    await expect(page.getByText('OOO Users').locator('..')).toContainText('3');
+    await ask(page, 'Is Linda OOO?', /linda is Out of Office/i);
+    await ask(page, 'Mark Linda as available', /linda as available/i);
+    await expect(page.getByText('OOO Users').locator('..')).toContainText('2');
+  } finally {
+    const restored = await request.put(api + '/users/username/linda/ooo', { data: { oooStatus: false } });
+    expect(restored.ok()).toBeTruthy();
+  }
+});
+
+test('lost chat response warns the user without resubmitting', async ({ page }) => {
+  await openChat(page);
+  let attempts = 0;
+  await page.route('**/api/v1/process', async route => {
+    attempts++;
+    await route.abort();
+  });
+  await ask(page, 'Count users', /Check the current records/);
+  expect(attempts).toBe(1);
+});

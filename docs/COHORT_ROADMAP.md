@@ -2,7 +2,7 @@
 
 This project follows [Mastering Agentic AI on Maven](https://maven.com/aishwarya-srinivasan/mastering-ai-agents). The sequence below is a proposed engineering plan for this repository. Week 1 is the [reviewed baseline](WEEK1_IMPLEMENTATION.md). Phase 4 covers agent improvements. Later cohort milestones remain open.
 
-**Approved scope** — Start with 4.1 alone. For each step, add tests, run the [Windows checks](../AGENTS.md#windows-verification), and record outcomes in [progress](IMPLEMENTATION_PROGRESS.md) before starting another feature.
+For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows-verification), and record outcomes in [progress](IMPLEMENTATION_PROGRESS.md) before starting another feature.
 
 ## File conventions
 
@@ -17,6 +17,14 @@ Python paths start at `loan-user-agentic-python-service/`. Java paths start at `
 - Count system instructions, tool schemas, current input and scratchpad, allowing room for output and message overhead. Include skill text when added. Keep the newest contiguous complete pairs that fit in chronological order.
 - Test empty, exact-fit, oversized and multilingual histories. Drop history before touching the current request. If required content alone exceeds the budget, stop with a safe explanation before another model call. Unknown model tokenization has a documented conservative fallback or fails configuration clearly.
 - Trimming leaves the pending transfer intact and cannot change its expiry. Existing short follow-ups still resolve. No extra model calls for summarization.
+
+## 4.1.1 Provider selection
+
+Support OpenAI and Mistral through a shared factory, provider-specific settings and the Windows launcher. Verify the agent and field extraction use the selected provider and never require the other provider's key.
+
+## 4.1.2 Browser regression testing
+
+Run [Playwright](TESTING.md) against isolated local services and a fresh H2 database. Exercise both providers with scripted responses, including tool calls, history trimming, approval lifecycle and dashboard refresh after writes. Require a passing browser suite without credentials, local failure artifacts, and cleanup that leaves the regular application running. Keep live testing opt-in.
 
 ## 4.2 Session and context boundaries
 

@@ -60,7 +60,7 @@ interface ChatMessage {
   text: string;
 }
 
-const API_URL = 'http://localhost:8000/api/v1';
+const API_URL = import.meta.env.VITE_CHAT_API_URL || 'http://localhost:8000/api/v1';
 const CHAT_KEY = 'loan-chat-v1';
 
 function initialChat() {
@@ -381,4 +381,4 @@ const ChatbotWidget: React.FC = () => {
   );
 };
 
-export default ChatbotWidget; 
+export default ChatbotWidget;

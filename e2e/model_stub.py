@@ -1,0 +1,80 @@
+"""Scripted model responses at the SDK transport boundary, only in the test process."""
+import json
+import re
+from unittest.mock import patch
+
+import httpx2
+
+
+def extract(prompt):
+    text = prompt.split("Input:", 1)[1].splitlines()[0].strip()
+    if "fromUsername" in prompt:
+        source, target = re.findall(r"alex|linda", text, re.I)
+        return {"fromUsername": source, "toUsername": target}
+    result = {"username": re.search(r"alex|linda|nobody", text, re.I).group()}
+    if "oooStatus" in prompt:
+        result["oooStatus"] = "available" not in text.lower()
+    return result
+
+
+def decide(messages):
+    last = messages[-1]
+    if last["role"] == "tool":
+        # Echo the real result. No business facts come from the stub.
+        return last["content"]
+    text = last["content"].lower()
+    earlier = [m["content"].lower() for m in messages[:-1] if m["role"] == "user"]
+    if text.startswith("padding"):
+        return "Recorded."
+    if text == "history check":
+        return f"History pairs: {len(earlier)}. Oldest: {earlier[0][:9] if earlier else 'none'}."
+    if text == "count users":
+        return "get_user_count", ""
+    if text.startswith("transfer loans from"):
+        return "transfer_loan", text
+    if text.startswith("mark"):
+        return "set_user_ooo", text
+    names = re.findall(r"alex|linda|nobody", " ".join(earlier + [text]))
+    if not names:
+        return "Which username do you mean?"
+    if text.startswith("transfer his"):
+        source = re.findall(r"alex|linda", " ".join(earlier))[-1]
+        return "transfer_loan", f"Transfer loans from {source} to linda"
+    if "loans" in text:
+        return "check_user_loans", f"How many loans does {names[-1]} have?"
+    return "check_user_ooo", f"Is {names[-1]} OOO?"
+
+
+def install(provider):
+    def respond(request):
+        body = json.loads(request.content)
+        host = "api.mistral.ai" if provider == "mistral" else "api.openai.com"
+        assert request.url.host == host and request.url.path == "/v1/chat/completions"
+        messages = body["messages"]
+        if not body.get("stream"):
+            fields = extract(messages[-1]["content"])
+            message = {"role": "assistant", "content": json.dumps(fields)}
+            return httpx2.Response(200, json={"choices": [
+                {"index": 0, "finish_reason": "stop", "message": message}
+            ]})
+
+        answer = decide(messages)
+        delta = {"role": "assistant"}
+        if isinstance(answer, str):
+            delta["content"] = answer
+            finish = "stop"
+        else:
+            name, text = answer
+            assert name in [t["function"]["name"] for t in body["tools"]]
+            delta["tool_calls"] = [{
+                "index": 0, "id": "call00001", "type": "function",
+                "function": {"name": name, "arguments": json.dumps({"input_str": text})},
+            }]
+            finish = "tool_calls"
+        chunk = {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+        return httpx2.Response(200, headers={"Content-Type": "text/event-stream"},
+                               content="data: " + json.dumps(chunk) + "\n\ndata: [DONE]\n\n")
+
+    # Intercept both agent streaming and synchronous extraction without mocking Spring.
+    patch.object(httpx2.HTTPTransport, "handle_request", side_effect=respond).start()
+    patch.object(httpx2.AsyncHTTPTransport, "handle_async_request", side_effect=respond).start()

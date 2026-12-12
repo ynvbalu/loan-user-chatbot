@@ -9,7 +9,7 @@ load_dotenv()
 # API Settings
 API_HOST = os.getenv("API_HOST", "0.0.0.0")
 API_PORT = int(os.getenv("API_PORT", "8000"))
-BASE_API_URL="http://localhost:8080"
+BASE_API_URL = os.getenv("LOAN_BACKEND_URL", "http://localhost:8080").rstrip("/")
 LOAN_TRANSFER_API_URL = f"{BASE_API_URL}/api/loans/transfer"
 
 LLM_PROVIDER = Provider.parse(os.getenv("LLM_PROVIDER", "openai"))
