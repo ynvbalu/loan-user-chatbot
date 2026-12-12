@@ -1,5 +1,6 @@
-from langchain.tools import BaseTool
+from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
+from urllib.parse import quote
 import requests
 import json
 import logging
@@ -18,14 +19,14 @@ logger.debug("Initializing OpenAI model...")
 llm = ChatOpenAI(
     model=OPENAI_MODEL,
     temperature=OPENAI_TEMPERATURE,
-    model_kwargs={"reasoning_effort": "none"} if OPENAI_MODEL == "gpt-5.6-terra" else {},
+    reasoning_effort="none" if OPENAI_MODEL == "gpt-5.6-terra" else None,
     api_key=OPENAI_API_KEY
 )
 logger.debug(f"OpenAI model initialized with model={OPENAI_MODEL}, temperature={OPENAI_TEMPERATURE}")
 
 class TransferLoanTool(BaseTool):
-    name = "transfer_loan"
-    description = """Transfer loans between users. The input can be in natural language.
+    name: str = "transfer_loan"
+    description: str = """Transfer loans between users. The input can be in natural language.
     Examples:
     - "Transfer loans from user1 to user2"
     - "Move user1's loans to user2"
@@ -67,59 +68,38 @@ class TransferLoanTool(BaseTool):
                 logger.warning("Missing username(s) in extraction")
                 return "Could not identify both source and destination users. Please try rephrasing."
             
-            # Check if source user has loans
-            logger.debug(f"Checking loans for user: {from_username}")
-            loans_check = check_user_loans._run(f"Check if {from_username} has loans")
-            logger.debug(f"Loans check result: {loans_check}")
-            
-            if "has no loans" in loans_check:
-                logger.info(f"Transfer rejected: User '{from_username}' has no loans")
+            # Use the exact source from the transfer, without asking the model to parse it again.
+            source = quote(from_username, safe="")
+            status = requests.get(f"{BASE_API_URL}/api/users/username/{source}/ooo", timeout=10)
+            status.raise_for_status()
+            if status.json() is not True:
+                return f"Cannot transfer loans: {from_username} is not confirmed to be out of office."
+
+            loans = requests.get(f"{BASE_API_URL}/api/loans/username/{source}/has-loans", timeout=10)
+            loans.raise_for_status()
+            if loans.json().get("hasLoans") is not True:
                 return f"Cannot transfer loans: User '{from_username}' has no loans to transfer."
-            
-            # Check OOO status
-            logger.debug(f"Checking OOO status for user: {from_username}")
-            ooo_check = check_user_ooo._run(f"Check if {from_username} is OOO")
-            logger.debug(f"OOO check result: {ooo_check}")
-            
-            if "is not Out of Office" in ooo_check:
-                logger.info(f"Transfer rejected: User '{from_username}' is not OOO")
-                return f"I'm sorry, but I cannot proceed with the loan transfer from {from_username} to {to_username} because {from_username} is not Out of Office. Please confirm if {from_username} is currently Out of Office to proceed with the transfer."
-            
-            # Execute transfer
-            payload = {
-                "fromUsername": from_username,
-                "toUsername": to_username
-            }
-            
-            logger.debug(f"Sending transfer request with payload: {payload}")
+
             response = requests.post(
                 LOAN_TRANSFER_API_URL,
-                json=payload,
-                headers={"Content-Type": "application/json"}
+                json={
+                    "fromUsername": from_username,
+                    "toUsername": to_username,
+                    "requireSourceOoo": True,
+                },
+                timeout=10,
             )
-            
+            if response.status_code in (404, 409):
+                return f"Cannot transfer loans: {response.json()['message']}"
             response.raise_for_status()
-            logger.debug(f"Transfer API response status: {response.status_code}")
-            
-            if not response.text:
-                logger.info(f"Transfer successful: {from_username} to {to_username}")
-                return f"Successfully transferred loans from {from_username} to {to_username}"
-            
-            try:
-                result = response.json()
-                logger.debug(f"Transfer API response: {result}")
-                return f"Successfully transferred loans from {from_username} to {to_username}"
-            except json.JSONDecodeError:
-                logger.debug(f"Transfer API raw response: {response.text}")
-                return f"Successfully transferred loans from {from_username} to {to_username}"
-                
+            return f"Successfully transferred loans from {from_username} to {to_username}"
         except Exception as e:
             logger.error(f"Error in transfer_loan: {str(e)}", exc_info=True)
             return f"Failed to transfer loans: {str(e)}"
 
 class GetUserCountTool(BaseTool):
-    name = "get_user_count"
-    description = """Get the total number of users in the system.
+    name: str = "get_user_count"
+    description: str = """Get the total number of users in the system.
     This tool can be used when someone asks about:
     - How many users are there?
     - What's the total number of users?
@@ -156,8 +136,8 @@ class GetUserCountTool(BaseTool):
             raise ValueError(f"Failed to get user count: {str(e)}")
 
 class CheckUserOOOTool(BaseTool):
-    name = "check_user_ooo"
-    description = """Check if a user is Out of Office (OOO).
+    name: str = "check_user_ooo"
+    description: str = """Check if a user is Out of Office (OOO).
     This tool can be used when someone asks about:
     - Is user1 OOO?
     - Check if user1 is out of office
@@ -216,8 +196,8 @@ class CheckUserOOOTool(BaseTool):
             raise ValueError(f"Failed to check OOO status: {str(e)}")
 
 class CheckUserLoansTool(BaseTool):
-    name = "check_user_loans"
-    description = """Check if a user has any loans.
+    name: str = "check_user_loans"
+    description: str = """Check if a user has any loans.
     This tool can be used when someone asks about:
     - Does user1 have any loans?
     - Check if user1 has loans
@@ -274,8 +254,8 @@ class CheckUserLoansTool(BaseTool):
             raise ValueError(f"Failed to check loans: {str(e)}")
 
 class SetUserOOOTool(BaseTool):
-    name = "set_user_ooo"
-    description = """Set a user's Out of Office (OOO) status.
+    name: str = "set_user_ooo"
+    description: str = """Set a user's Out of Office (OOO) status.
     This tool can be used when someone wants to:
     - Set user1 as OOO
     - Mark user1 as out of office
