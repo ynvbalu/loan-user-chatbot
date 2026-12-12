@@ -18,7 +18,7 @@ const LoanDetail: React.FC = () => {
 
   if (loading) {
     return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="80vh">
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
         <CircularProgress />
       </Box>
     );
@@ -38,7 +38,7 @@ const LoanDetail: React.FC = () => {
         <Typography><strong>Term:</strong> {loan.term} months</Typography>
         <Typography><strong>Start Date:</strong> {new Date(loan.startDate).toLocaleDateString()}</Typography>
         <Typography><strong>Status:</strong> {loan.status}</Typography>
-        <Typography><strong>User:</strong> {loan.user.username}</Typography>
+        <Typography><strong>User:</strong> {loan.username ?? loan.user?.username ?? 'Unassigned'}</Typography>
       </Paper>
     </Box>
   );
