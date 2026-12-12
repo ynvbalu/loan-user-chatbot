@@ -89,7 +89,7 @@ const LoanList: React.FC = () => {
 
   if (loading) {
     return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="80vh">
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
         <CircularProgress />
       </Box>
     );
@@ -104,7 +104,7 @@ const LoanList: React.FC = () => {
 
   return (
     <Box>
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Typography variant="h4">Loans</Typography>
         <Button
           variant="contained"
@@ -188,7 +188,7 @@ const LoanList: React.FC = () => {
       <Dialog open={open} onClose={handleClose}>
         <DialogTitle>Add New Loan</DialogTitle>
         <DialogContent>
-          <Box display="flex" flexDirection="column" gap={2} mt={1}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
             <TextField
               name="loanNumber"
               label="Loan Number"
@@ -227,7 +227,7 @@ const LoanList: React.FC = () => {
               value={newLoan.startDate}
               onChange={handleInputChange}
               fullWidth
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
             />
             <TextField
               name="status"
