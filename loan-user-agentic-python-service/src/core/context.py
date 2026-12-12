@@ -6,8 +6,9 @@ from dataclasses import dataclass
 import tiktoken
 from langchain_core.messages import BaseMessage, convert_to_openai_messages
 
+from src.config.provider import Provider
 from src.config.settings import (
-    CONTEXT_TOKEN_BUDGET, MESSAGE_TOKEN_RESERVE, OPENAI_MODEL, OUTPUT_TOKEN_RESERVE,
+    CONTEXT_TOKEN_BUDGET, MESSAGE_TOKEN_RESERVE, LLM_MODEL, LLM_PROVIDER, OUTPUT_TOKEN_RESERVE,
 )
 
 
@@ -15,12 +16,19 @@ class ContextLimitExceeded(Exception):
     """The required messages alone exceed the available input budget."""
 
 
-def token_counter(model: str) -> Callable[[str], int]:
+def _byte_count(text: str) -> int:
+    return len(text.encode("utf-8"))
+
+
+def token_counter(model: str, provider: Provider = Provider.OPENAI) -> Callable[[str], int]:
+    if provider is Provider.MISTRAL:
+        # Conservative local estimate. Never apply an OpenAI vocabulary to Mistral.
+        return _byte_count
     try:
         encoding = tiktoken.encoding_for_model(model)
     except KeyError:
         # A byte-level tokenizer cannot emit more ordinary tokens than bytes.
-        return lambda text: len(text.encode("utf-8"))
+        return _byte_count
     return lambda text: len(encoding.encode_ordinary(text))
 
 
@@ -64,5 +72,5 @@ class PromptBudget:
 
 budget = PromptBudget(
     CONTEXT_TOKEN_BUDGET - OUTPUT_TOKEN_RESERVE - MESSAGE_TOKEN_RESERVE,
-    token_counter(OPENAI_MODEL),
+    token_counter(LLM_MODEL, LLM_PROVIDER),
 )

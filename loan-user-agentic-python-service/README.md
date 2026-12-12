@@ -1,6 +1,6 @@
 # Loan chatbot service
 
-Ask the [dashboard](../loan-user-frontend/README.md) a question in plain English, such as **"Is Alex out of the office?"** The OpenAI model interprets the question, LangChain runs the appropriate Python function, and the [Spring Boot API](../loan-user-backend-service/README.md) supplies the current data. We use **OOO** as shorthand for *out of office*.
+Ask the [dashboard](../loan-user-frontend/README.md) a question in plain English, such as **"Is Alex out of the office?"** The selected model interprets the question, LangChain runs the appropriate Python function, and the [Spring Boot API](../loan-user-backend-service/README.md) supplies the current data. We use **OOO** as shorthand for *out of office*.
 
 ## How one question becomes an answer
 
@@ -86,7 +86,7 @@ The backend checks ALEX's status again before changing ownership. **The chatbot 
 
 ## How LangChain connects the model and tools
 
-- **Model configuration.** [tools.py](src/core/tools.py) creates one `ChatOpenAI` client named `llm` using [settings.py](src/config/settings.py). The agent uses it to choose tools and compose answers. Four tools also call `llm.invoke()` to extract fields from the user's words.
+- **Model configuration.** [llm_factory.py](src/core/llm_factory.py) creates one `ChatOpenAI` client for the selected provider. The agent uses it to choose tools and compose answers. Four tools also call `llm.invoke()` to extract fields from the user's words.
 - **Tool registration.** Each tool extends `BaseTool` and defines a name, a description, and a `_run` method. In [create_agent()](src/core/agent.py), `convert_to_openai_tool` describes each tool's inputs to the model. `llm.bind` attaches those descriptions, and `AgentExecutor` gets the actual Python tools to run.
 - **Instructions and context.** `ChatPromptTemplate` combines the system instructions, the current message, and an `agent_scratchpad`. The `chat_history` placeholder holds earlier questions and replies. The scratchpad holds tool calls and results for the current request only.
 - **Execution.** `_parse_reply` distinguishes a tool request from a final answer, including when a tool call arrives in streamed pieces. With `parallel_tool_calls=False`, the agent requests one tool at a time. `format_to_tool_messages` pairs each result with its call so the model can decide what to do next. The executor allows up to three iterations.
@@ -101,9 +101,18 @@ uv venv --python 3.11
 uv pip install -r requirements.txt
 ```
 
-Set `OPENAI_API_KEY` in the process environment or in a private `.env` file beside `requirements.txt`. The service checks for a key during import, before it can serve health requests. To enter the key privately without saving it, use the [repository launcher](../README.md) after setting up all three projects.
+### Choose a provider
 
-[settings.py](src/config/settings.py) reads `OPENAI_MODEL` and defaults to `gpt-5.6-terra`. If your account lacks access, set `OPENAI_MODEL` to a chat model you can use that supports tool calls. The backend URL is a constant in that file, `http://localhost:8080`.
+From the repository root, run `.\Start-Chatbot.cmd --provider mistral` or `.\Start-Chatbot.cmd --provider openai`. Stop an existing chatbot first. Enter the selected key at the hidden prompt. No key for the other provider is required. To make Mistral the default for double-click startup, set `LLM_PROVIDER=mistral` in the private `.env` beside `requirements.txt`. The launcher flag takes precedence over the process environment, then the local file.
+
+| `LLM_PROVIDER` | Key variable | Model override | Default model |
+| --- | --- | --- | --- |
+| `openai` (default) | `OPENAI_API_KEY` | `OPENAI_MODEL` | `gpt-5.6-terra` |
+| `mistral` | `MISTRAL_API_KEY` | `MISTRAL_MODEL` | `mistral-small-latest` |
+
+For direct Uvicorn startup set the selected key in the environment or ignored service `.env` before starting. Use a model with streaming, tool calling and JSON output. The service never automatically switches providers. Only use synthetic loan records when testing. The selected provider receives the prompt, recent history and relevant tool results.
+
+Mistral uses the [OpenAI-compatible chat endpoint](https://docs.mistral.ai/resources/migration-guides) and a conservative UTF-8 byte estimate for prompt budgeting. This can trim history earlier than a model-specific tokenizer. Mistral requires no OpenAI vocabulary download. The backend URL is `http://localhost:8080`.
 
 ## Start and verify
 
@@ -118,7 +127,7 @@ $base = 'http://127.0.0.1:8000'
 Invoke-RestMethod "$base/health"
 ```
 
-A healthy response confirms FastAPI is running. To check OpenAI access and the backend together, send a read-only question. This makes model requests and may incur usage charges.
+A healthy response confirms FastAPI is running. To check the selected provider and backend together, send a read-only question. This makes model requests and may incur usage charges.
 
 ```powershell
 $body = @{ text = 'How many users are in the system?' } | ConvertTo-Json

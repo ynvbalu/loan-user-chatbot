@@ -9,6 +9,7 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | Step | Existing capability | Pending work | Status |
 | --- | --- | --- | --- |
 | 4.1 | Token budget within the ten-exchange limit | Optional live follow-up smoke check | Automated checks passed |
+| 4.1.1 | Select OpenAI or Mistral at startup | None reported | Offline checks passed, local testing confirmed by owner |
 | 4.2 | UUID isolation, locks, separate proposal and turn | Structured references, lifecycle and concurrency tests | Planned |
 | 4.3 | Inline templates and extraction instructions | Versioned assets, loader validation and rollback tests | Planned |
 | 4.4 | Five statically bound tools | Discovery, then loan analysis, OOO management and reassignment skills | Planned |
@@ -24,6 +25,12 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | [test_transfer.py](../loan-user-agentic-python-service/tests/test_transfer.py) | Explicit true OOO requirement, failed lookup protection and backend recheck flag |
 | [LoanApiTest.java](../loan-user-backend-service/src/test/java/com/loan/LoanApiTest.java) | Dates, existence and counts, ownership validation and OOO recheck |
 | [Frontend scripts](../loan-user-frontend/package.json) | Lint and TypeScript/Vite build. No automated test script or tracked UI test suite. |
+
+## Phase 4.1.1 provider selection
+
+The Windows launcher and Python settings now share provider selection. [The model factory](../loan-user-agentic-python-service/src/core/llm_factory.py) configures the agent and extraction calls. Mistral uses JSON extraction and conservative byte counting. Missing or non-boolean OOO status cannot trigger a write. No frontend, Java or dependency changes.
+
+The Python suite passed all 23 tests in each provider mode with external connections blocked. [Provider tests](../loan-user-agentic-python-service/tests/test_llm_provider.py) include an HTTP simulation of a streamed Mistral tool call, extraction and final answer. The owner reported successful local testing after switching providers. See [Windows instructions](../loan-user-agentic-python-service/README.md#choose-a-provider).
 
 ## Phase 4.1 verification
 

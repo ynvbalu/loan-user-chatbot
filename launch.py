@@ -15,6 +15,9 @@ ROOT = Path(__file__).resolve().parent
 BACK = (ROOT / "loan-user-backend-service").resolve()
 AI = (ROOT / "loan-user-agentic-python-service").resolve()
 UI = (ROOT / "loan-user-frontend").resolve()
+sys.path.insert(0, str(AI))
+from src.config.provider import Provider
+
 URL = "http://localhost:3001/"
 SERVICES = {
     "Backend": ("http://127.0.0.1:8080/api/users/count", None),
@@ -51,15 +54,32 @@ def command(name, env):
     return UI, ["node", str(vite), "--host", "localhost", "--strictPort"]
 
 
+def chatbot_credentials(provider_option):
+    from dotenv import dotenv_values
+
+    local = dotenv_values(AI / ".env")
+    provider = Provider.parse(provider_option or os.getenv("LLM_PROVIDER", local.get("LLM_PROVIDER") or "openai"))
+    key = (os.getenv(provider.key_name) or local.get(provider.key_name) or "").strip()
+    label = "Mistral" if provider is Provider.MISTRAL else "OpenAI"
+    if not key:
+        key = getpass.getpass(f"{label} API key (hidden): ").strip()
+    if not key:
+        raise RuntimeError(f"A key for {label} is needed to start the chatbot.")
+    return {"LLM_PROVIDER": provider.value, provider.key_name: key}
+
+
 def run(options):
     children = {}
     env = os.environ.copy()
-    key = env.pop("OPENAI_API_KEY", "")
+    for provider in Provider:
+        env.pop(provider.key_name, None)
     env["BROWSER"] = "none"
     pending = {}
     for name, (url, _) in SERVICES.items():
         if ready(name):
             print(name, "already running", url)
+            if name == "Chatbot" and options.provider and not options.check:
+                raise RuntimeError("Stop the existing chatbot and relaunch to select a provider.")
             continue
         print(name, "not ready", url)
         if options.check:
@@ -73,18 +93,16 @@ def run(options):
         pending[name] = command(name, env)
     if options.check:
         return int(bool(pending))
-    if "Chatbot" in pending and not key:
-        from dotenv import dotenv_values
-        key = dotenv_values(AI / ".env").get("OPENAI_API_KEY") or getpass.getpass("OpenAI API key (hidden): ").strip()
-        if not key:
-            raise RuntimeError("An OpenAI API key is needed to start the chatbot.")
+    if "Chatbot" in pending:
+        credentials = chatbot_credentials(options.provider)
+        print("Chatbot provider:", credentials["LLM_PROVIDER"])
     try:
         for name, (folder, args) in pending.items():
             log = ROOT / (name.lower() + ".log")
             print(f"Starting {name}. See {log}")
             child_env = env.copy()
             if name == "Chatbot":
-                child_env["OPENAI_API_KEY"] = key
+                child_env.update(credentials)
             with log.open("ab") as output:
                 proc = subprocess.Popen(args, cwd=folder, env=child_env, stdout=output,
                                         stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
@@ -116,12 +134,13 @@ def run(options):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--provider", choices=[provider.value for provider in Provider])
     parser.add_argument("--no-browser", action="store_true")
     try:
         sys.exit(run(parser.parse_args()))
     except KeyboardInterrupt:
         sys.exit(0)
-    except (OSError, RuntimeError, EOFError) as error:
+    except (OSError, RuntimeError, EOFError, ValueError) as error:
         print(error, file=sys.stderr)
         sys.exit(1)
 

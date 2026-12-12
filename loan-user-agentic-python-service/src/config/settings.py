@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 import logging
+from .provider import Provider
 
 # Load environment variables
 load_dotenv()
@@ -11,9 +12,13 @@ API_PORT = int(os.getenv("API_PORT", "8000"))
 BASE_API_URL="http://localhost:8080"
 LOAN_TRANSFER_API_URL = f"{BASE_API_URL}/api/loans/transfer"
 
-# OpenAI Settings
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5.6-terra")
-OPENAI_TEMPERATURE = 1
+LLM_PROVIDER = Provider.parse(os.getenv("LLM_PROVIDER", "openai"))
+LLM_MODEL = os.getenv(f"{LLM_PROVIDER.name}_MODEL", LLM_PROVIDER.default_model).strip()
+if not LLM_MODEL:
+    raise ValueError(f"{LLM_PROVIDER.name}_MODEL cannot be empty")
+LLM_API_KEY = os.getenv(LLM_PROVIDER.key_name, "").strip()
+if not LLM_API_KEY:
+    raise ValueError(f"{LLM_PROVIDER.key_name} environment variable is not set")
 
 # Local application ceiling, independent of the provider's maximum context.
 CONTEXT_TOKEN_BUDGET = int(os.getenv("CONTEXT_TOKEN_BUDGET", "16384"))
@@ -23,10 +28,6 @@ if min(CONTEXT_TOKEN_BUDGET, OUTPUT_TOKEN_RESERVE, MESSAGE_TOKEN_RESERVE) <= 0:
     raise ValueError("Context token budget and reserves must be positive")
 if OUTPUT_TOKEN_RESERVE + MESSAGE_TOKEN_RESERVE >= CONTEXT_TOKEN_BUDGET:
     raise ValueError("Context token budget must exceed the combined reserves")
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-
-if not OPENAI_API_KEY:
-    raise ValueError("OPENAI_API_KEY environment variable is not set")
 
 def setup_logging():
     """Configure logging for the application."""

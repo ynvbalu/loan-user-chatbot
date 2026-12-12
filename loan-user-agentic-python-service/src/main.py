@@ -47,7 +47,7 @@ setup_logging()
 app = FastAPI(
     title="Loan User Agentic Service",
     description="""
-    A FastAPI-based service that uses LangChain and OpenAI to provide natural language processing capabilities 
+    A FastAPI-based service that uses LangChain with OpenAI or Mistral
     for loan transfer operations and user information queries.
     
     ## Features
@@ -55,15 +55,15 @@ app = FastAPI(
     - Natural language processing for loan transfers
     - User count information
     - RESTful API endpoints
-    - OpenAI GPT-3.5 integration
+    - Configurable model provider
     
     ## Authentication
     
-    This API requires an OpenAI API key to be set in the environment variables.
+    The server requires a key for the selected provider. Keep it out of browser requests.
     
     ## Rate Limiting
     
-    Please be mindful of API usage as it involves OpenAI API calls.
+    Model calls may incur charges with the selected provider.
     """,
     version="1.0.0",
     docs_url="/docs",
@@ -113,4 +113,4 @@ if __name__ == "__main__":
         )
     except Exception as e:
         logger.error(f"Failed to start service: {str(e)}", exc_info=True)
-        raise 
+        raise
