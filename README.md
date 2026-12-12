@@ -1,6 +1,6 @@
 # Loan User Chatbot
 
-**Loan User Chatbot shows how a LangChain agent turns a conversation into tool calls.** An OpenAI or Mistral model interprets each message in context and chooses from five custom Python tools. LangChain runs the selected tool against the loan API and passes the result back to the model or directly to the user.
+**Loan User Chatbot shows how a LangChain agent turns a conversation into tool calls.** The Python service selects relevant skills for each message. OpenAI or Mistral chooses from the tools available for that request. LangChain runs the selected tool against the loan API and passes the result back to the model or directly to the user.
 
 ## From a follow-up question to a tool call
 
@@ -20,6 +20,18 @@ For the first question, the agent calls `check_user_ooo`. Once the API verifies 
 | [Agent execution](loan-user-agentic-python-service/src/core/agent.py) | LangChain Classic's `AgentExecutor` runs one tool at a time. The agent pairs each result with its tool call so the model can decide whether to request another action or answer the user. |
 
 The default is OpenAI with `gpt-5.6-terra`. Mistral defaults to `mistral-small-latest`. See [provider settings](loan-user-agentic-python-service/README.md#choose-a-provider) for model overrides.
+
+## Agent skills
+
+The [skill loader](loan-user-agentic-python-service/src/core/skills.py) discovers local instructions when Python starts. A conversation can move from checking availability to counting loans and then requesting a reassignment. The model receives only the matching skill instructions and tool schemas for each turn. User count remains available independently.
+
+| Example | Skill |
+| --- | --- |
+| Is Alex out of office? | [OOO management](loan-user-agentic-python-service/src/skills/ooo-management/SKILL.md) |
+| How many loans does he have? | [Loan analysis](loan-user-agentic-python-service/src/skills/loan-analysis/SKILL.md) |
+| Transfer his loans to Linda. | [Loan reassignment](loan-user-agentic-python-service/src/skills/loan-reassignment/SKILL.md) |
+
+See [how skills are selected](loan-user-agentic-python-service/README.md#agent-skills) for the supported wording, tool restrictions and how to add a skill.
 
 ## The five custom tools
 

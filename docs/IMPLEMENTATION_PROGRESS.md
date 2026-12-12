@@ -1,6 +1,6 @@
 # Implementation progress
 
-**2026-12-12 · Phase 4.3** — Versioned prompts implemented on the Phase 4.2 baseline. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 4.4** — Agent skills implemented on the Phase 4.3 baseline. Week 1 baseline `057e584` on `main`.
 
 ## Phase 4 tracker
 
@@ -13,7 +13,7 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | 4.1.2 | Playwright browser suite and isolated services | Optional live provider smoke check | 16 scenarios passed for each mocked provider |
 | 4.2 | Verified username, isolated execution state and single-use approvals | None reported | Automated checks passed and owner confirmed manual testing |
 | 4.3 | Five external prompts and a shared versioned loader | Optional live model comparison | Automated checks passed |
-| 4.4 | Five statically bound tools | Discovery, then loan analysis, OOO management and reassignment skills | Planned |
+| 4.4 | Three local skills with per-message tool selection | Optional live provider smoke check | Automated checks passed |
 | 4.5 | Transfer timeouts, three iterations and blank-answer recovery | Uniform deadlines, safe retries, error handling and log redaction | Planned |
 | 4.6 | Single-use confirmation and transactional transfers | Repeated tool and request protection for both write paths | Planned |
 
@@ -22,12 +22,21 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | Suite | Cases identified by inspection |
 | --- | --- |
 | [test_chat.py](../loan-user-agentic-python-service/tests/test_chat.py) | Streamed tool responses and empty answer handling without replay |
+| [test_skills.py](../loan-user-agentic-python-service/tests/test_skills.py) | Discovery, metadata validation, tool restrictions, follow-ups, token budget and write safeguards |
 | [test_memory.py](../loan-user-agentic-python-service/tests/test_memory.py) | History window, session isolation, reset, sessionless calls, resolved follow-ups and next-turn confirmation |
 | [test_transfer.py](../loan-user-agentic-python-service/tests/test_transfer.py) | Explicit true OOO requirement, failed lookup protection and backend recheck flag |
 | [test_prompts.py](../loan-user-agentic-python-service/tests/test_prompts.py) | Startup validation, rendering, caching, version selection and rollback |
 | [LoanApiTest.java](../loan-user-backend-service/src/test/java/com/loan/LoanApiTest.java) | Dates, existence and counts, ownership validation and OOO recheck |
 | [Frontend scripts](../loan-user-frontend/package.json) | Lint and TypeScript/Vite build |
 | [Playwright](../e2e/tests/chatbot.spec.ts) | Dashboard, chat, context, approvals, OOO, ownership and failed requests |
+
+## Phase 4.4 skill verification
+
+The Python service discovers local `SKILL.md` files at startup. Trigger phrases select loan analysis, out-of-office management or reassignment instructions for each message. Short follow-ups can reuse a previous topic for a lookup. Changes require explicit instructions in the current message. A request for selected loan IDs cannot become an all-loan approval.
+
+- On Windows, 56 Python tests passed in each provider configuration with external calls blocked.
+- All 18 Playwright scenarios passed for each simulated provider using the local React, Spring Boot and Python services. No live model calls were made.
+- The Poetry lock check passed with PyYAML pinned directly. The wheel includes all three skill files.
 
 ## Phase 4.3 prompt verification
 

@@ -6,6 +6,7 @@ from urllib.parse import quote
 import requests
 from langchain_core.messages import HumanMessage
 from langchain_core.tools import BaseTool
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from src.config.provider import Provider
 from src.config.settings import (
@@ -32,6 +33,68 @@ def _extract(name: str, input_str: str):
     return llm.invoke(prompt)
 
 
+class UserName(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    username: str = Field(pattern=r"^[\w.-]{1,64}$")
+
+
+class StatusChange(UserName):
+    oooStatus: bool
+
+
+def _read_username(template: str, input_str: str) -> str | None:
+    result = _extract(template, input_str)
+    try:
+        username = UserName.model_validate_json(result.content).username.lower()
+    except (ValidationError, TypeError):
+        return None
+    turn = current_turn.get()
+    if turn and not turn.can_read(username):
+        turn.ambiguous = True
+        return None
+    return username
+
+
+def requested_status(text: str, username: str) -> bool | None:
+    """Only one explicit, positive command can authorize a status change."""
+    command = re.fullmatch(
+        r"(?:(?:can|could|would) you )?(?:please )?(?:mark|set|make|change|update) "
+        r"(?P<target>[\w.-]+)(?:'s)? (?:(?:ooo )?status |availability )?(?:as |to )?"
+        r"(?P<state>(?:not )?(?:ooo|available|out of (?:the )?office)|unavailable|in (?:the )?office|true|false)"
+        r"[.!?]?",
+        " ".join(text.lower().replace("\u2019", "'").split()),
+    )
+    if not command:
+        return None
+    target = command["target"]
+    if target != username and target not in {"him", "her", "them"}:
+        return None
+    state = command["state"]
+    if state in {"true", "false"} and "ooo" not in text.lower():
+        return None
+    return state in {"ooo", "out of office", "out of the office", "unavailable", "not available", "true"}
+
+
+class TransferNames(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    fromUsername: str = Field(pattern=r"^[\w.-]{1,64}$")
+    toUsername: str = Field(pattern=r"^[\w.-]{1,64}$")
+
+
+def all_loans_request(text: str, source: str, destination: str) -> bool:
+    """Validate the original scope before offering a single-use approval."""
+    owner = re.escape(source)
+    target = re.escape(destination)
+    return bool(re.fullmatch(
+        r"(?:(?:can|could|would) you )?(?:please )?(?:transfer|move|reassign|give|assign|send) "
+        rf"(?:(?:all )?(?:the )?loans from (?:{owner}|him|her|them)"
+        rf"|(?:all (?:of )?)?(?:{owner}'s|his|her|their) loans"
+        r"|them|all of them)"
+        rf" to (?:{target}|him|her|them)[.!?]?",
+        " ".join(text.lower().replace("\u2019", "'").split()),
+    ))
+
+
 class TransferLoanTool(BaseTool):
     name: str = "transfer_loan"
     return_direct: bool = True
@@ -39,7 +102,6 @@ class TransferLoanTool(BaseTool):
     Examples:
     - "Transfer loans from user1 to user2"
     - "Move user1's loans to user2"
-    - "Send funds from user1 to user2"
     - "Give user1's loans to user2"
     This tool only supports all loans. For specific loan IDs, direct the user to the API.
     The tool will understand the request and make the transfer.
@@ -50,18 +112,12 @@ class TransferLoanTool(BaseTool):
             extraction_result = _extract("transfer", input_str)
             
             try:
-                input_dict = json.loads(extraction_result.content)
-            except json.JSONDecodeError:
-                logger.error("Transfer extraction returned invalid JSON")
-                return "Could not understand the loan transfer request. Please try rephrasing."
-                
-            from_username = input_dict.get("fromUsername", "").lower()
-            to_username = input_dict.get("toUsername", "").lower()
+                names = TransferNames.model_validate_json(extraction_result.content)
+            except (ValidationError, TypeError):
+                return "Please specify only the source and destination for an all-loan transfer."
 
-            if not from_username or not to_username:
-                logger.warning("Missing username(s) in extraction")
-                return "Could not identify both source and destination users. Please try rephrasing."
-            
+            from_username = names.fromUsername.lower()
+            to_username = names.toUsername.lower()
             if from_username == to_username:
                 return "Please specify two different usernames."
 
@@ -73,6 +129,9 @@ class TransferLoanTool(BaseTool):
                 turn.ambiguous = True
                 if not targets_known:
                     return "Please specify both the source and destination usernames."
+            if not all_loans_request(original, from_username, to_username):
+                return ("Chat supports only all loans. Specify transfer all loans from SOURCE to "
+                        "DESTINATION or use the manual API for selected loan IDs.")
             # Only a fully specified command can proceed without a second turn.
             explicit = re.fullmatch(
                 rf"(?:please\s+)?(?:transfer|move|reassign)\s+(?:all\s+)?(?:the\s+)?loans\s+"
@@ -176,18 +235,9 @@ class CheckUserOOOTool(BaseTool):
 
     def _run(self, input_str: str) -> str:
         try:
-            extraction_result = _extract("check_ooo", input_str)
-            
-            try:
-                input_dict = json.loads(extraction_result.content)
-            except json.JSONDecodeError:
-                raise ValueError("Could not understand the OOO status check request. Please try rephrasing.")
-                
-            username = input_dict.get("username", "").lower()
-            
+            username = _read_username("check_ooo", input_str)
             if not username:
-                raise ValueError("Could not identify the user. Please try rephrasing.")
-            
+                return "Which username do you mean?"
             turn = current_turn.get()
             response = requests.get(
                 f"{BASE_API_URL}/api/users/username/{quote(username, safe='')}",
@@ -232,18 +282,9 @@ class CheckUserLoansTool(BaseTool):
 
     def _run(self, input_str: str) -> str:
         try:
-            extraction_result = _extract("check_loans", input_str)
-            
-            try:
-                input_dict = json.loads(extraction_result.content)
-            except json.JSONDecodeError:
-                raise ValueError("Could not understand the loan check request. Please try rephrasing.")
-                
-            username = input_dict.get("username", "").lower()
-            
+            username = _read_username("check_loans", input_str)
             if not username:
-                raise ValueError("Could not identify the user. Please try rephrasing.")
-            
+                return "Which username do you mean?"
             turn = current_turn.get()
             encoded = quote(username, safe="")
             response = requests.get(
@@ -305,22 +346,18 @@ class SetUserOOOTool(BaseTool):
             extraction_result = _extract("set_ooo", input_str)
             
             try:
-                input_dict = json.loads(extraction_result.content)
-            except json.JSONDecodeError:
-                raise ValueError("Could not understand the OOO status update request. Please try rephrasing.")
-                
-            username = input_dict.get("username", "").lower()
-            ooo_status = input_dict.get("oooStatus")
-            if not isinstance(ooo_status, bool):
-                return "Please specify whether the user should be out of office or available."
-            
-            if not username:
-                raise ValueError("Could not identify the user. Please try rephrasing.")
-            
+                change = StatusChange.model_validate_json(extraction_result.content)
+            except (ValidationError, TypeError):
+                return "Please specify a username and whether they should be out of office or available."
+
+            username = change.username.lower()
+            ooo_status = change.oooStatus
             turn = current_turn.get()
             if turn and not turn.can_target(username):
                 turn.ambiguous = True
                 return "Which username should I update?"
+            if requested_status(turn.text if turn else input_str, username) is not ooo_status:
+                return "Please explicitly request one change, such as Mark Alex as available."
             response = requests.put(
                 f"{BASE_API_URL}/api/users/username/{quote(username, safe='')}/ooo",
                 json={"oooStatus": ooo_status},

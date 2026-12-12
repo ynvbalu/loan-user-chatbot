@@ -85,11 +85,13 @@ async def process_input(user_input: UserInput) -> str:
         elif reply in {"no", "cancel", "cancel transfer"} and pending:
             answer = "Transfer cancelled. No loans were moved."
         else:
-            turn = Turn(text, business=chat.business)
+            history = list(chat.history.messages)
+            turn = Turn(text, business=chat.business,
+                        previous_question=history[-2].content if history else "")
             token = current_turn.set(turn)
             try:
                 result = await agent_executor.ainvoke({
-                    "input": text, "chat_history": list(chat.history.messages),
+                    "input": text, "chat_history": history,
                     "reference_username": chat.business.username,
                 })
             except ContextLimitExceeded:

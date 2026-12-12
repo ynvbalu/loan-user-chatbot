@@ -80,7 +80,8 @@ class ProviderTest(unittest.TestCase):
                 return httpx.Response(200, json={"choices": [{"index": 0, "finish_reason": "stop",
                     "message": {"role": "assistant", "content": '{"username":"Alex"}'}}]})
             self.assertFalse(body["parallel_tool_calls"])
-            self.assertEqual(len(body["tools"]), 5)
+            self.assertEqual({tool["function"]["name"] for tool in body["tools"]},
+                             {"get_user_count", "check_user_loans"})
             if body["messages"][-1]["role"] == "tool":
                 self.assertEqual(body["messages"][-1]["tool_call_id"], "abc123xyz")
                 delta = {"role": "assistant", "content": "Alex has two loans."}

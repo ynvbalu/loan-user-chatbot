@@ -34,12 +34,24 @@ class Turn:
     # Keep the original words separate from the model's rewritten tool input.
     text: str
     business: BusinessContext = field(default_factory=BusinessContext)
+    previous_question: str = ""
     proposal: Transfer | None = None
     resolved: set[str] = field(default_factory=set)
     ambiguous: bool = False
 
-    def mentions(self, username: str) -> bool:
-        return bool(re.search(rf"(?<![\w.-]){re.escape(username)}(?![\w-]|\.\w)", self.text, re.I))
+    def mentions(self, username: str, *, previous: bool = False) -> bool:
+        text = self.previous_question if previous else self.text
+        return bool(re.search(rf"(?<![\w.-]){re.escape(username)}(?![\w-]|\.\w)", text, re.I))
+
+    def can_read(self, username: str) -> bool:
+        if self.mentions(username) or self.business.username == username:
+            return True
+        # A preceding question may help a read-only follow-up, never a write.
+        return (
+            self.business.username is None
+            and bool(re.search(r"\b(he|she|his|her|their|they)\b", self.text, re.I))
+            and self.mentions(username, previous=True)
+        )
 
     def can_target(self, username: str) -> bool:
         if self.mentions(username):
