@@ -1,0 +1,74 @@
+# Cohort roadmap
+
+This project follows [Mastering Agentic AI on Maven](https://maven.com/aishwarya-srinivasan/mastering-ai-agents). The sequence below is a proposed engineering plan for this repository. Week 1 is the [reviewed baseline](WEEK1_IMPLEMENTATION.md). Phase 4 covers agent improvements. Later cohort milestones remain open.
+
+**Approved scope** — Start with 4.1 alone. For each step, add tests, run the [Windows checks](../AGENTS.md#windows-verification), and record outcomes in [progress](IMPLEMENTATION_PROGRESS.md) before starting another feature.
+
+## File conventions
+
+Python paths start at `loan-user-agentic-python-service/`. Java paths start at `loan-user-backend-service/src/main/java/com/loan/`. Frontend paths start at `loan-user-frontend/`. New files below are proposals. Preserve existing endpoints and allow legacy clients to omit new optional fields.
+
+## 4.1 Token-aware history
+
+**Change** — Add `src/core/context.py` for a deterministic history selector and `src/config/settings.py` settings for a model budget and reserves. Use `src/core/memory.py` for bounded storage, `src/api/routes.py` for the locked snapshot and `src/core/agent.py` for final prompt accounting before each model call. Keep ten exchanges as an upper bound. If importing a tokenizer directly, declare it in `requirements.txt` and `pyproject.toml` and synchronize `poetry.lock`.
+
+**Acceptance** — In `tests/test_context.py` and `tests/test_memory.py`, use a fake counter for exact boundaries and exercise the configured tokenizer offline.
+
+- Count system instructions, tool schemas, current input and scratchpad, allowing room for output and message overhead. Include skill text when added. Keep the newest contiguous complete pairs that fit in chronological order.
+- Test empty, exact-fit, oversized and multilingual histories. Drop history before touching the current request. If required content alone exceeds the budget, stop with a safe explanation before another model call. Unknown model tokenization has a documented conservative fallback or fails configuration clearly.
+- Trimming leaves the pending transfer intact and cannot change its expiry. Existing short follow-ups still resolve. No extra model calls for summarization.
+
+## 4.2 Session and context boundaries
+
+**Change** — Refine `Conversation`, `Transfer` and `Turn` in `src/core/memory.py`. Keep session business context limited to validated references such as a last resolved username. Store pending approval separately from both references and transcript. Keep original input, tool results, scratchpad and execution counters request-local. Wire `src/api/routes.py`, `src/core/agent.py` and `src/core/tools.py` to pass only the needed context. Continue fetching mutable facts from Java.
+
+**Acceptance** — Extend `tests/test_memory.py` and `tests/test_transfer.py`.
+
+- Interleave two UUIDs and simultaneous same-session turns. Verify isolation, serialization, independent sessionless calls, reset, idle expiry, capacity eviction and busy behavior. A failed turn leaves no execution state for the next request.
+- A clear reference can survive history trimming. Ambiguous references prompt clarification without writes. A changed OOO status is rechecked before transfer.
+- Confirm once immediately before expiry. At 300 seconds, after cancellation, intervening text, reset or another session's Yes, no unauthorized transfer occurs. Two concurrent confirmations produce at most one POST. Preserve immediate explicit commands.
+
+## 4.3 Versioned prompts
+
+**Change** — Add `src/core/prompt_loader.py` and `src/prompts/v1/` with `system.txt`, `transfer.txt`, `check_ooo.txt`, `check_loans.txt` and `set_ooo.txt`. Move the inline instructions from `src/core/agent.py` and `src/core/tools.py` without changing their meaning. Select a pinned version in `src/config/settings.py`. Resolve UTF-8 files relative to the package, validate allowed names and variables at startup, and cache by version and name. Keep history and scratchpad placeholders in code.
+
+**Acceptance** — `tests/test_prompts.py` checks rendering from different working directories, literal JSON braces, user text containing braces, missing variables, missing files and invalid versions. A bad configuration fails before serving requests. A second fixture version can be selected and rolled back without editing callers. Run `tests/test_chat.py` and transfer tests against v1. Log only template identifiers and versions.
+
+## 4.4 Discover and load application skills
+
+**Change** — Add `src/core/skills.py` to discover `src/skills/*/SKILL.md` at startup under a fixed local root. Define a small metadata contract with unique name, description, version and allowed tool names. Validate against the existing tool registry. In `src/core/agent.py` expose compact descriptions, then load relevant instructions per turn within the context budget. Keep the shared executor free of mutable session selection. Treat skill files as trusted repository content with no executable hooks.
+
+| Proposed file under `src/skills/` | First supported behavior | Acceptance example |
+| --- | --- | --- |
+| `loan-analysis/SKILL.md` | Read-only loan presence and count using `check_user_loans` | ALEX returns two on seed data. No write tool runs. Clarify an ambiguous owner. |
+| `ooo-management/SKILL.md` | Distinguish availability queries from explicit status changes | A question issues only a read. Explicit available and OOO commands send the correct boolean. Missing or invalid status causes no PUT. |
+| `loan-reassignment/SKILL.md` | Use the existing all-loan workflow and current eligibility checks | An inferred transfer waits for approval. In-office sources, failed checks and selected-ID requests cause no all-loan POST. |
+
+Implement discovery first, then add and test one skill at a time. Keep `get_user_count` available independently. Enforce write checks in `src/core/tools.py`, including strict extraction validation. Skill prose cannot authorize a mutation.
+
+**Acceptance** — `tests/test_skills.py` discovers a valid fixture without editing a registry, loads only relevant bodies and rejects duplicate names, invalid metadata, unknown tools and paths escaping the root. Test all three examples, ambiguous intent, concurrent sessions and a follow-up that changes skills. No user-provided path is opened.
+
+## 4.5 Bound external calls and handle failures
+
+**Change** — Centralize Spring calls in `src/core/backend_client.py`. Use `src/config/settings.py` for positive connect/read timeouts, model timeout, attempt limits and total turn deadline. Apply the policy in `src/core/tools.py` to all five tools and extraction calls. Keep `src/core/agent.py` at three iterations by default and bound elapsed time in `src/api/routes.py` including direct confirmation. Account for SDK retries in one place. Reduce debug output in `src/main.py`, `src/core/agent.py` and `src/core/tools.py`.
+
+**Acceptance** — Add `tests/test_reliability.py` with fake clocks, mocked HTTP and model failures.
+
+- Retry only transient reads such as timeouts, 429 and selected 5xx responses, with capped backoff inside the deadline. Verify exact attempt counts. Never replay a turn, PUT or POST automatically. Validation errors, 404 and 409 stop immediately.
+- Repeated parser errors terminate at the configured cap. Slow calls cannot initiate further writes after the deadline. A timed-out in-flight write has an uncertain outcome. Advise checking assignments or status before trying again.
+- Invalid extraction, malformed backend responses and empty model output produce safe answers or controlled errors. No invented success, raw exception, credentials, personal data or prompt text in responses or logs. Preserve the existing nonempty observation fallback.
+
+## 4.6 Prevent duplicate writes
+
+**Change** — Guard repeated tool actions within a turn in `src/core/memory.py` and `src/core/tools.py`. For repeated HTTP submissions, propose an optional client-generated `request_id` in `src/components/ChatbotWidget.tsx` and Python `src/core/models.py`. Reuse it for the same submission. In `src/api/routes.py` check duplicates under the session lock before consuming approval. Carry a stable operation key through `src/core/backend_client.py` for OOO and transfer writes. A confirmed transfer uses the proposal's operation identity.
+
+In Java, accept an optional idempotency header in `controller/UserController.java` and `controller/LoanController.java`. Add `service/IdempotencyService.java`, `entity/WriteReceipt.java` and `repository/WriteReceiptRepository.java`. Use a unique operation key and a normalized payload fingerprint. Commit the receipt and business mutation atomically with the existing services. Bound receipt retention and document its window. H2 restart loses receipts. Legacy unkeyed requests only receive within-turn protection.
+
+**Acceptance** — Add `tests/test_idempotency.py` and extend `loan-user-backend-service/src/test/java/com/loan/LoanApiTest.java` with independent transactions for concurrency. Verify widget ID creation and reuse with an automated frontend test when introducing that field.
+
+- Repeated tool calls, concurrent duplicates and a lost response followed by the same keyed request cause one mutation and return the recorded result. Reusing a key with different arguments returns conflict. A fresh intentional request remains possible.
+- Failed transactions leave no successful receipt. Replaying an old transfer cannot move loans newly assigned to the source during the retention window. Existing manual selected-ID transfers, chat OOO checks and clients omitting the header continue to work.
+
+## Phase exit
+
+Require evidence for each acceptance group and the baseline regression scenarios. Keep the three services runnable locally on Windows. Defer production identity, durable storage and deployment design to separate planning. RAG, MCP, LangGraph, Redis and AWS are outside Phase 4.
