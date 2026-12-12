@@ -4,12 +4,39 @@ Ask the [dashboard](../loan-user-frontend/README.md) a question in plain English
 
 ## How one question becomes an answer
 
-1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the JSON body `{"text":"Is Alex out of the office?"}`. [The route](src/api/routes.py) passes the text to LangChain with `await agent_executor.ainvoke({"input": user_input.text})`.
+1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.
 2. **The model chooses a tool.** A tool is a Python function the model can ask LangChain to run. The model sees the question, instructions, and five tool descriptions. For this question, it can request `check_user_ooo` and pass the question as `input_str`.
 3. **The tool looks up Alex.** LangChain runs the Python code in [tools.py](src/core/tools.py). The tool asks the model to extract a username as JSON, for example `{"username":"Alex"}`. Python then calls `GET /api/users/username/alex` and reads `oooStatus` from the user record.
 4. **The model explains the result.** LangChain sends the tool result back to the model. If the backend returned `oooStatus: true`, the dashboard might show **"Yes, Alex is currently out of office."**
 
 One chat message can therefore make several model requests. In this example, the model chooses the tool, extracts the username, and writes the answer. The backend determines Alex's actual status.
+
+## Follow-up questions and New Chat
+
+Try this conversation in one tab.
+
+| You send | What should happen |
+| --- | --- |
+| Is ALEX out of office? | The chatbot checks ALEX's current status. |
+| How many loans does he have? | It uses the previous exchange to identify ALEX, then looks up the current count. |
+| Transfer his loans to LINDA. | If ALEX is out of office, the tool asks you to confirm the names and that all loans will move. |
+| No | The proposal is cancelled. No loans move. |
+
+Reply **Yes** as the next message within five minutes to approve a pending transfer. The server uses the saved usernames once and checks current availability and assignments before posting. Any other message discards the proposal. A fully specified command such as `Transfer all loans from ALEX to LINDA` can run immediately. If the reference is unclear, the model is instructed to ask which user you mean.
+
+The widget keeps a random session ID and up to 20 recent messages in the tab's session storage for refreshes. **New Chat** switches IDs, clears the display, and calls `DELETE /api/v1/sessions/{session_id}` to discard the old conversation and any pending transfer. This leaves backend records unchanged.
+
+For API clients, reuse one UUID across requests. Omitting it keeps the request independent.
+
+```json
+{"session_id":"4e8e00bc-9555-4304-b0b4-5da0b65c5a13","text":"Is ALEX out of office?"}
+```
+
+```json
+{"session_id":"4e8e00bc-9555-4304-b0b4-5da0b65c5a13","text":"How many loans does he have?"}
+```
+
+[Conversation memory](src/core/memory.py) keeps the last 10 completed exchanges per session in one Python process. The server expires sessions after one idle hour and holds up to 256 sessions. Restarting Python clears model context even if a tab still displays messages. The model receives recent questions and replies on each turn. Use sample data and keep session IDs private.
 
 ## The five tools
 
@@ -41,7 +68,7 @@ The backend checks ALEX's status again before changing ownership. **The chatbot 
 
 - **Model configuration.** [tools.py](src/core/tools.py) creates one `ChatOpenAI` client named `llm` using [settings.py](src/config/settings.py). The agent uses it to choose tools and compose answers. Four tools also call `llm.invoke()` to extract fields from the user's words.
 - **Tool registration.** Each tool extends `BaseTool` and defines a name, a description, and a `_run` method. In [create_agent()](src/core/agent.py), `convert_to_openai_tool` describes each tool's inputs to the model. `llm.bind` attaches those descriptions, and `AgentExecutor` gets the actual Python tools to run.
-- **Instructions and context.** `ChatPromptTemplate` combines the system instructions, the current message, and an `agent_scratchpad`. This scratchpad holds tool calls and results for this request only. Include usernames in each new message because earlier chat messages are not sent with it.
+- **Instructions and context.** `ChatPromptTemplate` combines the system instructions, the current message, and an `agent_scratchpad`. The `chat_history` placeholder holds earlier questions and replies. The scratchpad holds tool calls and results for the current request only.
 - **Execution.** `_parse_reply` distinguishes a tool request from a final answer, including when a tool call arrives in streamed pieces. With `parallel_tool_calls=False`, the agent requests one tool at a time. `format_to_tool_messages` pairs each result with its call so the model can decide what to do next. The executor allows up to three iterations.
 - **Empty replies.** If the model returns no final text, FastAPI uses the latest nonempty tool result without repeating the action. If neither is available, it returns HTTP 502.
 
