@@ -1,6 +1,6 @@
 # Loan chatbot service
 
-This FastAPI service accepts a message from the [dashboard](../loan-user-frontend/README.md). A LangChain agent uses OpenAI to choose a tool. The tools call the [Spring Boot API](../loan-user-backend-service/README.md) to count users, check loan assignments, read or change out-of-office (OOO) status, and transfer loans.
+This FastAPI service accepts a message from the [dashboard](../loan-user-frontend/README.md). A LangChain Classic agent uses OpenAI to choose a tool. The tools call the [Spring Boot API](../loan-user-backend-service/README.md) to count users, check loan assignments, read or change out-of-office (OOO) status, and transfer loans.
 
 ## Set up locally
 
@@ -46,7 +46,7 @@ Expect a plain-text answer reporting four users on a fresh backend. [Interactive
 | Mark BRIAN as out of office. | Changes the user's status. |
 | Transfer all loans from ALEX to LINDA. | Requests reassignment of every loan owned by ALEX. |
 
-Use sample data for changes. The transfer tool checks the source user's loans and OOO status, then sends the two usernames without a list of loan IDs. For a selected subset, use the [backend transfer endpoint](../loan-user-backend-service/README.md#transfer-behavior). Verify both users' assignments after a transfer.
+Use sample data for changes. The transfer tool requires an explicit OOO confirmation from the backend and checks for existing loans. It sends both usernames and `requireSourceOoo` so the backend checks the status again. The chatbot omits loan IDs and transfers all loans. For a selected subset, use the [backend transfer endpoint](../loan-user-backend-service/README.md#transfer-behavior). Verify both users' assignments after a transfer.
 
 ## Troubleshooting
 
