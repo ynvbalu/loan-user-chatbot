@@ -131,18 +131,19 @@ const ChatbotWidget: React.FC = () => {
         body: JSON.stringify({ text: inputText }),
       });
       if (!response.ok) throw new Error('API error');
-      const text = await response.text();
+      const text = (await response.text()).trim();
+      if (!text) throw new Error('Empty chatbot response');
       setChatHistory((prev) => [
         ...prev,
         { sender: 'bot', text: text },
       ]);
       dispatch(silentFetchLoans());
       dispatch(silentFetchUsers());
-    } catch (err: any) {
+    } catch {
       setError('Failed to get response.');
       setChatHistory((prev) => [
         ...prev,
-        { sender: 'bot', text: 'Sorry, something went wrong.' },
+        { sender: 'bot', text: 'No reply received. Check the current records before retrying any changes.' },
       ]);
     } finally {
       setLoading(false);
