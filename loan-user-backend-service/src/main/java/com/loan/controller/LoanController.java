@@ -41,6 +41,12 @@ public class LoanController {
         return ResponseEntity.ok(loanService.getLoanById(id));
     }
 
+    @GetMapping("/exists/{id}")
+    @Operation(summary = "Check if a loan exists")
+    public boolean existsById(@PathVariable Long id) {
+        return loanService.existsById(id);
+    }
+
     @GetMapping("/user/{userId}")
     @Operation(summary = "Get all loans for a specific user")
     public ResponseEntity<List<LoanDTO>> getLoansByUserId(@PathVariable Long userId) {
@@ -55,8 +61,8 @@ public class LoanController {
             "userId", userId,
             "hasLoans", !loans.isEmpty(),
             "loanCount", loans.size(),
-            "activeLoans", loans.stream().filter(loan -> "ACTIVE".equals(loan.getStatus())).count(),
-            "pendingLoans", loans.stream().filter(loan -> "PENDING".equals(loan.getStatus())).count()
+            "activeLoans", loans.stream().filter(loan -> loan.getStatus() == LoanStatus.ACTIVE).count(),
+            "pendingLoans", loans.stream().filter(loan -> loan.getStatus() == LoanStatus.PENDING).count()
         ));
     }
 
