@@ -1,6 +1,49 @@
 # Loan chatbot service
 
-This FastAPI service accepts a message from the [dashboard](../loan-user-frontend/README.md). A LangChain Classic agent uses OpenAI to choose a tool. The tools call the [Spring Boot API](../loan-user-backend-service/README.md) to count users, check loan assignments, read or change out-of-office (OOO) status, and transfer loans.
+Ask the [dashboard](../loan-user-frontend/README.md) a question in plain English, such as **"Is Alex out of the office?"** The OpenAI model interprets the question, LangChain runs the appropriate Python function, and the [Spring Boot API](../loan-user-backend-service/README.md) supplies the current data. We use **OOO** as shorthand for *out of office*.
+
+## How one question becomes an answer
+
+1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the JSON body `{"text":"Is Alex out of the office?"}`. [The route](src/api/routes.py) passes the text to LangChain with `await agent_executor.ainvoke({"input": user_input.text})`.
+2. **The model chooses a tool.** A tool is a Python function the model can ask LangChain to run. The model sees the question, instructions, and five tool descriptions. For this question, it can request `check_user_ooo` and pass the question as `input_str`.
+3. **The tool looks up Alex.** LangChain runs the Python code in [tools.py](src/core/tools.py). The tool asks the model to extract a username as JSON, for example `{"username":"Alex"}`. Python then calls `GET /api/users/username/alex` and reads `oooStatus` from the user record.
+4. **The model explains the result.** LangChain sends the tool result back to the model. If the backend returned `oooStatus: true`, the dashboard might show **"Yes, Alex is currently out of office."**
+
+One chat message can therefore make several model requests. In this example, the model chooses the tool, extracts the username, and writes the answer. The backend determines Alex's actual status.
+
+## The five tools
+
+The first three tools only read data. **The last two change records.** The paths below are relative to the Spring Boot service at `http://localhost:8080`.
+
+| Ask the chatbot | LangChain tool | What the Python code does |
+| --- | --- | --- |
+| How many users are there? | `get_user_count` | Calls `GET /api/users/count` directly. No username extraction is needed. |
+| Is ALEX available? | `check_user_ooo` | Calls `GET /api/users/username/{username}` and reads `oooStatus`. |
+| How many loans does LINDA have? | `check_user_loans` | Calls `GET /api/loans/username/{username}/has-loans` and reads `loanCount`. |
+| Mark BRIAN as out of office. | `set_user_ooo` | Extracts the username and requested status, then sends `PUT /api/users/username/{username}/ooo`. |
+| Transfer all loans from ALEX to LINDA. | `transfer_loan` | Checks ALEX's status and loan assignments before sending `POST /api/loans/transfer`. |
+
+### What happens during a transfer
+
+The model extracts the source and destination usernames. Before sending a transfer, Python requires an explicit `true` from `GET /api/users/username/alex/ooo` and checks that ALEX has loans. If either check fails, the tool stops. If both pass, it sends this request body to Spring Boot.
+
+```json
+{
+  "fromUsername": "alex",
+  "toUsername": "linda",
+  "requireSourceOoo": true
+}
+```
+
+The backend checks ALEX's status again before changing ownership. **The chatbot transfers all loans held by the source user** because it omits `loanIds`. To move only selected loans, use the [backend transfer endpoint](../loan-user-backend-service/README.md#transfer-behavior). Use sample data when trying changes and verify both users' assignments afterward.
+
+## How LangChain connects the model and tools
+
+- **Model configuration.** [tools.py](src/core/tools.py) creates one `ChatOpenAI` client named `llm` using [settings.py](src/config/settings.py). The agent uses it to choose tools and compose answers. Four tools also call `llm.invoke()` to extract fields from the user's words.
+- **Tool registration.** Each tool extends `BaseTool` and defines a name, a description, and a `_run` method. In [create_agent()](src/core/agent.py), `convert_to_openai_tool` describes each tool's inputs to the model. `llm.bind` attaches those descriptions, and `AgentExecutor` gets the actual Python tools to run.
+- **Instructions and context.** `ChatPromptTemplate` combines the system instructions, the current message, and an `agent_scratchpad`. This scratchpad holds tool calls and results for this request only. Include usernames in each new message because earlier chat messages are not sent with it.
+- **Execution.** `_parse_reply` distinguishes a tool request from a final answer, including when a tool call arrives in streamed pieces. With `parallel_tool_calls=False`, the agent requests one tool at a time. `format_to_tool_messages` pairs each result with its call so the model can decide what to do next. The executor allows up to three iterations.
+- **Empty replies.** If the model returns no final text, FastAPI uses the latest nonempty tool result without repeating the action. If neither is available, it returns HTTP 502.
 
 ## Set up locally
 
@@ -35,18 +78,7 @@ $body = @{ text = 'How many users are in the system?' } | ConvertTo-Json
 Invoke-RestMethod "$base/api/v1/process" -Method Post -ContentType 'application/json' -Body $body
 ```
 
-Expect a plain-text answer reporting four users on a fresh backend. [Interactive API docs](http://127.0.0.1:8000/docs) show the JSON input schema. Each request carries one `text` field, so include the relevant usernames in every message.
-
-## Try the tools
-
-| Example message | Effect |
-| --- | --- |
-| Is ALEX out of office? | Reads OOO status. ALEX starts out of office. |
-| How many loans does LINDA have? | Reads the assignment count. LINDA starts with two. |
-| Mark BRIAN as out of office. | Changes the user's status. |
-| Transfer all loans from ALEX to LINDA. | Requests reassignment of every loan owned by ALEX. |
-
-Use sample data for changes. The transfer tool requires an explicit OOO confirmation from the backend and checks for existing loans. It sends both usernames and `requireSourceOoo` so the backend checks the status again. The chatbot omits loan IDs and transfers all loans. For a selected subset, use the [backend transfer endpoint](../loan-user-backend-service/README.md#transfer-behavior). Verify both users' assignments after a transfer.
+Expect a plain-text answer reporting four users on a fresh backend. [Interactive API docs](http://127.0.0.1:8000/docs) show the JSON input schema.
 
 ## Troubleshooting
 
