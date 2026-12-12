@@ -1,32 +1,45 @@
 # Loan User Chatbot
 
-Loan User Chatbot combines a **React dashboard**, a **Python chatbot powered by OpenAI and LangChain**, and a **Spring Boot backend**. You can ask who is out of office, check how many loans someone manages, and reassign loans when a team member is away.
+**Loan User Chatbot shows how a LangChain agent turns a conversation into tool calls.** An OpenAI model interprets each message in context and chooses from five custom Python tools. LangChain runs the selected tool against the loan API and passes the result back to the model or directly to the user.
 
-The Python service uses LangChain's `ChatOpenAI` client with **`gpt-5.6-terra`** as the [default model](loan-user-agentic-python-service/src/config/settings.py). Set `OPENAI_MODEL` to use another model that supports tool calls. The model interprets the request and selects a tool. LangChain runs the Python function, which calls the backend to read or update the actual records.
+## From a follow-up question to a tool call
 
-## How the three applications work together
+1. **Is Alex out of the office?**
+2. **How many loans does he have?**
 
-| Application | Role | Local URL |
-| --- | --- | --- |
-| [Frontend](loan-user-frontend/README.md) | React, TypeScript, and Vite power the dashboard. It reads users and loans from Spring Boot and sends chat messages to FastAPI. | [Dashboard](http://localhost:3001/) |
-| [Python chatbot](loan-user-agentic-python-service/README.md) | FastAPI receives each message. A LangChain Classic agent uses recent conversation history to interpret follow-ups and run tools. | [Health check](http://localhost:8000/health) |
-| [Backend](loan-user-backend-service/README.md) | Java and Spring Boot expose the REST API, validate transfers, and store users and loans in an in-memory H2 database. | [User count](http://localhost:8080/api/users/count) |
+For the first question, the agent calls `check_user_ooo`. For the second, the model uses chat history to resolve **he** to **Alex** and selects `check_user_loans`. The tool fetches Alex's current loan count from the API. The conversation supplies the name, and the API supplies the answer.
 
-## What the five LangChain tools do
+## LangChain features used in this project
+
+| Feature | How the chatbot uses it |
+| --- | --- |
+| [Prompt templates](loan-user-agentic-python-service/src/core/agent.py) | `ChatPromptTemplate` combines system instructions and the user's message. `MessagesPlaceholder` inserts earlier exchanges and the current request's tool results. |
+| [Conversation memory](loan-user-agentic-python-service/src/core/memory.py) | `InMemoryChatMessageHistory` keeps the last 10 exchanges per session so follow-ups can refer to people mentioned earlier. |
+| [OpenAI model integration](loan-user-agentic-python-service/src/core/tools.py) | `ChatOpenAI` connects the agent to the model. The same client helps tools extract usernames and requested status changes from natural language. |
+| [Custom tools and tool binding](loan-user-agentic-python-service/src/core/tools.py) | Each tool extends `BaseTool`. The agent uses `convert_to_openai_tool` and `llm.bind` to tell the model what each tool does and which inputs it accepts. |
+| [Agent execution](loan-user-agentic-python-service/src/core/agent.py) | LangChain Classic's `AgentExecutor` runs one tool at a time. The agent pairs each result with its tool call so the model can decide whether to request another action or answer the user. |
+
+The [default model](loan-user-agentic-python-service/src/config/settings.py) is `gpt-5.6-terra`. Set `OPENAI_MODEL` to use another OpenAI model that supports tool calling.
+
+## The five custom tools
 
 | Tool | Example request | Action |
 | --- | --- | --- |
-| `get_user_count` | How many users are there" | Reads the total user count. |
-| `check_user_ooo` | Is Alex out of the office" | Checks Alex's current out-of-office (OOO) status. |
-| `check_user_loans` | How many loans does he have" | Uses the conversation to identify Alex and fetches his current loan count. |
+| `get_user_count` | How many users are there? | Reads the total user count. |
+| `check_user_ooo` | Is Alex out of the office? | Checks Alex's out-of-office (OOO) status. |
+| `check_user_loans` | How many loans does he have? | Fetches the loan count for the user identified from context. |
 | `set_user_ooo` | Mark Brian as available. | Updates Brian's OOO status. |
 | `transfer_loan` | Transfer all loans from Alex to Linda. | Checks that Alex is out of office and has loans before reassigning them to Linda. |
 
-The chatbot remembers the last 10 exchanges in each session. If you say **"Transfer his loans to Linda"** after discussing Alex, it asks you to confirm the names before moving any loans. **New Chat** clears the conversation and cancels any pending transfer.
+If you say **"Transfer his loans to Linda"** after discussing Alex, the chatbot asks you to confirm the names before moving any loans. A fully specified transfer can run immediately. **New Chat** clears the conversation and cancels any pending transfer.
 
-See the [chatbot walkthrough](loan-user-agentic-python-service/README.md) for a step-by-step example, or explore the [agent](loan-user-agentic-python-service/src/core/agent.py) and [tool implementations](loan-user-agentic-python-service/src/core/tools.py).
+## Running the project
 
-## First run on Windows
+The [Python chatbot](loan-user-agentic-python-service/README.md) exposes the LangChain agent through FastAPI. The [React dashboard](loan-user-frontend/README.md) provides the chat window, and the [Spring Boot API](loan-user-backend-service/README.md) stores users and loans in H2.
+
+[Chatbot health](http://localhost:8000/health) / [Dashboard](http://localhost:3001/) / [Backend user count](http://localhost:8080/api/users/count)
+
+### First run on Windows
 
 Clone this repository once. Each application uses its own dependency manager.
 
@@ -44,7 +57,7 @@ Pop-Location
 
 The launcher prompts privately for an OpenAI API key when starting Python unless OPENAI_API_KEY is set in the environment or the Python project's local .env file. Never commit credentials.
 
-## Daily use
+### Daily use
 
 Double-click Start-Chatbot.cmd to start missing services and open http://localhost:3001/.
 Run `.\Start-Chatbot.cmd --check` to check the services without starting them.
