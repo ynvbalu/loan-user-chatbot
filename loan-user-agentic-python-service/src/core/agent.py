@@ -3,7 +3,8 @@ from langchain_classic.agents.format_scratchpad.tools import format_to_tool_mess
 from langchain_classic.agents.output_parsers.tools import parse_ai_message_to_tool_action
 from langchain_core.agents import AgentFinish
 from langchain_core.exceptions import OutputParserException
-from langchain_core.runnables import RunnablePassthrough
+from langchain_core.runnables import RunnableLambda
+from .context import budget, serialize
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_core.prompts import (MessagesPlaceholder, HumanMessagePromptTemplate,
                                ChatPromptTemplate, SystemMessagePromptTemplate)
@@ -114,13 +115,21 @@ def create_agent():
     tools_list = [transfer_loan, get_user_count, check_user_ooo, check_user_loans, set_user_ooo]
     logger.debug(f"Tools initialized: {[tool.name for tool in tools_list]}")
 
+    schemas = [convert_to_openai_tool(t) for t in tools_list]
+    tool_tokens = budget.count(serialize(schemas))
+
+    def prepare_prompt(data):
+        # Each iteration can add tool calls and observations to the scratchpad.
+        scratchpad = format_to_tool_messages(data["intermediate_steps"])
+        required = chat_prompt.format_messages(input=data["input"], agent_scratchpad=scratchpad)
+        history = budget.select_history(data.get("chat_history", []), required, tool_tokens)
+        return {"input": data["input"], "chat_history": history, "agent_scratchpad": scratchpad}
+
     # Keep status checks and dependent transfers sequential.
     agent = (
-        RunnablePassthrough.assign(
-            agent_scratchpad=lambda data: format_to_tool_messages(data["intermediate_steps"])
-        )
+        RunnableLambda(prepare_prompt)
         | chat_prompt
-        | llm.bind(tools=[convert_to_openai_tool(t) for t in tools_list], parallel_tool_calls=False)
+        | llm.bind(tools=schemas, parallel_tool_calls=False)
         | _parse_reply
     )
 
@@ -135,4 +144,4 @@ def create_agent():
     logger.debug(f"AgentExecutor created: {agent_executor}")
 
     logger.info("Agent creation completed successfully")
-    return agent_executor 
+    return agent_executor

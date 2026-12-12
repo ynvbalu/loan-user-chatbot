@@ -1,7 +1,7 @@
 import os
 import unittest
 from unittest.mock import Mock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
@@ -10,6 +10,7 @@ from langchain_openai import ChatOpenAI
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test"}):
     from src.main import app
     from src.core import memory
+    from src.core.context import budget
 
 
 class ConversationTest(unittest.TestCase):
@@ -42,6 +43,38 @@ class ConversationTest(unittest.TestCase):
             self.assertEqual(reset.status_code, 204)
             self.send("new chat")
             self.assertEqual(invoke.call_args.args[0]["chat_history"], [])
+
+    def test_trimming_preserves_pending_transfer_and_original_expiry(self):
+        chat = memory.conversation(UUID(self.session))
+        chat.remember("earlier question", " abc" * (budget.input_limit + 1))
+        chat.pending = memory.Transfer("alex", "linda", created=100)
+        proposal = chat.pending
+        self.assertEqual(budget.select_history(chat.history.messages, []), [])
+        self.assertIs(chat.pending, proposal)
+        self.assertEqual(len(chat.history.messages), 2)
+        with (
+            patch("src.api.routes.monotonic", return_value=100 + memory.CONFIRM_SECONDS - 1),
+            patch("src.api.routes.execute_transfer", return_value="done") as execute,
+        ):
+            self.assertEqual(self.send("Yes"), "done")
+            execute.assert_called_once_with("alex", "linda")
+
+    def test_agent_receives_only_the_recent_pairs_that_fit(self):
+        chat = memory.conversation(UUID(self.session))
+        chat.remember("old", " abc" * (budget.input_limit + 1))
+        chat.remember("Is Alex available?", "Alex is OOO.")
+        seen = []
+
+        async def stream(model, prompt, *args, **kwargs):
+            seen.extend(m.content for m in prompt.to_messages()[1:])
+            yield AIMessageChunk(content="Two loans.")
+
+        with patch.object(ChatOpenAI, "astream", stream):
+            self.send("How many loans does he have?")
+        self.assertEqual(seen, [
+            "Is Alex available?", "Alex is OOO.", "How many loans does he have?",
+        ])
+        self.assertEqual(len(chat.history.messages), 6)
 
     def test_follow_up_reaches_tool_with_resolved_name(self):
         async def stream(model, prompt, *args, **kwargs):
