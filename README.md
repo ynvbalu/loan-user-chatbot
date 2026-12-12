@@ -1,6 +1,6 @@
 # Loan User Chatbot
 
-**Loan User Chatbot shows how a LangChain agent turns a conversation into tool calls.** An OpenAI model interprets each message in context and chooses from five custom Python tools. LangChain runs the selected tool against the loan API and passes the result back to the model or directly to the user.
+**Loan User Chatbot shows how a LangChain agent turns a conversation into tool calls.** An OpenAI or Mistral model interprets each message in context and chooses from five custom Python tools. LangChain runs the selected tool against the loan API and passes the result back to the model or directly to the user.
 
 ## From a follow-up question to a tool call
 
@@ -15,11 +15,11 @@ For the first question, the agent calls `check_user_ooo`. For the second, the mo
 | --- | --- |
 | [Prompt templates](loan-user-agentic-python-service/src/core/agent.py) | `ChatPromptTemplate` combines system instructions and the user's message. `MessagesPlaceholder` inserts earlier exchanges and the current request's tool results. |
 | [Conversation memory](loan-user-agentic-python-service/src/core/memory.py) | `InMemoryChatMessageHistory` keeps the last 10 exchanges per session so follow-ups can refer to people mentioned earlier. |
-| [OpenAI model integration](loan-user-agentic-python-service/src/core/tools.py) | `ChatOpenAI` connects the agent to the model. The same client helps tools extract usernames and requested status changes from natural language. |
+| [Model integration](loan-user-agentic-python-service/src/core/llm_factory.py) | `ChatOpenAI` connects to OpenAI or Mistral's compatible endpoint. The same client helps tools extract usernames and requested status changes from natural language. |
 | [Custom tools and tool binding](loan-user-agentic-python-service/src/core/tools.py) | Each tool extends `BaseTool`. The agent uses `convert_to_openai_tool` and `llm.bind` to tell the model what each tool does and which inputs it accepts. |
 | [Agent execution](loan-user-agentic-python-service/src/core/agent.py) | LangChain Classic's `AgentExecutor` runs one tool at a time. The agent pairs each result with its tool call so the model can decide whether to request another action or answer the user. |
 
-The [default model](loan-user-agentic-python-service/src/config/settings.py) is `gpt-5.6-terra`. Set `OPENAI_MODEL` to use another OpenAI model that supports tool calling.
+The default is OpenAI with `gpt-5.6-terra`. Mistral defaults to `mistral-small-latest`. See [provider settings](loan-user-agentic-python-service/README.md#choose-a-provider) for model overrides.
 
 ## The five custom tools
 
@@ -55,7 +55,7 @@ Pop-Location
 .\Start-Chatbot.cmd
 ```
 
-The launcher prompts privately for an OpenAI API key when starting Python unless OPENAI_API_KEY is set in the environment or the Python project's local .env file. Never commit credentials.
+To start with Mistral, use `.\Start-Chatbot.cmd --provider mistral` in place of the last command. Use `--provider openai` to switch back. Stop any running Python chatbot first because the launcher reuses healthy services. The launcher prompts privately for the selected provider's key unless configured in the environment or the Python service's ignored `.env` file. Never commit credentials.
 
 ### Daily use
 

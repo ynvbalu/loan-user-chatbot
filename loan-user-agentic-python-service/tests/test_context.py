@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 
-with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test"}):
+with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY": "offline-test"}):
     from src.core.context import ContextLimitExceeded, PromptBudget, budget, token_counter
     from src.core.tools import check_user_ooo
     from src.main import app

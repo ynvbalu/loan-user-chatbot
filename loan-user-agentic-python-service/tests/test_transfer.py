@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import Mock, patch
 
-with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test"}):
+with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY": "offline-test"}):
     from src.core import tools
 
 

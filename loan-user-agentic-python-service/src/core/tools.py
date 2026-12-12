@@ -1,8 +1,8 @@
 from langchain_core.tools import BaseTool
-from langchain_openai import ChatOpenAI
+from src.core.llm_factory import create_llm
 from langchain_core.messages import HumanMessage
 from src.core.context import ContextLimitExceeded, budget
-from src.config.settings import OUTPUT_TOKEN_RESERVE
+from src.config.provider import Provider
 from urllib.parse import quote
 import requests
 import re
@@ -12,26 +12,21 @@ import logging
 import sys
 from typing import List, Dict, Any
 
-from src.config.settings import (LOAN_TRANSFER_API_URL, OPENAI_MODEL, OPENAI_TEMPERATURE,
-                                 OPENAI_API_KEY, BASE_API_URL)
+from src.config.settings import (
+    BASE_API_URL, LLM_API_KEY, LLM_MODEL, LLM_PROVIDER, LOAN_TRANSFER_API_URL, OUTPUT_TOKEN_RESERVE,
+)
 import traceback
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
-# Initialize OpenAI model
-logger.debug("Initializing OpenAI model...")
-llm = ChatOpenAI(
-    model=OPENAI_MODEL,
-    temperature=OPENAI_TEMPERATURE,
-    max_tokens=OUTPUT_TOKEN_RESERVE,
-    reasoning_effort="none" if OPENAI_MODEL == "gpt-5.6-terra" else None,
-    api_key=OPENAI_API_KEY
-)
-logger.debug(f"OpenAI model initialized with model={OPENAI_MODEL}, temperature={OPENAI_TEMPERATURE}")
+llm = create_llm(LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, OUTPUT_TOKEN_RESERVE)
+logger.info("Using %s for agent and extraction calls", LLM_PROVIDER.value)
 
 def _extract(prompt: str):
     budget.remaining_tokens([HumanMessage(content=prompt)])
+    if LLM_PROVIDER is Provider.MISTRAL:
+        return llm.invoke(prompt, response_format={"type": "json_object"})
     return llm.invoke(prompt)
 
 
@@ -350,7 +345,9 @@ class SetUserOOOTool(BaseTool):
                 raise ValueError("Could not understand the OOO status update request. Please try rephrasing.")
                 
             username = input_dict.get("username", "").lower()
-            ooo_status = input_dict.get("oooStatus", False)
+            ooo_status = input_dict.get("oooStatus")
+            if not isinstance(ooo_status, bool):
+                return "Please specify whether the user should be out of office or available."
             
             if not username:
                 raise ValueError("Could not identify the user. Please try rephrasing.")
