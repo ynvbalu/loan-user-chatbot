@@ -7,7 +7,7 @@ import {
   Drawer,
   IconButton,
   List,
-  ListItem,
+  ListItemButton,
   ListItemIcon,
   ListItemText,
   Toolbar,
@@ -18,7 +18,6 @@ import {
   Dashboard as DashboardIcon,
   People as PeopleIcon,
   AccountBalance as AccountBalanceIcon,
-  SwapHoriz as SwapHorizIcon,
 } from '@mui/icons-material';
 import ChatbotWidget from '../ChatbotWidget';
 
@@ -48,15 +47,14 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       <Toolbar />
       <List>
         {menuItems.map((item) => (
-          <ListItem
-            button
+          <ListItemButton
             key={item.text}
             onClick={() => navigate(item.path)}
             selected={location.pathname === item.path}
           >
             <ListItemIcon>{item.icon}</ListItemIcon>
             <ListItemText primary={item.text} />
-          </ListItem>
+          </ListItemButton>
         ))}
       </List>
     </div>
