@@ -1,0 +1,4 @@
+Extract the username from this OOO status check request.
+Input: {input_str}
+Return a JSON object with 'username' field.
+Example: {{"username": "user1"}}

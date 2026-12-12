@@ -1,29 +1,31 @@
-from langchain_core.tools import BaseTool
-from src.core.llm_factory import create_llm
-from langchain_core.messages import HumanMessage
-from src.core.context import ContextLimitExceeded, budget
-from src.config.provider import Provider
-from urllib.parse import quote
-import requests
-import re
-from src.core.memory import Transfer, current_turn
 import json
 import logging
-import sys
-from typing import List, Dict, Any
+import re
+from urllib.parse import quote
 
+import requests
+from langchain_core.messages import HumanMessage
+from langchain_core.tools import BaseTool
+
+from src.config.provider import Provider
 from src.config.settings import (
-    BASE_API_URL, LLM_API_KEY, LLM_MODEL, LLM_PROVIDER, LOAN_TRANSFER_API_URL, OUTPUT_TOKEN_RESERVE,
+    BASE_API_URL, LLM_API_KEY, LLM_MODEL, LLM_PROVIDER, LOAN_TRANSFER_API_URL,
+    OUTPUT_TOKEN_RESERVE, PROMPT_VERSION,
 )
-import traceback
+from src.core.context import ContextLimitExceeded, budget
+from src.core.llm_factory import create_llm
+from src.core.memory import Transfer, current_turn
+from src.core.prompt_loader import load_prompts
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.DEBUG)
+prompts = load_prompts(PROMPT_VERSION)
 
 llm = create_llm(LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, OUTPUT_TOKEN_RESERVE)
 logger.info("Using %s for agent and extraction calls", LLM_PROVIDER.value)
 
-def _extract(prompt: str):
+
+def _extract(name: str, input_str: str):
+    prompt = prompts[name].format(input_str=input_str)
     budget.remaining_tokens([HumanMessage(content=prompt)])
     if LLM_PROVIDER is Provider.MISTRAL:
         return llm.invoke(prompt, response_format={"type": "json_object"})
@@ -45,32 +47,17 @@ class TransferLoanTool(BaseTool):
 
     def _run(self, input_str: str) -> str:
         try:
-            logger.debug(f"TransferLoanTool called with input: {input_str}")
-            
-            # Extract usernames using LLM
-            extraction_prompt = f"""Extract the source and destination usernames from this loan 
-            transfer request.
-            Input: {input_str}
-            Return a JSON object with 'fromUsername' and 'toUsername' fields.
-            Example: {{"fromUsername": "user1", "toUsername": "user2"}}
-            """
-            
-            logger.debug("Calling LLM for username extraction...")
-            extraction_result = _extract(extraction_prompt)
-            logger.debug(f"LLM extraction result: {extraction_result}")
+            extraction_result = _extract("transfer", input_str)
             
             try:
                 input_dict = json.loads(extraction_result.content)
-                logger.debug(f"Parsed input dictionary: {input_dict}")
-            except json.JSONDecodeError as e:
-                logger.error(f"Failed to parse LLM response: {e}")
+            except json.JSONDecodeError:
+                logger.error("Transfer extraction returned invalid JSON")
                 return "Could not understand the loan transfer request. Please try rephrasing."
                 
             from_username = input_dict.get("fromUsername", "").lower()
             to_username = input_dict.get("toUsername", "").lower()
-            
-            logger.debug(f"Extracted usernames - from: {from_username}, to: {to_username}")
-            
+
             if not from_username or not to_username:
                 logger.warning("Missing username(s) in extraction")
                 return "Could not identify both source and destination users. Please try rephrasing."
@@ -102,7 +89,7 @@ class TransferLoanTool(BaseTool):
         except ContextLimitExceeded:
             raise
         except Exception:
-            logger.exception("Transfer request could not be interpreted")
+            logger.error("Transfer request could not be interpreted")
             return "Could not understand the transfer. Please specify both usernames."
 
 
@@ -136,7 +123,7 @@ def execute_transfer(from_username: str, to_username: str) -> str:
         return f"Successfully transferred loans from {from_username} to {to_username}"
 
     except Exception:
-        logger.exception("Transfer failed")
+        logger.error("Transfer failed")
         return "Failed to transfer loans. Check both users' assignments before retrying."
 
 
@@ -174,9 +161,8 @@ class GetUserCountTool(BaseTool):
                 except ValueError:
                     return f"Successfully retrieved user count: {response.text}"
         except Exception as e:
-            logger.error(f"Error in get_user_count: {str(e)}")
-            logger.error(f"Full traceback: {traceback.format_exc()}")
-            raise ValueError(f"Failed to get user count: {str(e)}")
+            logger.error("get_user_count failed (%s)", type(e).__name__)
+            raise ValueError("Failed to get user count") from e
 
 class CheckUserOOOTool(BaseTool):
     name: str = "check_user_ooo"
@@ -190,16 +176,7 @@ class CheckUserOOOTool(BaseTool):
 
     def _run(self, input_str: str) -> str:
         try:
-            logger.debug(f"check_user_ooo called with input: {input_str}")
-            
-            extraction_prompt = f"""Extract the username from this OOO status check request.
-            Input: {input_str}
-            Return a JSON object with 'username' field.
-            Example: {{"username": "user1"}}
-            """
-            
-            extraction_result = _extract(extraction_prompt)
-            logger.debug(f"LLM extraction result: {extraction_result}")
+            extraction_result = _extract("check_ooo", input_str)
             
             try:
                 input_dict = json.loads(extraction_result.content)
@@ -211,7 +188,6 @@ class CheckUserOOOTool(BaseTool):
             if not username:
                 raise ValueError("Could not identify the user. Please try rephrasing.")
             
-            logger.info(f"Checking OOO status for user: {username}")
             turn = current_turn.get()
             response = requests.get(
                 f"{BASE_API_URL}/api/users/username/{quote(username, safe='')}",
@@ -241,9 +217,8 @@ class CheckUserOOOTool(BaseTool):
         except ContextLimitExceeded:
             raise
         except Exception as e:
-            logger.error(f"Error in check_user_ooo: {str(e)}")
-            logger.error(f"Full traceback: {traceback.format_exc()}")
-            raise ValueError(f"Failed to check OOO status: {str(e)}")
+            logger.error("check_user_ooo failed (%s)", type(e).__name__)
+            raise ValueError("Failed to check OOO status") from e
 
 class CheckUserLoansTool(BaseTool):
     name: str = "check_user_loans"
@@ -257,16 +232,7 @@ class CheckUserLoansTool(BaseTool):
 
     def _run(self, input_str: str) -> str:
         try:
-            logger.debug(f"check_user_loans called with input: {input_str}")
-            
-            extraction_prompt = f"""Extract the username from this loan check request.
-            Input: {input_str}
-            Return a JSON object with 'username' field.
-            Example: {{"username": "user1"}}
-            """
-            
-            extraction_result = _extract(extraction_prompt)
-            logger.debug(f"LLM extraction result: {extraction_result}")
+            extraction_result = _extract("check_loans", input_str)
             
             try:
                 input_dict = json.loads(extraction_result.content)
@@ -278,7 +244,6 @@ class CheckUserLoansTool(BaseTool):
             if not username:
                 raise ValueError("Could not identify the user. Please try rephrasing.")
             
-            logger.info(f"Checking loans for user: {username}")
             turn = current_turn.get()
             encoded = quote(username, safe="")
             response = requests.get(
@@ -314,9 +279,8 @@ class CheckUserLoansTool(BaseTool):
         except ContextLimitExceeded:
             raise
         except Exception as e:
-            logger.error(f"Error in check_user_loans: {str(e)}")
-            logger.error(f"Full traceback: {traceback.format_exc()}")
-            raise ValueError(f"Failed to check loans: {str(e)}")
+            logger.error("check_user_loans failed (%s)", type(e).__name__)
+            raise ValueError("Failed to check loans") from e
 
 class SetUserOOOTool(BaseTool):
     name: str = "set_user_ooo"
@@ -338,30 +302,7 @@ class SetUserOOOTool(BaseTool):
 
     def _run(self, input_str: str) -> str:
         try:
-            logger.debug(f"set_user_ooo called with input: {input_str}")
-            
-            extraction_prompt = f"""Extract the username and desired OOO status from this request.
-            Input: {input_str}
-            Return a JSON object with 'username' and 'oooStatus' fields.
-            
-            Rules for determining oooStatus:
-            1. Set oooStatus to true if the request indicates:
-               - Setting as OOO
-               - Marking as out of office
-               - Setting as unavailable
-               - Any phrase indicating the user is not available
-            
-            2. Set oooStatus to false if the request indicates:
-               - Setting as available
-               - Marking as in office
-               - Setting as not OOO
-               - Any phrase indicating the user is available
-            
-            Example: {{"username": "user1", "oooStatus": true}}
-            """
-            
-            extraction_result = _extract(extraction_prompt)
-            logger.debug(f"LLM extraction result: {extraction_result}")
+            extraction_result = _extract("set_ooo", input_str)
             
             try:
                 input_dict = json.loads(extraction_result.content)
@@ -380,7 +321,6 @@ class SetUserOOOTool(BaseTool):
             if turn and not turn.can_target(username):
                 turn.ambiguous = True
                 return "Which username should I update?"
-            logger.info(f"Setting OOO status for user: {username} to {ooo_status}")
             response = requests.put(
                 f"{BASE_API_URL}/api/users/username/{quote(username, safe='')}/ooo",
                 json={"oooStatus": ooo_status},
@@ -408,9 +348,8 @@ class SetUserOOOTool(BaseTool):
         except ContextLimitExceeded:
             raise
         except Exception as e:
-            logger.error(f"Error in set_user_ooo: {str(e)}")
-            logger.error(f"Full traceback: {traceback.format_exc()}")
-            raise ValueError(f"Failed to set OOO status: {str(e)}")
+            logger.error("set_user_ooo failed (%s)", type(e).__name__)
+            raise ValueError("Failed to set OOO status") from e
 
 # Initialize tools
 logger.debug("Initializing tools...")

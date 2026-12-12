@@ -3,14 +3,14 @@ import sys
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from src.api.routes import router
-from src.config.settings import setup_logging
+from src.config.settings import PROMPT_VERSION, setup_logging
 from pydantic import BaseModel
 from typing import Dict, Any
 from .core.agent import create_agent
 
 # Configure root logger
 logging.basicConfig(
-    level=logging.DEBUG,
+    level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s',
     handlers=[
         logging.StreamHandler(sys.stdout),
@@ -30,7 +30,7 @@ loggers = [
 # Set up loggers
 for logger_name in loggers:
     logger = logging.getLogger(logger_name)
-    logger.setLevel(logging.DEBUG)
+    logger.setLevel(logging.INFO)
     logger.propagate = True
 
 # Filter out httpcore trace logs
@@ -38,10 +38,11 @@ logging.getLogger('httpcore').setLevel(logging.WARNING)
 logging.getLogger('httpx').setLevel(logging.WARNING)
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.DEBUG)
+logger.setLevel(logging.INFO)
 
 # Setup logging
 setup_logging()
+logger.info("Active prompt version: %s", PROMPT_VERSION)
 
 # Create FastAPI app with enhanced documentation
 app = FastAPI(

@@ -1,0 +1,18 @@
+Extract the username and desired OOO status from this request.
+Input: {input_str}
+Return a JSON object with 'username' and 'oooStatus' fields.
+
+Rules for determining oooStatus:
+1. Set oooStatus to true if the request indicates:
+   - Setting as OOO
+   - Marking as out of office
+   - Setting as unavailable
+   - Any phrase indicating the user is not available
+
+2. Set oooStatus to false if the request indicates:
+   - Setting as available
+   - Marking as in office
+   - Setting as not OOO
+   - Any phrase indicating the user is available
+
+Example: {{"username": "user1", "oooStatus": true}}
