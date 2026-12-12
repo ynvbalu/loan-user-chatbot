@@ -4,6 +4,8 @@ import com.loan.dto.LoanDTO;
 import com.loan.dto.LoanTransferDTO;
 import com.loan.entity.Loan;
 import com.loan.entity.User;
+import com.loan.exception.LoanConflictException;
+import java.util.LinkedHashSet;
 import com.loan.repository.LoanRepository;
 import com.loan.repository.UserRepository;
 import com.loan.service.LoanService;
@@ -31,10 +33,7 @@ public class LoanServiceImpl implements LoanService {
                 .orElseThrow(() -> new EntityNotFoundException("User not found with id: " + loanDTO.getUserId()));
         
         Loan loan = new Loan();
-        loan.setAmount(loanDTO.getAmount());
-        loan.setInterestRate(loanDTO.getInterestRate());
-        loan.setTerm(loanDTO.getTerm());
-        loan.setStatus(loanDTO.getStatus());
+        applyLoanFields(loan, loanDTO);
         loan.setUser(user);
         
         Loan savedLoan = loanRepository.save(loan);
@@ -77,10 +76,7 @@ public class LoanServiceImpl implements LoanService {
         Loan loan = loanRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Loan not found with id: " + id));
         
-        loan.setAmount(loanDTO.getAmount());
-        loan.setInterestRate(loanDTO.getInterestRate());
-        loan.setTerm(loanDTO.getTerm());
-        loan.setStatus(loanDTO.getStatus());
+        applyLoanFields(loan, loanDTO);
         
         Loan updatedLoan = loanRepository.save(loan);
         return convertToDTO(updatedLoan);
@@ -114,22 +110,30 @@ public class LoanServiceImpl implements LoanService {
         User toUser = userRepository.findByUsernameIgnoreCase(transferDTO.getToUsername())
                 .orElseThrow(() -> new EntityNotFoundException("Target user not found with username: " + transferDTO.getToUsername()));
         
+        if (transferDTO.isRequireSourceOoo() && !fromUser.isOooStatus()) {
+            throw new LoanConflictException("Source user is not out of office");
+        }
+
         List<Loan> loansToTransfer;
         if (transferDTO.getLoanIds() != null && !transferDTO.getLoanIds().isEmpty()) {
-            // Transfer specific loans
-            loansToTransfer = loanRepository.findAllById(transferDTO.getLoanIds());
+            var requested = new LinkedHashSet<>(transferDTO.getLoanIds());
+            loansToTransfer = loanRepository.findAllById(requested);
+            loansToTransfer.forEach(loan -> requested.remove(loan.getId()));
+            if (!requested.isEmpty()) {
+                throw new EntityNotFoundException("Loan IDs not found: " + requested);
+            }
             
             // Verify all loans belong to the source user
             loansToTransfer.forEach(loan -> {
                 if (!loan.getUser().getId().equals(fromUser.getId())) {
-                    throw new IllegalStateException("Loan with ID " + loan.getId() + " does not belong to user: " + transferDTO.getFromUsername());
+                    throw new LoanConflictException("Loan with ID " + loan.getId() + " does not belong to user: " + transferDTO.getFromUsername());
                 }
             });
         } else {
             // Transfer all loans
             loansToTransfer = loanRepository.findByUserId(fromUser.getId());
             if (loansToTransfer.isEmpty()) {
-                throw new IllegalStateException("No loans found for user: " + transferDTO.getFromUsername());
+                throw new LoanConflictException("No loans found for user: " + transferDTO.getFromUsername());
             }
         }
         
@@ -141,6 +145,19 @@ public class LoanServiceImpl implements LoanService {
     @Transactional(readOnly = true)
     public boolean hasLoans(String username) {
         return loanRepository.existsByUserUsernameIgnoreCase(username);
+    }
+
+    private void applyLoanFields(Loan loan, LoanDTO loanDTO) {
+        if (!loanDTO.getLoanNumber().equals(loan.getLoanNumber())
+                && loanRepository.existsByLoanNumber(loanDTO.getLoanNumber())) {
+            throw new LoanConflictException("Loan number already exists: " + loanDTO.getLoanNumber());
+        }
+        loan.setLoanNumber(loanDTO.getLoanNumber());
+        loan.setStartDate(loanDTO.getStartDate());
+        loan.setAmount(loanDTO.getAmount());
+        loan.setInterestRate(loanDTO.getInterestRate());
+        loan.setTerm(loanDTO.getTerm());
+        loan.setStatus(loanDTO.getStatus());
     }
 
     private LoanDTO convertToDTO(Loan loan) {
