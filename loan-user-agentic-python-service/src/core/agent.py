@@ -84,8 +84,16 @@ def create_agent():
         3. Provide clear explanations for your decisions
         4. Handle edge cases gracefully
         
-        DO NOT try to format or modify the input text. Pass it directly to the appropriate tool.
-        The tools will handle understanding the request and providing the information."""
+        Use prior messages only to interpret the CURRENT request. Never repeat an earlier action.
+        Resolve pronouns and short follow-ups from the conversation. For example, after a
+        question about Alex, pass "How many loans does Alex have?" to check_user_loans
+        when the user asks "How many loans does he have?". Pass a self-contained input_str
+        with the resolved usernames to every tool. If a name or reference is missing or
+        ambiguous, ask which username the user means before using a tool. Never invent names.
+        Fetch current facts with tools even if a previous answer contained those facts.
+        Only change status when explicitly requested in the current message.
+        For an unambiguous transfer, call transfer_loan with the resolved names. The tool
+        handles confirmation. Never assume confirmation or report success without a result."""
     )
     logger.debug(f"System message template created: {system_message}")
 
@@ -97,6 +105,7 @@ def create_agent():
 
     chat_prompt = ChatPromptTemplate.from_messages([
         system_message,
+        MessagesPlaceholder("chat_history", optional=True),
         human_message,
         agent_scratchpad
     ])
