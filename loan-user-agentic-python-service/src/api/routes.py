@@ -1,6 +1,12 @@
 from fastapi import APIRouter, HTTPException
 import logging
-from src.core.models import UserInput, LoanTransferResponse, UserCountResponse
+import asyncio
+from time import monotonic
+from uuid import UUID
+
+from src.core.models import UserInput
+from src.core.memory import CONFIRM_SECONDS, Turn, clear_conversation, conversation, current_turn
+from src.core.tools import execute_transfer
 from src.core.agent import create_agent
 from fastapi.responses import PlainTextResponse
 
@@ -58,25 +64,54 @@ agent_executor = create_agent()
     }
 )
 async def process_input(user_input: UserInput) -> str:
-    """
-    Process natural language input and perform the requested operation.
-    
-    Args:
-        user_input (UserInput): The natural language input to process
-        
-    Returns:
-        str: The result message of the operation
-        
-    Raises:
-        HTTPException: If there's an error processing the request
-    """
+    text = user_input.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="Enter a message.")
     try:
-        logger.info(f"Processing input: {user_input.text}")
-        result = await agent_executor.ainvoke({"input": user_input.text})
-    except Exception as exc:
-        logger.exception("Chat processing failed")
-        raise HTTPException(status_code=500, detail="Chat processing failed.") from exc
+        chat = conversation(user_input.session_id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail="Chat is busy. Please try again.") from exc
 
+    async with chat.lock:
+        # Only the immediately following message can confirm a proposal, once.
+        pending, chat.pending = chat.pending, None
+        reply = text.casefold().rstrip("!.")
+        if reply in {"yes", "confirm", "yes please", "yes, please", "confirm transfer"}:
+            if not pending or monotonic() - pending.created >= CONFIRM_SECONDS:
+                answer = "There is no pending transfer. Please specify the source and destination."
+            else:
+                answer = await asyncio.to_thread(execute_transfer, pending.source, pending.destination)
+        elif reply in {"no", "cancel", "cancel transfer"} and pending:
+            answer = "Transfer cancelled. No loans were moved."
+        else:
+            turn = Turn(text)
+            token = current_turn.set(turn)
+            try:
+                result = await agent_executor.ainvoke({
+                    "input": text, "chat_history": list(chat.history.messages),
+                })
+            except Exception as exc:
+                logger.exception("Chat processing failed")
+                raise HTTPException(status_code=500, detail="Chat processing failed.") from exc
+            finally:
+                current_turn.reset(token)
+            answer = extract_answer(result)
+            if turn.proposal and user_input.session_id is None:
+                answer = "Please specify both usernames: transfer all loans from SOURCE to DESTINATION."
+            else:
+                chat.pending = turn.proposal
+
+        chat.remember(text, answer)
+        return answer
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def reset_chat(session_id: UUID) -> None:
+    """Forget the transcript and any unconfirmed transfer."""
+    await clear_conversation(session_id)
+
+
+def extract_answer(result) -> str:
     answer = (result.get("output") or result.get("message")) if isinstance(result, dict) else result
     if isinstance(answer, str) and answer.strip():
         return answer.strip()
