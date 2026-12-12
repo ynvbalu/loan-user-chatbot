@@ -1,5 +1,7 @@
 """Bounded conversation state for the single-process local chatbot."""
 import asyncio
+import re
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from time import monotonic
@@ -21,11 +23,46 @@ class Transfer:
     created: float = field(default_factory=monotonic)
 
 
+@dataclass(frozen=True)
+class BusinessContext:
+    """A validated reference only. Status and ownership always come from Spring."""
+    username: str | None = None
+
+
 @dataclass
 class Turn:
     # Keep the original words separate from the model's rewritten tool input.
     text: str
+    business: BusinessContext = field(default_factory=BusinessContext)
     proposal: Transfer | None = None
+    resolved: set[str] = field(default_factory=set)
+    ambiguous: bool = False
+
+    def mentions(self, username: str) -> bool:
+        return bool(re.search(rf"(?<![\w.-]){re.escape(username)}(?![\w-]|\.\w)", self.text, re.I))
+
+    def can_target(self, username: str) -> bool:
+        if self.mentions(username):
+            return True
+        return (
+            not self.ambiguous
+            and self.business.username == username
+            and not self.resolved.difference({username})
+            and bool(re.search(r"\b(he|she|him|her|his|their|them|they)\b", self.text, re.I))
+        )
+
+    def observe(self, username: str) -> None:
+        # Do not promote arbitrary text or a model-invented name into future prompts.
+        if (re.fullmatch(r"[\w.-]{1,64}", username)
+                and (self.mentions(username) or self.business.username == username)):
+            self.resolved.add(username)
+        else:
+            self.ambiguous = True
+
+    def next_business(self) -> BusinessContext:
+        if self.ambiguous or self.proposal or len(self.resolved) > 1:
+            return BusinessContext()
+        return BusinessContext(next(iter(self.resolved))) if self.resolved else self.business
 
 
 current_turn: ContextVar[Turn | None] = ContextVar("current_turn", default=None)
@@ -34,9 +71,26 @@ current_turn: ContextVar[Turn | None] = ContextVar("current_turn", default=None)
 @dataclass
 class Conversation:
     history: InMemoryChatMessageHistory = field(default_factory=InMemoryChatMessageHistory)
+    business: BusinessContext = field(default_factory=BusinessContext)
     pending: Transfer | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     last_used: float = field(default_factory=monotonic)
+    participants: int = 0
+
+    @property
+    def busy(self) -> bool:
+        return self.participants > 0 or self.lock.locked()
+
+    @asynccontextmanager
+    async def serialized(self):
+        # Pin the same conversation across lock handoffs, including queued resets.
+        self.participants += 1
+        try:
+            async with self.lock:
+                yield
+        finally:
+            self.participants -= 1
+            self.last_used = monotonic()
 
     def remember(self, question: str, answer: str) -> None:
         self.history.add_messages([HumanMessage(content=question), AIMessage(content=answer)])
@@ -53,11 +107,11 @@ def conversation(session_id: UUID | None) -> Conversation:
         return Conversation()
     now = monotonic()
     for key, chat in list(_sessions.items()):
-        if not chat.lock.locked() and now - chat.last_used >= IDLE_SECONDS:
+        if not chat.busy and now - chat.last_used >= IDLE_SECONDS:
             del _sessions[key]
     if session_id not in _sessions:
         if len(_sessions) >= MAX_SESSIONS:
-            idle = [key for key, chat in _sessions.items() if not chat.lock.locked()]
+            idle = [key for key, chat in _sessions.items() if not chat.busy]
             if not idle:
                 raise RuntimeError("All conversation slots are in use")
             del _sessions[min(idle, key=lambda key: _sessions[key].last_used)]
@@ -68,8 +122,9 @@ def conversation(session_id: UUID | None) -> Conversation:
 async def clear_conversation(session_id: UUID) -> None:
     chat = _sessions.get(session_id)
     if chat is not None:
-        async with chat.lock:
+        async with chat.serialized():
             chat.history.clear()
+            chat.business = BusinessContext()
             chat.pending = None
-            if _sessions.get(session_id) is chat:
+            if chat.participants == 1 and _sessions.get(session_id) is chat:
                 del _sessions[session_id]

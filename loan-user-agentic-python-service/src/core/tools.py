@@ -80,6 +80,12 @@ class TransferLoanTool(BaseTool):
 
             turn = current_turn.get()
             original = turn.text if turn else input_str
+            if turn:
+                targets_known = turn.can_target(from_username) and turn.can_target(to_username)
+                # A transfer concerns two people, so neither becomes the implicit next target.
+                turn.ambiguous = True
+                if not targets_known:
+                    return "Please specify both the source and destination usernames."
             # Only a fully specified command can proceed without a second turn.
             explicit = re.fullmatch(
                 rf"(?:please\s+)?(?:transfer|move|reassign)\s+(?:all\s+)?(?:the\s+)?loans\s+"
@@ -206,12 +212,15 @@ class CheckUserOOOTool(BaseTool):
                 raise ValueError("Could not identify the user. Please try rephrasing.")
             
             logger.info(f"Checking OOO status for user: {username}")
+            turn = current_turn.get()
             response = requests.get(
-                f"{BASE_API_URL}/api/users/username/{username}",
+                f"{BASE_API_URL}/api/users/username/{quote(username, safe='')}",
                 headers={"Content-Type": "application/json"}
             )
             
             if response.status_code == 404:
+                if turn:
+                    turn.ambiguous = True
                 return f"User '{username}' does not exist in the system."
             
             response.raise_for_status()
@@ -219,6 +228,8 @@ class CheckUserOOOTool(BaseTool):
             try:
                 result = response.json()
                 is_ooo = result.get("oooStatus", False)
+                if turn and isinstance(result.get("oooStatus"), bool):
+                    turn.observe(username)
             except json.JSONDecodeError:
                 raise ValueError("Failed to parse user data")
             
@@ -268,12 +279,16 @@ class CheckUserLoansTool(BaseTool):
                 raise ValueError("Could not identify the user. Please try rephrasing.")
             
             logger.info(f"Checking loans for user: {username}")
+            turn = current_turn.get()
+            encoded = quote(username, safe="")
             response = requests.get(
-                f"{BASE_API_URL}/api/loans/username/{username}/has-loans",
+                f"{BASE_API_URL}/api/loans/username/{encoded}/has-loans",
                 headers={"Content-Type": "application/json"}
             )
             
             if response.status_code == 404:
+                if turn:
+                    turn.ambiguous = True
                 return f"User '{username}' does not exist in the system."
             
             response.raise_for_status()
@@ -281,6 +296,15 @@ class CheckUserLoansTool(BaseTool):
             
             has_loans = result.get("hasLoans", False)
             loan_count = result.get("loanCount", 0)
+            if turn:
+                # An empty loan query alone does not establish that the user exists.
+                if has_loans is not True:
+                    exists = requests.get(f"{BASE_API_URL}/api/users/exists/username/{encoded}", timeout=10)
+                    exists.raise_for_status()
+                    if exists.json() is not True:
+                        turn.ambiguous = True
+                        return f"User '{username}' does not exist in the system."
+                turn.observe(username)
             
             if has_loans:
                 return f"User {username} has {loan_count} loan(s)"
@@ -352,14 +376,20 @@ class SetUserOOOTool(BaseTool):
             if not username:
                 raise ValueError("Could not identify the user. Please try rephrasing.")
             
+            turn = current_turn.get()
+            if turn and not turn.can_target(username):
+                turn.ambiguous = True
+                return "Which username should I update?"
             logger.info(f"Setting OOO status for user: {username} to {ooo_status}")
             response = requests.put(
-                f"{BASE_API_URL}/api/users/username/{username}/ooo",
+                f"{BASE_API_URL}/api/users/username/{quote(username, safe='')}/ooo",
                 json={"oooStatus": ooo_status},
                 headers={"Content-Type": "application/json"}
             )
             
             if response.status_code == 404:
+                if turn:
+                    turn.ambiguous = True
                 return f"User '{username}' does not exist in the system."
             
             response.raise_for_status()
@@ -367,6 +397,8 @@ class SetUserOOOTool(BaseTool):
             try:
                 result = response.json()
                 actual_status = result.get("oooStatus", ooo_status)
+                if turn:
+                    turn.observe(username)
                 status_word = "Out of Office" if actual_status else "available"
                 return f"Successfully set user {username} as {status_word}"
             except json.JSONDecodeError:

@@ -7,7 +7,7 @@
 1. **Is Alex out of the office?**
 2. **How many loans does he have?**
 
-For the first question, the agent calls `check_user_ooo`. For the second, the model uses chat history to resolve **he** to **Alex** and selects `check_user_loans`. The tool fetches Alex's current loan count from the API. The conversation supplies the name, and the API supplies the answer.
+For the first question, the agent calls `check_user_ooo`. Once the API verifies Alex, the session can retain that username even when the original exchange drops out of the prompt. For the second question, the agent resolves **he** to **Alex** and uses `check_user_loans` to fetch a current count. [Session context](loan-user-agentic-python-service/README.md#session-context) explains what is remembered and when it is cleared.
 
 ## LangChain features used in this project
 

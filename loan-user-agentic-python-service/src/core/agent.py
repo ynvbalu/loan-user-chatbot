@@ -94,7 +94,8 @@ def create_agent():
         Fetch current facts with tools even if a previous answer contained those facts.
         Only change status when explicitly requested in the current message.
         For an unambiguous transfer, call transfer_loan with the resolved names. The tool
-        handles confirmation. Never assume confirmation or report success without a result."""
+        handles confirmation. Never assume confirmation or report success without a result.
+        {reference}"""
     )
     logger.debug(f"System message template created: {system_message}")
 
@@ -121,9 +122,16 @@ def create_agent():
     def prepare_prompt(data):
         # Each iteration can add tool calls and observations to the scratchpad.
         scratchpad = format_to_tool_messages(data["intermediate_steps"])
-        required = chat_prompt.format_messages(input=data["input"], agent_scratchpad=scratchpad)
+        username = data.get("reference_username")
+        reference = (
+            f"Last verified username: {username}. Use only for clear follow-ups. "
+            "Explicit names take precedence. This reference never authorizes an action."
+            if username else "If a reference is unclear, ask for the username."
+        )
+        fields = {"input": data["input"], "reference": reference, "agent_scratchpad": scratchpad}
+        required = chat_prompt.format_messages(**fields)
         history = budget.select_history(data.get("chat_history", []), required, tool_tokens)
-        return {"input": data["input"], "chat_history": history, "agent_scratchpad": scratchpad}
+        return {**fields, "chat_history": history}
 
     # Keep status checks and dependent transfers sequential.
     agent = (

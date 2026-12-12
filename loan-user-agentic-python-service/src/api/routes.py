@@ -73,7 +73,7 @@ async def process_input(user_input: UserInput) -> str:
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail="Chat is busy. Please try again.") from exc
 
-    async with chat.lock:
+    async with chat.serialized():
         # Only the immediately following message can confirm a proposal, once.
         pending, chat.pending = chat.pending, None
         reply = text.casefold().rstrip("!.")
@@ -85,11 +85,12 @@ async def process_input(user_input: UserInput) -> str:
         elif reply in {"no", "cancel", "cancel transfer"} and pending:
             answer = "Transfer cancelled. No loans were moved."
         else:
-            turn = Turn(text)
+            turn = Turn(text, business=chat.business)
             token = current_turn.set(turn)
             try:
                 result = await agent_executor.ainvoke({
                     "input": text, "chat_history": list(chat.history.messages),
+                    "reference_username": chat.business.username,
                 })
             except ContextLimitExceeded:
                 return ("This request exceeds the chat token budget. Check any changes "
@@ -100,6 +101,7 @@ async def process_input(user_input: UserInput) -> str:
             finally:
                 current_turn.reset(token)
             answer = extract_answer(result)
+            chat.business = turn.next_business()
             if turn.proposal and user_input.session_id is None:
                 answer = "Please specify both usernames: transfer all loans from SOURCE to DESTINATION."
             else:

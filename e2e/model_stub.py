@@ -34,12 +34,16 @@ def decide(messages):
         return "transfer_loan", text
     if text.startswith("mark"):
         return "set_user_ooo", text
-    names = re.findall(r"alex|linda|nobody", " ".join(earlier + [text]))
+    reference = re.search(r"Last verified username: (alex|linda)\.", messages[0]["content"])
+    names = re.findall(r"alex|linda|nobody", text)
+    if not names and reference:
+        names = [reference.group(1)]
     if not names:
         return "Which username do you mean?"
     if text.startswith("transfer his"):
-        source = re.findall(r"alex|linda", " ".join(earlier))[-1]
-        return "transfer_loan", f"Transfer loans from {source} to linda"
+        if not reference:
+            return "Which username do you mean?"
+        return "transfer_loan", f"Transfer loans from {reference.group(1)} to linda"
     if "loans" in text:
         return "check_user_loans", f"How many loans does {names[-1]} have?"
     return "check_user_ooo", f"Is {names[-1]} OOO?"
