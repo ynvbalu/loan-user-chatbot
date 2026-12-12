@@ -32,7 +32,7 @@ export interface CreateUserDto {
   oooStatus: boolean;
 }
 
-export interface UpdateUserDto extends Partial<CreateUserDto> {}
+export type UpdateUserDto = Partial<CreateUserDto>;
 
 export interface CreateLoanDto {
   loanNumber: string;
@@ -44,4 +44,4 @@ export interface CreateLoanDto {
   userId: number;
 }
 
-export interface UpdateLoanDto extends Partial<CreateLoanDto> {} 
+export type UpdateLoanDto = Partial<CreateLoanDto>;
