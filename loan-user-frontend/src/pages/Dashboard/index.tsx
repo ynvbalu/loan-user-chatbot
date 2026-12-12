@@ -47,7 +47,7 @@ const Dashboard: React.FC = () => {
 
   if (loading) {
     return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="80vh">
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
         <CircularProgress />
       </Box>
     );
@@ -59,7 +59,7 @@ const Dashboard: React.FC = () => {
         Dashboard
       </Typography>
       <Grid container spacing={3}>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Paper sx={{ p: 2, textAlign: 'center' }}>
             <Typography variant="h6" color="primary">
               Total Users
@@ -67,7 +67,7 @@ const Dashboard: React.FC = () => {
             <Typography variant="h4">{totalUsers}</Typography>
           </Paper>
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Paper sx={{ p: 2, textAlign: 'center' }}>
             <Typography variant="h6" color="primary">
               Total Loans
@@ -75,7 +75,7 @@ const Dashboard: React.FC = () => {
             <Typography variant="h4">{totalLoans}</Typography>
           </Paper>
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Paper sx={{ p: 2, textAlign: 'center' }}>
             <Typography variant="h6" color="primary">
               Active Loans
@@ -83,7 +83,7 @@ const Dashboard: React.FC = () => {
             <Typography variant="h4">{activeLoans}</Typography>
           </Paper>
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Paper sx={{ p: 2, textAlign: 'center' }}>
             <Typography variant="h6" color="primary">
               OOO Users
@@ -91,12 +91,12 @@ const Dashboard: React.FC = () => {
             <Typography variant="h4">{oooUsers}</Typography>
           </Paper>
         </Grid>
-        <Grid item xs={12}>
+        <Grid size={{ xs: 12 }}>
           <Paper sx={{ p: 2 }}>
             <Typography variant="h6" gutterBottom>
               Loan Status Distribution
             </Typography>
-            <Box height={300}>
+            <Box sx={{ height: 300 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={loanStatusData}>
                   <CartesianGrid strokeDasharray="3 3" />
