@@ -2,6 +2,8 @@ package com.loan.dto;
 
 import com.loan.entity.Loan.LoanStatus;
 import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import java.time.LocalDate;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -33,6 +35,14 @@ public class LoanDTO {
     
     @NotNull(message = "Start date is required")
     private LocalDateTime startDate;
+
+    // HTML date inputs omit the time. Keep local timestamps from existing clients intact.
+    @JsonSetter("startDate")
+    public void readStartDate(String value) {
+        startDate = value == null ? null : value.length() == 10
+                ? LocalDate.parse(value).atStartOfDay()
+                : LocalDateTime.parse(value);
+    }
     
     @NotNull(message = "Status is required")
     private LoanStatus status;
