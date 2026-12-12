@@ -1,5 +1,8 @@
 from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage
+from src.core.context import ContextLimitExceeded, budget
+from src.config.settings import OUTPUT_TOKEN_RESERVE
 from urllib.parse import quote
 import requests
 import re
@@ -21,10 +24,16 @@ logger.debug("Initializing OpenAI model...")
 llm = ChatOpenAI(
     model=OPENAI_MODEL,
     temperature=OPENAI_TEMPERATURE,
+    max_tokens=OUTPUT_TOKEN_RESERVE,
     reasoning_effort="none" if OPENAI_MODEL == "gpt-5.6-terra" else None,
     api_key=OPENAI_API_KEY
 )
 logger.debug(f"OpenAI model initialized with model={OPENAI_MODEL}, temperature={OPENAI_TEMPERATURE}")
+
+def _extract(prompt: str):
+    budget.remaining_tokens([HumanMessage(content=prompt)])
+    return llm.invoke(prompt)
+
 
 class TransferLoanTool(BaseTool):
     name: str = "transfer_loan"
@@ -52,7 +61,7 @@ class TransferLoanTool(BaseTool):
             """
             
             logger.debug("Calling LLM for username extraction...")
-            extraction_result = llm.invoke(extraction_prompt)
+            extraction_result = _extract(extraction_prompt)
             logger.debug(f"LLM extraction result: {extraction_result}")
             
             try:
@@ -89,6 +98,8 @@ class TransferLoanTool(BaseTool):
                 return (f"Transfer all loans from {from_username} to {to_username}? "
                         "Reply Yes to confirm or No to cancel.")
             return execute_transfer(from_username, to_username)
+        except ContextLimitExceeded:
+            raise
         except Exception:
             logger.exception("Transfer request could not be interpreted")
             return "Could not understand the transfer. Please specify both usernames."
@@ -186,7 +197,7 @@ class CheckUserOOOTool(BaseTool):
             Example: {{"username": "user1"}}
             """
             
-            extraction_result = llm.invoke(extraction_prompt)
+            extraction_result = _extract(extraction_prompt)
             logger.debug(f"LLM extraction result: {extraction_result}")
             
             try:
@@ -221,6 +232,8 @@ class CheckUserOOOTool(BaseTool):
             else:
                 return f"User {username} is {'Out of Office' if is_ooo else 'in office'}"
                 
+        except ContextLimitExceeded:
+            raise
         except Exception as e:
             logger.error(f"Error in check_user_ooo: {str(e)}")
             logger.error(f"Full traceback: {traceback.format_exc()}")
@@ -246,7 +259,7 @@ class CheckUserLoansTool(BaseTool):
             Example: {{"username": "user1"}}
             """
             
-            extraction_result = llm.invoke(extraction_prompt)
+            extraction_result = _extract(extraction_prompt)
             logger.debug(f"LLM extraction result: {extraction_result}")
             
             try:
@@ -279,6 +292,8 @@ class CheckUserLoansTool(BaseTool):
             else:
                 return f"User {username} has no loans"
                 
+        except ContextLimitExceeded:
+            raise
         except Exception as e:
             logger.error(f"Error in check_user_loans: {str(e)}")
             logger.error(f"Full traceback: {traceback.format_exc()}")
@@ -326,7 +341,7 @@ class SetUserOOOTool(BaseTool):
             Example: {{"username": "user1", "oooStatus": true}}
             """
             
-            extraction_result = llm.invoke(extraction_prompt)
+            extraction_result = _extract(extraction_prompt)
             logger.debug(f"LLM extraction result: {extraction_result}")
             
             try:
@@ -361,6 +376,8 @@ class SetUserOOOTool(BaseTool):
                 status_word = "Out of Office" if ooo_status else "available"
                 return f"Successfully set user {username} as {status_word}"
                 
+        except ContextLimitExceeded:
+            raise
         except Exception as e:
             logger.error(f"Error in set_user_ooo: {str(e)}")
             logger.error(f"Full traceback: {traceback.format_exc()}")
@@ -373,4 +390,4 @@ get_user_count = GetUserCountTool()
 check_user_ooo = CheckUserOOOTool()
 check_user_loans = CheckUserLoansTool()
 set_user_ooo = SetUserOOOTool()
-logger.debug("All tools initialized successfully") 
+logger.debug("All tools initialized successfully")

@@ -5,6 +5,7 @@ from time import monotonic
 from uuid import UUID
 
 from src.core.models import UserInput
+from src.core.context import ContextLimitExceeded
 from src.core.memory import CONFIRM_SECONDS, Turn, clear_conversation, conversation, current_turn
 from src.core.tools import execute_transfer
 from src.core.agent import create_agent
@@ -90,6 +91,9 @@ async def process_input(user_input: UserInput) -> str:
                 result = await agent_executor.ainvoke({
                     "input": text, "chat_history": list(chat.history.messages),
                 })
+            except ContextLimitExceeded:
+                return ("This request exceeds the chat token budget. Check any changes "
+                        "before retrying with a shorter request.")
             except Exception as exc:
                 logger.exception("Chat processing failed")
                 raise HTTPException(status_code=500, detail="Chat processing failed.") from exc

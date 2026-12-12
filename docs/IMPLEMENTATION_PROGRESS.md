@@ -1,0 +1,41 @@
+# Implementation progress
+
+**2026-12-12 · Phase 4.1** — Token-aware history implemented and tested locally. Week 1 baseline `057e584` on `main`. Phase 4.2 has not started.
+
+## Phase 4 tracker
+
+Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. Each row describes the starting point and the next evidence needed.
+
+| Step | Existing capability | Pending work | Status |
+| --- | --- | --- | --- |
+| 4.1 | Token budget within the ten-exchange limit | Optional live follow-up smoke check | Automated checks passed |
+| 4.2 | UUID isolation, locks, separate proposal and turn | Structured references, lifecycle and concurrency tests | Planned |
+| 4.3 | Inline templates and extraction instructions | Versioned assets, loader validation and rollback tests | Planned |
+| 4.4 | Five statically bound tools | Discovery, then loan analysis, OOO management and reassignment skills | Planned |
+| 4.5 | Transfer timeouts, three iterations and blank-answer recovery | Uniform deadlines, safe retries, error handling and log redaction | Planned |
+| 4.6 | Single-use confirmation and transactional transfers | Repeated tool and request protection for both write paths | Planned |
+
+## Existing automated coverage
+
+| Suite | Cases identified by inspection |
+| --- | --- |
+| [test_chat.py](../loan-user-agentic-python-service/tests/test_chat.py) | Streamed tool responses and empty answer handling without replay |
+| [test_memory.py](../loan-user-agentic-python-service/tests/test_memory.py) | History window, session isolation, reset, sessionless calls, resolved follow-ups and next-turn confirmation |
+| [test_transfer.py](../loan-user-agentic-python-service/tests/test_transfer.py) | Explicit true OOO requirement, failed lookup protection and backend recheck flag |
+| [LoanApiTest.java](../loan-user-backend-service/src/test/java/com/loan/LoanApiTest.java) | Dates, existence and counts, ownership validation and OOO recheck |
+| [Frontend scripts](../loan-user-frontend/package.json) | Lint and TypeScript/Vite build. No automated test script or tracked UI test suite. |
+
+## Phase 4.1 verification
+
+- Added [context.py](../loan-user-agentic-python-service/src/core/context.py), budget settings, per-iteration prompt selection in `agent.py`, extraction checks in `tools.py` and a plain-text overflow response in `routes.py`. Existing `memory.py` already caps storage and separates pending transfers. Selection reads the locked snapshot without modifying storage.
+- Declared the existing `tiktoken` 0.14.0 dependency directly in both manifests and synchronized the Poetry lockfile. See [budget settings and first-run cache setup](../loan-user-agentic-python-service/README.md#token-aware-history).
+- Before changes, the [Windows commands](../AGENTS.md#windows-verification) passed 8 Python tests, 4 Java tests, frontend lint and build. Maven used the local installation under `C:\Tools` and required access to the local dependency cache. Java and frontend code stayed unchanged.
+- After changes, `python -m unittest discover -s tests -v` passed 17 tests. [test_context.py](../loan-user-agentic-python-service/tests/test_context.py) and `test_memory.py` cover boundary cases, multilingual input, tool arguments, oversized scratchpads, extraction limits, history selection and approval preservation. A second run with external socket connections blocked and Windows loopback allowed also passed all 17. `poetry check --lock` and `git diff --check` passed.
+- No live OpenAI requests or integrated browser checks were run. Token estimates include a configurable margin for provider formatting. A cold cache requires a vocabulary download for known models.
+
+## Initial documentation review
+
+- Inspected the tracked repository layout, startup scripts, dependency files, existing documentation and requirements notes, request paths, session lifecycle, tool execution, backend transactions and tests. Recorded the [baseline](WEEK1_IMPLEMENTATION.md) and [working instructions](../AGENTS.md).
+- The review was documentation-only. Application tests, builds, service startup and live model requests were not run. No passing runtime baseline is claimed.
+- Proposed scope for loan analysis starts with the existing presence and count queries. The final duplicate prevention step proposes optional request identifiers and H2 receipts. These are design decisions for review.
+- Record the date, step, changed files, commands, results, skipped checks and remaining risks for each increment. Mark a step complete only after verifying its acceptance criteria.

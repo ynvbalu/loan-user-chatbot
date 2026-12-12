@@ -38,6 +38,26 @@ For API clients, reuse one UUID across requests. Omitting it keeps the request i
 
 [Conversation memory](src/core/memory.py) keeps the last 10 completed exchanges per session in one Python process. The server expires sessions after one idle hour and holds up to 256 sessions. Restarting Python clears model context even if a tab still displays messages. The model receives recent questions and replies on each turn. Use sample data and keep session IDs private.
 
+### Token-aware history
+
+Before each agent iteration, [context.py](src/core/context.py) estimates the tokens used by rendered messages and tool schemas, including tool arguments and observations. It sends the newest consecutive complete exchanges that fit. An oversized pair also excludes older pairs. Stored history, approval expiry and the tab display stay independent of this selection. Extraction requests have their own budget check.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `CONTEXT_TOKEN_BUDGET` | 16384 | Local ceiling per model call. Set within the configured model's context window. |
+| `OUTPUT_TOKEN_RESERVE` | 2048 | Reserved tokens and model output limit |
+| `MESSAGE_TOKEN_RESERVE` | 256 | Margin for provider-specific formatting |
+
+All values must be positive integers and reserves must leave room for input. Restart Python after changing them. The defaults allow 14,080 estimated input tokens. Serialized messages approximate provider formatting, so actual billed usage may differ. If required input alone exceeds the budget, chat returns a plain-text warning without replaying tools. Check any prior changes before retrying.
+
+The first run of `tiktoken` for a known encoding needs access to its public vocabulary download. To prepare offline tests for the default model, run the following once from the Python service folder after setup, using the same Windows account and cache directory as the tests.
+
+```powershell
+.\.venv\Scripts\python.exe -c "import tiktoken; tiktoken.encoding_for_model('gpt-5.6-terra')"
+```
+
+For another model, substitute its name. Unknown model mappings use the UTF-8 byte length as a conservative estimate. No model call is needed to count tokens.
+
 ## The five tools
 
 The first three tools only read data. **The last two change records.** The paths below are relative to the Spring Boot service at `http://localhost:8080`.
