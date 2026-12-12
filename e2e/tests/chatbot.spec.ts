@@ -96,6 +96,18 @@ test('history keeps only the last ten short exchanges', async ({ page }) => {
   await ask(page, 'History check', /History pairs: 10\. Oldest: padding 2\./);
 });
 
+test('a verified user survives history eviction and is forgotten on reset', async ({ page }) => {
+  await openChat(page);
+  await ask(page, status, /alex is Out of Office/i);
+  for (let i = 0; i < 10; i++) {
+    await ask(page, 'padding ' + i, /Recorded/);
+  }
+  await ask(page, 'History check', /History pairs: 10\. Oldest: padding 0\./);
+  await ask(page, followUp, /alex has 2 loan/i);
+  await page.getByRole('button', { name: 'New Chat' }).click();
+  await ask(page, followUp, /Which username/);
+});
+
 test('long messages trim older pairs before the ten-exchange cap', async ({ page }) => {
   await openChat(page);
   // Each message fits both counters, but eight cannot fit either input budget.

@@ -38,6 +38,10 @@ If Edge is unavailable, set `$env:E2E_BROWSER = 'chrome'` for installed Chrome. 
 
 The [model stub](../e2e/model_stub.py) intercepts the SDK's HTTP transport for streamed tool calls and field extraction. No browser or Spring business response is fabricated. The lost-response scenario intentionally aborts a browser request. The [suite](../e2e/tests/chatbot.spec.ts) checks the rendered dashboard, empty input, user and loan lookups, follow-ups, refresh, session separation, reset, history limits, cancellations, status changes and single-use transfers. The history tests count prior user messages in the outgoing prompt. Transfer tests check loan IDs directly against Spring. The scripted model exercises application behavior without measuring a real model's reasoning quality.
 
+### Testing a follow-up after history eviction
+
+Run `.\Run-E2E-Tests.cmd -g "verified user"`. This scenario verifies ALEX through Spring, sends ten unrelated exchanges, and checks that the original question has left the model prompt. The stub reads the verified username from the prompt to request a fresh loan count. New Chat must remove that reference and cause the same question to request clarification.
+
 ## Optional live smoke check
 
 The [live test](../e2e/tests/live.spec.ts) sends three read-only questions about synthetic data. It can incur charges. Supply only the chosen provider's key through a private process environment (`OPENAI_API_KEY` or `MISTRAL_API_KEY`). The E2E runner skips the service's `.env` file and disables live traces and screenshots.

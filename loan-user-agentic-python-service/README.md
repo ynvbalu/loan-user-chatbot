@@ -38,6 +38,21 @@ For API clients, reuse one UUID across requests. Omitting it keeps the request i
 
 [Conversation memory](src/core/memory.py) keeps the last 10 completed exchanges per session in one Python process. The server expires sessions after one idle hour and holds up to 256 sessions. Restarting Python clears model context even if a tab still displays messages. The model receives recent questions and replies on each turn. Use sample data and keep session IDs private.
 
+### Session context
+
+Each UUID has its own in-memory conversation. The server serializes requests for a single UUID while different conversations can run concurrently. Sessionless requests start fresh.
+
+| State | Lifetime | Example |
+| --- | --- | --- |
+| Transcript | Up to ten complete exchanges, filtered by token budget | Earlier questions and answers |
+| Business reference | One validated username within this session | ALEX can still resolve a later “he” after the original exchange is gone. |
+| Execution state | Current request only | Original input, candidate names, intermediate tool results and iteration count |
+| Pending transfer | Next message only, for less than 300 seconds | Exact source and destination awaiting confirmation |
+
+Only successful turns commit reference changes. A lookup with no loans needs a separate user existence check. An unknown user, multiple resolved people in a turn or a transfer clears the single-user reference. An unrelated count query can leave it intact. Only simple usernames of up to 64 letters, digits, underscores, periods or hyphens are retained as references. The agent still reads current status and ownership from Spring Boot. A saved username is never approval.
+
+For a transfer, use both names explicitly or refer to the verified user with a clear pronoun and name the other person. If the extracted target of a status change or transfer cannot be tied to the current message or that reference, the tool requests clarification. Use explicit names when a reference is ambiguous. New Chat, eviction, expiry and a Python restart discard session context.
+
 ### Token-aware history
 
 Before each agent iteration, [context.py](src/core/context.py) estimates the tokens used by rendered messages and tool schemas, including tool arguments and observations. It sends the newest consecutive complete exchanges that fit. An oversized pair also excludes older pairs. Stored history, approval expiry and the tab display stay independent of this selection. Extraction requests have their own budget check.

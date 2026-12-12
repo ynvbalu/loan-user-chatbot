@@ -1,6 +1,6 @@
 # Implementation progress
 
-**2026-12-12 · Phase 4.1.2** — Playwright browser regression tests passed locally. Week 1 baseline `057e584` on `main`. Phase 4.2 has not started.
+**2026-12-12 · Phase 4.2** — Session context and approval lifecycle checks passed locally. Week 1 baseline `057e584` on `main`.
 
 ## Phase 4 tracker
 
@@ -11,7 +11,7 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | 4.1 | Token budget within the ten-exchange limit | Optional live follow-up smoke check | Automated checks passed |
 | 4.1.1 | Select OpenAI or Mistral at startup | None reported | Offline checks passed, local testing confirmed by owner |
 | 4.1.2 | Playwright browser suite and isolated services | Optional live provider smoke check | 16 scenarios passed for each mocked provider |
-| 4.2 | UUID isolation, locks, separate proposal and turn | Structured references, lifecycle and concurrency tests | Planned |
+| 4.2 | Verified username, isolated execution state and single-use approvals | None reported | Automated checks passed and owner confirmed manual testing |
 | 4.3 | Inline templates and extraction instructions | Versioned assets, loader validation and rollback tests | Planned |
 | 4.4 | Five statically bound tools | Discovery, then loan analysis, OOO management and reassignment skills | Planned |
 | 4.5 | Transfer timeouts, three iterations and blank-answer recovery | Uniform deadlines, safe retries, error handling and log redaction | Planned |
@@ -27,6 +27,12 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | [LoanApiTest.java](../loan-user-backend-service/src/test/java/com/loan/LoanApiTest.java) | Dates, existence and counts, ownership validation and OOO recheck |
 | [Frontend scripts](../loan-user-frontend/package.json) | Lint and TypeScript/Vite build |
 | [Playwright](../e2e/tests/chatbot.spec.ts) | Dashboard, chat, context, approvals, OOO, ownership and failed requests |
+
+## Phase 4.2 context verification
+
+[Conversation state](../loan-user-agentic-python-service/src/core/memory.py) now retains one validated username independently of history and approval. The route passes only the reference to the agent alongside the existing input and transcript. Prompt accounting includes the reference. The tools distinguish a valid user with zero loans from an unknown username. Transfers and multiple resolved users clear the single-user reference. Requests waiting for a lock keep their session registered during reset or eviction.
+
+On Windows, `python -m unittest discover -s tests` passed all 35 cases for each provider with external connections blocked. Tests cover cross-session interleaving, same-session serialization, queued reset, idle and capacity eviction, failed turns, ambiguous targets, exact expiry and concurrent confirmations. `.\Run-E2E-Tests.cmd` passed 17 scenarios in each mocked provider mode. The new [browser scenario](TESTING.md#testing-a-follow-up-after-history-eviction) verifies that the reference survives transcript eviction and clears on reset. No live model requests were made. Java and React application code did not change.
 
 ## Phase 4.1.2 browser verification
 
