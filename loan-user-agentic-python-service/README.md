@@ -107,6 +107,22 @@ The backend checks ALEX's status again before changing ownership. **The chatbot 
 - **Execution.** `_parse_reply` distinguishes a tool request from a final answer, including when a tool call arrives in streamed pieces. With `parallel_tool_calls=False`, the agent requests one tool at a time. `format_to_tool_messages` pairs each result with its call so the model can decide what to do next. The executor allows up to three iterations.
 - **Empty replies.** If the model returns no final text, FastAPI uses the latest nonempty tool result without repeating the action. If neither is available, it returns HTTP 502.
 
+## Prompt versions
+
+The agent and tools use one prompt version per Python process. [settings.py](src/config/settings.py) defaults `PROMPT_VERSION` to `v1` for both providers. The [loader](src/core/prompt_loader.py) reads five UTF-8 files at startup and caches the validated templates by version. A missing file, invalid version or malformed placeholder prevents startup. Prompt logs identify the version and template names. Keep private information out of these tracked files.
+
+| File | Purpose | Required field |
+| --- | --- | --- |
+| [system.txt](src/prompts/v1/system.txt) | Agent instructions and transfer rules | `{reference}` |
+| [transfer.txt](src/prompts/v1/transfer.txt) | Source and destination usernames | `{input_str}` |
+| [check_ooo.txt](src/prompts/v1/check_ooo.txt) | Username for an availability check | `{input_str}` |
+| [check_loans.txt](src/prompts/v1/check_loans.txt) | Username for a loan count | `{input_str}` |
+| [set_ooo.txt](src/prompts/v1/set_ooo.txt) | Username and requested availability | `{input_str}` |
+
+For a new version, copy the entire `src/prompts/v1` directory to the next version, such as `src/prompts/v2`. Keep the existing version for rollback. Include the required field exactly once per file. Escape literal braces in JSON examples as `{{"username": "user1"}}`. User input is inserted once. LangChain still supplies the human message, history and scratchpad in Python.
+
+After creating the new directory, set `$env:PROMPT_VERSION = 'v2'` in PowerShell and restart the chatbot from that shell. Run the [Python checks](../AGENTS.md#windows-verification) and [browser suite](../docs/TESTING.md). To roll back, set `$env:PROMPT_VERSION = 'v1'` and restart. Only `v1` ships today. The rollback test creates its own temporary `v2`. A Python restart clears active sessions and pending transfers.
+
 ## Set up locally
 
 Start the backend on port 8080. Install uv, then run these first-time setup commands in PowerShell from the folder containing [requirements.txt](requirements.txt).

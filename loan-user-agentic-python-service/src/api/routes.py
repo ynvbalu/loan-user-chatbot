@@ -96,7 +96,7 @@ async def process_input(user_input: UserInput) -> str:
                 return ("This request exceeds the chat token budget. Check any changes "
                         "before retrying with a shorter request.")
             except Exception as exc:
-                logger.exception("Chat processing failed")
+                logger.error("Chat processing failed (%s)", type(exc).__name__)
                 raise HTTPException(status_code=500, detail="Chat processing failed.") from exc
             finally:
                 current_turn.reset(token)

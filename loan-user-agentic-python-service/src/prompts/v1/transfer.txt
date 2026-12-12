@@ -1,0 +1,4 @@
+Extract the source and destination usernames from this loan transfer request.
+Input: {input_str}
+Return a JSON object with 'fromUsername' and 'toUsername' fields.
+Example: {{"fromUsername": "user1", "toUsername": "user2"}}

@@ -13,7 +13,7 @@ For the first question, the agent calls `check_user_ooo`. Once the API verifies 
 
 | Feature | How the chatbot uses it |
 | --- | --- |
-| [Prompt templates](loan-user-agentic-python-service/src/core/agent.py) | `ChatPromptTemplate` combines system instructions and the user's message. `MessagesPlaceholder` inserts earlier exchanges and the current request's tool results. |
+| [Versioned prompts](loan-user-agentic-python-service/README.md#prompt-versions) | The agent and four extraction tools share a prompt version, defaulting to `v1`. LangChain inserts the current message, recent history and tool results at runtime. |
 | [Conversation memory](loan-user-agentic-python-service/src/core/memory.py) | `InMemoryChatMessageHistory` keeps the last 10 exchanges per session so follow-ups can refer to people mentioned earlier. |
 | [Model integration](loan-user-agentic-python-service/src/core/llm_factory.py) | `ChatOpenAI` connects to OpenAI or Mistral's compatible endpoint. The same client helps tools extract usernames and requested status changes from natural language. |
 | [Custom tools and tool binding](loan-user-agentic-python-service/src/core/tools.py) | Each tool extends `BaseTool`. The agent uses `convert_to_openai_tool` and `llm.bind` to tell the model what each tool does and which inputs it accepts. |

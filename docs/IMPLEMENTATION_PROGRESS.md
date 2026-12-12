@@ -1,6 +1,6 @@
 # Implementation progress
 
-**2026-12-12 · Phase 4.2** — Session context and approval lifecycle checks passed locally. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 4.3** — Versioned prompts implemented on the Phase 4.2 baseline. Week 1 baseline `057e584` on `main`.
 
 ## Phase 4 tracker
 
@@ -12,7 +12,7 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | 4.1.1 | Select OpenAI or Mistral at startup | None reported | Offline checks passed, local testing confirmed by owner |
 | 4.1.2 | Playwright browser suite and isolated services | Optional live provider smoke check | 16 scenarios passed for each mocked provider |
 | 4.2 | Verified username, isolated execution state and single-use approvals | None reported | Automated checks passed and owner confirmed manual testing |
-| 4.3 | Inline templates and extraction instructions | Versioned assets, loader validation and rollback tests | Planned |
+| 4.3 | Five external prompts and a shared versioned loader | Optional live model comparison | Automated checks passed |
 | 4.4 | Five statically bound tools | Discovery, then loan analysis, OOO management and reassignment skills | Planned |
 | 4.5 | Transfer timeouts, three iterations and blank-answer recovery | Uniform deadlines, safe retries, error handling and log redaction | Planned |
 | 4.6 | Single-use confirmation and transactional transfers | Repeated tool and request protection for both write paths | Planned |
@@ -24,9 +24,16 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | [test_chat.py](../loan-user-agentic-python-service/tests/test_chat.py) | Streamed tool responses and empty answer handling without replay |
 | [test_memory.py](../loan-user-agentic-python-service/tests/test_memory.py) | History window, session isolation, reset, sessionless calls, resolved follow-ups and next-turn confirmation |
 | [test_transfer.py](../loan-user-agentic-python-service/tests/test_transfer.py) | Explicit true OOO requirement, failed lookup protection and backend recheck flag |
+| [test_prompts.py](../loan-user-agentic-python-service/tests/test_prompts.py) | Startup validation, rendering, caching, version selection and rollback |
 | [LoanApiTest.java](../loan-user-backend-service/src/test/java/com/loan/LoanApiTest.java) | Dates, existence and counts, ownership validation and OOO recheck |
 | [Frontend scripts](../loan-user-frontend/package.json) | Lint and TypeScript/Vite build |
 | [Playwright](../e2e/tests/chatbot.spec.ts) | Dashboard, chat, context, approvals, OOO, ownership and failed requests |
+
+## Phase 4.3 prompt verification
+
+The [versioned templates](../loan-user-agentic-python-service/README.md#prompt-versions) replace inline agent instructions and four extraction prompts. History and scratchpad placeholders remain in Python. Prompt logging no longer prints full templates, user inputs or extraction replies.
+
+On Windows, `python -m unittest discover -s tests` passed 42 cases per provider with external connections blocked. The tests include an invalid-version startup failure and a temporary second version for rollback. `.\Run-E2E-Tests.cmd` passed all 17 cases per mocked provider. The Poetry wheel contained all five v1 files. A source comparison confirmed the original instructions were retained after whitespace normalization and moving reference guidance to the system template. No live provider requests were made. React and Java application code were unchanged.
 
 ## Phase 4.2 context verification
 

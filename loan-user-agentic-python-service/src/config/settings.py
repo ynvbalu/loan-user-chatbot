@@ -13,6 +13,7 @@ BASE_API_URL = os.getenv("LOAN_BACKEND_URL", "http://localhost:8080").rstrip("/"
 LOAN_TRANSFER_API_URL = f"{BASE_API_URL}/api/loans/transfer"
 
 LLM_PROVIDER = Provider.parse(os.getenv("LLM_PROVIDER", "openai"))
+PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v1")
 LLM_MODEL = os.getenv(f"{LLM_PROVIDER.name}_MODEL", LLM_PROVIDER.default_model).strip()
 if not LLM_MODEL:
     raise ValueError(f"{LLM_PROVIDER.name}_MODEL cannot be empty")
