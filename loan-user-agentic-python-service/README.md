@@ -5,7 +5,7 @@ Ask the [dashboard](../loan-user-frontend/README.md) a question in plain English
 ## How one question becomes an answer
 
 1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.
-2. **The model chooses a tool.** A tool is a Python function the model can ask LangChain to run. The model sees the question, instructions, and five tool descriptions. For this question, it can request `check_user_ooo` and pass the question as `input_str`.
+2. **The model chooses a tool.** A tool is a Python function the model can ask LangChain to run. The model sees the question, relevant skill instructions and permitted tools. For this question, it can request `check_user_ooo` and pass the question as `input_str`.
 3. **The tool looks up Alex.** LangChain runs the Python code in [tools.py](src/core/tools.py). The tool asks the model to extract a username as JSON, for example `{"username":"Alex"}`. Python then calls `GET /api/users/username/alex` and reads `oooStatus` from the user record.
 4. **The model explains the result.** LangChain sends the tool result back to the model. If the backend returned `oooStatus: true`, the dashboard might show **"Yes, Alex is currently out of office."**
 
@@ -72,6 +72,26 @@ The first run of `tiktoken` for a known encoding needs access to its public voca
 ```
 
 For another model, substitute its name. Unknown model mappings use the UTF-8 byte length as a conservative estimate. No model call is needed to count tokens.
+
+## Agent skills
+
+The [loader](src/core/skills.py) scans `src/skills/*/SKILL.md` at startup. It reads trusted local YAML metadata and rejects unknown tools, duplicate skill names, invalid metadata, empty instructions and paths outside the skill root. No file path comes from the chat message. The Markdown body is loaded and cached on first use. Restart Python after changing a definition.
+
+| Skill | Example | Eligible tools in addition to `get_user_count` |
+| --- | --- | --- |
+| [Loan analysis](src/skills/loan-analysis/SKILL.md) | How many loans does Alex have? | `check_user_loans` |
+| [OOO management](src/skills/ooo-management/SKILL.md) | Is Linda available? Mark Linda as OOO. Send these as separate messages. | `check_user_ooo`, `set_user_ooo` |
+| [Loan reassignment](src/skills/loan-reassignment/SKILL.md) | Transfer his loans to Linda. | `check_user_ooo`, `check_user_loans`, `transfer_loan` |
+
+Selection uses case-insensitive whole phrases in the current message. Higher priority wins, so a transfer mentioning loans selects the reassignment workflow. Equal-priority matches can combine. A short follow-up such as “What about Linda?” can reuse the previous question's topic with write tools removed. If nothing matches, only the user count tool is offered. Rephrase with a specific term like “loans” or “out of office” if needed.
+
+The agent includes a short catalog and only the selected bodies in its token budget. Its parser rejects tool calls outside the chosen set. The tools independently check the original message and strictly validate extracted fields. Use an explicit status command such as `Mark Linda as available`. A missing or contradictory boolean cannot cause a PUT. Selected or partial loan requests cannot create an all-loan approval. Use the [manual API](../loan-user-backend-service/README.md#transfer-behavior) for individual IDs. Unsupported phrasing can require clarification.
+
+### Add a local skill
+
+Create a directory under `src/skills` and add a `SKILL.md` following an existing example. The YAML header between `---` lines requires a lowercase hyphenated `name` matching the directory, a `description`, a three-part `version`, a nonempty `allowed-tools` list and a nonempty `triggers` list. Optional integer `priority` defaults to 0 and can range from 0 to 100. Follow the header with plain Markdown instructions. Only registered Python tools are accepted. No executable hooks are supported.
+
+Add a scenario to [test_skills.py](tests/test_skills.py) and run the [browser suite](../docs/TESTING.md) after editing. New metadata can combine existing capabilities. New operations still require reviewed Python tools and backend checks.
 
 ## The five tools
 

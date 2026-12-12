@@ -49,6 +49,8 @@ test('unknown user is reported', async ({ page }) => {
 test('history supplies a pronoun then switches to the latest user', async ({ page }) => {
   await openChat(page);
   await ask(page, status, /alex is Out of Office/i);
+  await ask(page, 'What about Linda?', /linda is in office/i);
+  await ask(page, status, /alex is Out of Office/i);
   await ask(page, followUp, /alex has 2 loan/i);
   await ask(page, 'Is Linda OOO?', /linda is in office/i);
   await ask(page, 'How many loans does she have?', /linda has 2 loan/i);
@@ -147,6 +149,14 @@ test('an in-office source cannot transfer loans', async ({ page, request }) => {
   await openChat(page);
   await ask(page, 'Transfer loans from Linda to Alex', /Cannot transfer loans/);
   expect(await loans(request, 'linda')).toEqual(original);
+});
+
+test('a selected loan cannot become an all-loan transfer', async ({ page, request }) => {
+  const original = await loans(request, 'alex');
+  await openChat(page);
+  await ask(page, 'Transfer loan #42 from Alex to Linda', /manual API for selected loan IDs/);
+  await ask(page, 'Yes', /no pending/);
+  expect(await loans(request, 'alex')).toEqual(original);
 });
 
 test('confirmation moves the correct loans once and refreshes the loan table', async ({ page, request }) => {

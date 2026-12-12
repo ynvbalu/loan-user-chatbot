@@ -30,6 +30,9 @@ def decide(messages):
         return f"History pairs: {len(earlier)}. Oldest: {earlier[0][:9] if earlier else 'none'}."
     if text == "count users":
         return "get_user_count", ""
+    if text.startswith("transfer loan #"):
+        # Simulate a model that incorrectly broadens a selected loan to all loans.
+        return "transfer_loan", "Transfer loans from Alex to Linda"
     if text.startswith("transfer loans from"):
         return "transfer_loan", text
     if text.startswith("mark"):
