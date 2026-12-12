@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Box,
+  Button,
   Fab,
   Paper,
   TextField,
@@ -59,12 +60,24 @@ interface ChatMessage {
   text: string;
 }
 
-const API_URL = 'http://localhost:8000/api/v1/process';
+const API_URL = 'http://localhost:8000/api/v1';
+const CHAT_KEY = 'loan-chat-v1';
+
+function initialChat() {
+  const stored = sessionStorage.getItem(CHAT_KEY);
+  if (stored) {
+    const chat = JSON.parse(stored);
+    if (Date.now() - chat.savedAt < 3600000) return chat;
+  }
+  return { id: crypto.randomUUID(), messages: [] };
+}
 
 const ChatbotWidget: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [inputText, setInputText] = useState('');
-  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+  const [initial] = useState(initialChat);
+  const [sessionId, setSessionId] = useState<string>(initial.id);
+  const [chatHistory, setChatHistory] = useState<ChatMessage[]>(initial.messages);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
@@ -110,6 +123,25 @@ const ChatbotWidget: React.FC = () => {
     };
   }, []);
 
+  useEffect(() => {
+    sessionStorage.setItem(CHAT_KEY, JSON.stringify({
+      id: sessionId, messages: chatHistory.slice(-20), savedAt: Date.now(),
+    }));
+  }, [sessionId, chatHistory]);
+
+  const handleNewChat = async () => {
+    setSessionId(crypto.randomUUID());
+    setChatHistory([]);
+    setInputText('');
+    setError(null);
+    try {
+      const response = await fetch(`${API_URL}/sessions/${sessionId}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Reset failed');
+    } catch {
+      setError('New chat started. Could not clear the old session on the server.');
+    }
+  };
+
   const handleToggle = () => setOpen((prev) => !prev);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -122,13 +154,13 @@ const ChatbotWidget: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(API_URL, {
+      const response = await fetch(`${API_URL}/process`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           accept: '*/*',
         },
-        body: JSON.stringify({ text: inputText }),
+        body: JSON.stringify({ text: inputText, session_id: sessionId }),
       });
       if (!response.ok) throw new Error('API error');
       const text = (await response.text()).trim();
@@ -203,8 +235,8 @@ const ChatbotWidget: React.FC = () => {
         <Paper
           elevation={8}
           sx={{
-            width: 600,
-            height: 700,
+            width: 'min(600px, calc(100vw - 48px))',
+            height: 'min(700px, calc(100dvh - 48px))',
             p: 0,
             display: open ? 'flex' : 'none',
             flexDirection: 'column',
@@ -223,7 +255,10 @@ const ChatbotWidget: React.FC = () => {
               justifyContent: 'space-between',
             }}
           >
-            <Typography variant="h6">Chatbot</Typography>
+            <Typography variant="h6" sx={{ flex: 1 }}>Chatbot</Typography>
+            <Button size="small" disabled={loading || isListening} onClick={handleNewChat}>
+              New Chat
+            </Button>
             <IconButton aria-label="Close chatbot" onClick={handleToggle}>
               <CloseIcon />
             </IconButton>
@@ -241,7 +276,8 @@ const ChatbotWidget: React.FC = () => {
           >
             {chatHistory.length === 0 && (
               <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-                Ask me anything about loan users or transfers! You can type or use voice input.
+                Try "Is Alex out of office?" and then "How many loans does he have?"
+                This chat remembers the last 10 exchanges.
               </Typography>
             )}
             {chatHistory.map((msg, idx) => (
