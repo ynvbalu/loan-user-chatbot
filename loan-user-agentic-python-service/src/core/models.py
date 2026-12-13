@@ -170,6 +170,8 @@ class TokenUsage(ResponseModel):
 
 
 class RequestMetrics(TokenUsage):
+    estimated_cost_usd: float | None = Field(ge=0, allow_inf_nan=False, description="Estimated standard text cost in USD.")
+    cost_status: Literal["estimated", "no_calls", "incomplete_usage", "unpriced_model", "unsupported_usage"]
     latency_ms: float = Field(ge=0, description="Server elapsed time, including session waits.")
     model_latency_ms: float = Field(ge=0, description="Sum of model runs, including field extraction.")
     tool_latency_ms: float = Field(ge=0, description="Sum of tool runs, including any nested model time.")

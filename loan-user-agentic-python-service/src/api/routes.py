@@ -5,7 +5,8 @@ from time import monotonic
 from hashlib import sha256
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from src.config.settings import TURN_TIMEOUT_SECONDS
+from src.config.pricing import RATES
+from src.config.settings import LLM_MODEL, LLM_PROVIDER, TURN_TIMEOUT_SECONDS
 from src.core import backend_client as backend
 from src.core.models import ChatResponse, ChatStatus, RequestMetrics, StructuredChatResponse, UserInput
 from src.core.token_usage import measure_tool, track_usage
@@ -90,7 +91,7 @@ async def process_structured(user_input: UserInput) -> StructuredChatResponse:
 
 async def _measured_request(user_input: UserInput) -> tuple[Reply, RequestMetrics]:
     # Keep usage outside cached replies so a replay never reports the original spend.
-    with track_usage() as tracker:
+    with track_usage(RATES.get((LLM_PROVIDER, LLM_MODEL))) as tracker:
         try:
             reply = await _process(user_input)
         finally:

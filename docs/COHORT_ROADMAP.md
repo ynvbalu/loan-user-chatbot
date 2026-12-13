@@ -26,6 +26,12 @@ Extend the request tracker in `src/core/token_usage.py` and the API metadata in 
 
 **Acceptance** — Measure elapsed server time with a monotonic clock. Include failed calls, cap running work at the request snapshot, keep concurrent turns separate and show fresh timings on replay. Preserve token counts, plain-text responses and approval behavior. Verify JSON and plain response headers with synthetic providers.
 
+## 2.4 Estimated AI cost
+
+Use a local price table in `src/config/pricing.py` and the existing request metrics to estimate standard USD text charges per model call. Return a per-request total through structured metadata and plain-text headers.
+
+**Acceptance** — Verify default provider rates, small costs, cache pricing, per-call context thresholds and replay. Verify that missing usage, unknown models and unsupported pricing details cannot display a misleading zero cost. Keep the calculation offline and preserve business behavior.
+
 ## 4.1 Token-aware history
 
 **Change** — Add `src/core/context.py` for a deterministic history selector and `src/config/settings.py` settings for a model budget and reserves. Use `src/core/memory.py` for bounded storage, `src/api/routes.py` for the locked snapshot and `src/core/agent.py` for final prompt accounting before each model call. Keep ten exchanges as an upper bound. If importing a tokenizer directly, declare it in `requirements.txt` and `pyproject.toml` and synchronize `poetry.lock`.

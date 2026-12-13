@@ -45,6 +45,7 @@ class UsageTest(unittest.TestCase):
         tracker.report(uuid4(), COUNTS)
         partial = tracker.snapshot()
         self.assertEqual(partial.model_dump(), {
+            "estimated_cost_usd": None, "cost_status": "incomplete_usage",
             "latency_ms": ANY, "tool_latency_ms": 0, "model_latency_ms": ANY, "tool_calls": 0,
             **COUNTS, "usage_status": "partial", "model_calls": 2, "reported_calls": 1,
         })
@@ -106,6 +107,7 @@ class TokenApiTest(unittest.TestCase):
         result = self.client.post(ENDPOINT + "/structured", json={"text": "How many loans for Alex?"})
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json()["metadata"], {
+            "estimated_cost_usd": None, "cost_status": "incomplete_usage",
             "latency_ms": ANY, "tool_latency_ms": ANY, "model_latency_ms": ANY, "tool_calls": 1,
             "usage_status": "partial", "model_calls": 3, "reported_calls": 2,
             "input_tokens": 18, "output_tokens": 5, "total_tokens": 23,
@@ -123,6 +125,7 @@ class TokenApiTest(unittest.TestCase):
         self.assertEqual(first.headers["x-ai-usage-status"], "complete")
         self.assertEqual(first.headers["x-ai-total-tokens"], "14")
         self.assertEqual(replay.json()["metadata"], {
+            "estimated_cost_usd": 0.0, "cost_status": "no_calls",
             "latency_ms": ANY, "tool_latency_ms": 0, "model_latency_ms": 0, "tool_calls": 0,
             "usage_status": "no_calls", "model_calls": 0, "reported_calls": 0,
             "input_tokens": 0, "output_tokens": 0, "total_tokens": 0,

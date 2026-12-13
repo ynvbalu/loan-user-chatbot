@@ -21,6 +21,9 @@ def serve_chat(backend, chat):
     )
     if not live:
         from model_stub import install
+        # Cost assertions use the two default price entries, independent of local overrides.
+        os.environ.pop("OPENAI_MODEL", None)
+        os.environ.pop("MISTRAL_MODEL", None)
         os.environ.update(OPENAI_API_KEY="offline-test", MISTRAL_API_KEY="offline-test")
         install(provider)
 

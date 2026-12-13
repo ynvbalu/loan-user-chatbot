@@ -157,6 +157,8 @@ With the initial sample data, a successful lookup can return the following. Toke
     "input_tokens": 47,
     "output_tokens": 13,
     "total_tokens": 60,
+    "estimated_cost_usd": 0.00001485,
+    "cost_status": "estimated",
     "latency_ms": 1250.0,
     "model_latency_ms": 1050.0,
     "tool_latency_ms": 350.0,
@@ -191,6 +193,29 @@ The structured endpoint returns per-request counts in `metadata`. The text endpo
 | `no_calls` | No model ran. All counts are zero, including on cached replies and direct confirmations. |
 
 To check a replay, run the last PowerShell command above again with the same `$body`. The answer should be unchanged and usage should show `no_calls`. After an interrupted call the summary reflects only reports received before the request ended. These counts are not a billing record.
+
+## Estimated cost per request
+
+The structured endpoint adds `estimated_cost_usd` and `cost_status` to `metadata`. The plain-text endpoint provides `X-AI-Estimated-Cost-Usd` and `X-AI-Cost-Status` headers. A missing estimate is null in JSON and omitted from headers.
+
+The [rate table](src/config/pricing.py) uses standard text prices in USD per million tokens, reviewed December 12, 2026. Check provider pricing before changing models, especially when an alias moves to a new version. To price a new model, add its exact provider and model ID to the table with verified rates and test cases.
+
+| Model | Input | Output | Pricing reference |
+| --- | ---: | ---: | --- |
+| `mistral-small-latest` and the listed Small 4 aliases | $0.15 | $0.60 | [Mistral Small 4](https://docs.mistral.ai/models/mistral-small-4-0-26-03) |
+| `gpt-5.6-terra` | $2.00 | $12.00 | [OpenAI GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) |
+
+Each call is priced separately and summed using decimal arithmetic. For the simulated Mistral lookup above, (47 * $0.15 + 13 * $0.60) / 1,000,000 = $0.00001485. Small amounts can appear in scientific notation. For Terra the calculator prices reported cache reads at $0.20 and cache writes at $2.50 per million tokens. Above 272,000 input tokens in one call, input rates double and output rates increase by 50%.
+
+| Cost status | Interpretation |
+| --- | --- |
+| `estimated` | All calls have usable token reports and supported standard rates. |
+| `no_calls` | Zero new model cost. A replay or direct confirmation can skip the model. |
+| `incomplete_usage` | At least one model call lacks a valid token report. No partial price is shown. |
+| `unpriced_model` | The selected provider and model have no rate entry. |
+| `unsupported_usage` | Usage includes unsupported details such as invalid cache counts or nonstandard tier indicators. |
+
+Estimates exclude credits, negotiated pricing, taxes and other provider charges. No additional provider request is made. Compare the result with the provider's usage dashboard for actual charges.
 
 ## Request timing
 

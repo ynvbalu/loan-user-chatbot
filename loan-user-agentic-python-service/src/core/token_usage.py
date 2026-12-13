@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from decimal import Decimal
 from threading import Lock
 from time import perf_counter_ns
 from uuid import UUID
@@ -9,6 +10,7 @@ from uuid import UUID
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.outputs import LLMResult
 
+from src.config.pricing import TextRates
 from src.core.models import RequestMetrics
 
 
@@ -21,6 +23,7 @@ class _Run:
     started: int = field(default_factory=lambda: perf_counter_ns())
     ended: int | None = None
     tokens: tuple[int, int, int] | None = None
+    cost: Decimal | None = None
 
     def elapsed(self, now: int) -> int:
         # A worker may still be running when the request times out.
@@ -28,7 +31,8 @@ class _Run:
 
 
 class UsageTracker:
-    def __init__(self):
+    def __init__(self, rates: TextRates | None = None):
+        self._rates = rates
         self._lock = Lock()
         self._started = perf_counter_ns()
         self._calls: dict[UUID, _Run] = {}
@@ -52,6 +56,8 @@ class UsageTracker:
                 return
             if counts[0] + counts[1] == counts[2]:
                 run.tokens = counts
+                if self._rates is not None:
+                    run.cost = self._rates.estimate(usage)
 
     @contextmanager
     def tool(self):
@@ -69,6 +75,7 @@ class UsageTracker:
             now = perf_counter_ns()
             calls = len(self._calls)
             reports = [run.tokens for run in self._calls.values() if run.tokens is not None]
+            costs = [run.cost for run in self._calls.values() if run.cost is not None]
             model_ns = sum(run.elapsed(now) for run in self._calls.values())
             tool_ns = sum(run.elapsed(now) for run in self._tools)
             tool_calls = len(self._tools)
@@ -79,7 +86,20 @@ class UsageTracker:
         else:
             status = "complete" if len(reports) == calls else "partial"
         totals = [sum(r[i] for r in reports) for i in range(3)] if reports or not calls else [None] * 3
+        # Never present a subtotal from incomplete usage as the full request cost.
+        cost = None
+        if not calls:
+            cost_status, cost = "no_calls", 0.0
+        elif len(reports) != calls:
+            cost_status = "incomplete_usage"
+        elif self._rates is None:
+            cost_status = "unpriced_model"
+        elif len(costs) != calls:
+            cost_status = "unsupported_usage"
+        else:
+            cost_status, cost = "estimated", float(sum(costs))
         return RequestMetrics(
+            cost_status=cost_status, estimated_cost_usd=cost,
             model_calls=calls, reported_calls=len(reports), usage_status=status,
             input_tokens=totals[0], output_tokens=totals[1], total_tokens=totals[2],
             latency_ms=_ms(now - self._started), model_latency_ms=_ms(model_ns),
@@ -91,8 +111,8 @@ _current: ContextVar[UsageTracker | None] = ContextVar("usage_tracker", default=
 
 
 @contextmanager
-def track_usage():
-    tracker = UsageTracker()
+def track_usage(rates: TextRates | None = None):
+    tracker = UsageTracker(rates)
     token = _current.set(tracker)
     try:
         yield tracker

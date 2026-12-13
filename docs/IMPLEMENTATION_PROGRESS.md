@@ -1,6 +1,14 @@
 # Implementation progress
 
-**2026-12-12 · Phase 2.3** — Latency tracking implemented on the merged Phase 2.2 baseline. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 2.4** — Per-request cost estimates implemented on the merged Phase 2.3 baseline. Week 1 baseline `057e584` on `main`.
+
+## Phase 2.4 cost verification
+
+[Cost estimates](../loan-user-agentic-python-service/README.md#estimated-cost-per-request) use the configured provider and model. Every reported call is priced independently. Incomplete reports and unsupported pricing produce an unavailable estimate. Replays cost zero when no model runs.
+
+- [Pricing tests](../loan-user-agentic-python-service/tests/test_cost.py) cover small amounts, cache reads and writes, long prompts, duplicate events, missing usage, unknown models and response headers.
+- On Windows, 114 Python tests and 20 Playwright scenarios passed per simulated provider. The scripted 47-input, 13-output lookup produced $0.00001485 for Mistral and $0.00025 for OpenAI. Live charges were not tested.
+- The price table is a local snapshot. Persistent storage, conversation totals and dashboard reporting remain separate work.
 
 ## Phase 2.3 latency verification
 
