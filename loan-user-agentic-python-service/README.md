@@ -142,7 +142,7 @@ $body = @{
 Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8000/api/v1/process/structured' -ContentType 'application/json' -Body $body | ConvertTo-Json
 ```
 
-With the initial sample data, a successful lookup can return the following. Token counts here come from the simulated test provider. Live values will vary.
+With the initial sample data, a successful lookup can return the following. Token counts come from the simulated test provider. Timings are illustrative. Live values will vary.
 
 ```json
 {
@@ -156,7 +156,11 @@ With the initial sample data, a successful lookup can return the following. Toke
     "usage_status": "complete",
     "input_tokens": 47,
     "output_tokens": 13,
-    "total_tokens": 60
+    "total_tokens": 60,
+    "latency_ms": 1250.0,
+    "model_latency_ms": 1050.0,
+    "tool_latency_ms": 350.0,
+    "tool_calls": 1
   }
 }
 ```
@@ -187,6 +191,21 @@ The structured endpoint returns per-request counts in `metadata`. The text endpo
 | `no_calls` | No model ran. All counts are zero, including on cached replies and direct confirmations. |
 
 To check a replay, run the last PowerShell command above again with the same `$body`. The answer should be unchanged and usage should show `no_calls`. After an interrupted call the summary reflects only reports received before the request ended. These counts are not a billing record.
+
+## Request timing
+
+The structured API reports elapsed milliseconds in `metadata`. The plain-text API exposes the same measurements in response headers. The tracker uses a monotonic clock and records the current request independently of cached answers.
+
+| Metadata field | Response header | What it measures |
+| --- | --- | --- |
+| `latency_ms` | `X-AI-Latency-Ms` | Server time from entry into chat processing until an answer or failure, including any wait for the session lock. Excludes browser, network transit to the chat service and HTTP response serialization. |
+| `model_latency_ms` | `X-AI-Model-Latency-Ms` | Sum of model calls, including streamed decisions, extraction and failed attempts, even if token usage is missing. |
+| `tool_latency_ms` | `X-AI-Tool-Latency-Ms` | Sum of tool execution times including extraction, Spring calls and read retries. Direct transfer confirmations also count. |
+| `tool_calls` | `X-AI-Tool-Calls` | Number of tool invocations, including a direct confirmation. A tool can perform multiple HTTP requests. |
+
+**Use `latency_ms` for the total.** A model call inside a tool contributes to both component timings. Adding them would count extraction twice. Work still running at timeout is measured only up to the request snapshot. An identical cached replay measures its own lookup time with zero model and tool work.
+
+For a manual check, run the [PowerShell example](#structured-chat-responses) twice with the same request body. Compare the timing fields. For a browser check, inspect the `process` response headers in the Network tab.
 
 ## Duplicate requests
 

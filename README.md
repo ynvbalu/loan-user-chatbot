@@ -53,6 +53,10 @@ The widget still uses plain text. API clients can send the same request body to 
 
 Open the [local API docs](http://localhost:8000/docs) and submit a loan lookup to `POST /api/v1/process/structured`. The `metadata` field shows how many times the model ran and how many input and output tokens it reported. Check [usage status](loan-user-agentic-python-service/README.md#token-usage) before interpreting incomplete counts. The existing widget still receives plain text.
 
+## Chat request timing
+
+The structured response includes `latency_ms`, `model_latency_ms`, `tool_latency_ms` and `tool_calls`. In the browser, inspect the `process` response headers under **Network**. Use [request timing](loan-user-agentic-python-service/README.md#request-timing) to interpret overlapping model and tool work.
+
 ## Handling slow requests
 
 Chat requests have a 60-second deadline by default. Temporary lookup failures can retry automatically. If confirmation of a change is lost, check the current assignments or availability before submitting again. See [timeouts and retries](loan-user-agentic-python-service/README.md#timeouts-and-retries) for configuration.

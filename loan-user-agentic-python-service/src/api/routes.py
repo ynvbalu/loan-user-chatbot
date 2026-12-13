@@ -7,8 +7,8 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from src.config.settings import TURN_TIMEOUT_SECONDS
 from src.core import backend_client as backend
-from src.core.models import ChatResponse, ChatStatus, StructuredChatResponse, TokenUsage, UserInput
-from src.core.token_usage import track_usage
+from src.core.models import ChatResponse, ChatStatus, RequestMetrics, StructuredChatResponse, UserInput
+from src.core.token_usage import measure_tool, track_usage
 from src.core.context import ContextLimitExceeded
 from src.core.memory import (
     CONFIRM_SECONDS, Conversation, Reply, Turn, clear_conversation, conversation, current_turn,
@@ -88,14 +88,14 @@ async def process_structured(user_input: UserInput) -> StructuredChatResponse:
     return StructuredChatResponse(**outcome.model_dump(), metadata=usage)
 
 
-async def _measured_request(user_input: UserInput) -> tuple[Reply, TokenUsage]:
+async def _measured_request(user_input: UserInput) -> tuple[Reply, RequestMetrics]:
     # Keep usage outside cached replies so a replay never reports the original spend.
     with track_usage() as tracker:
         try:
             reply = await _process(user_input)
         finally:
             usage = tracker.snapshot()
-            logger.info("Chat token usage %s", usage.model_dump_json())
+            logger.info("Chat request metrics %s", usage.model_dump_json())
     return reply, usage
 
 
@@ -169,7 +169,8 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
             turn = Turn(text, operation_id=pending.operation_id)
             token = current_turn.set(turn)
             try:
-                answer = await asyncio.to_thread(execute_transfer, pending.source, pending.destination)
+                with measure_tool():
+                    answer = await asyncio.to_thread(execute_transfer, pending.source, pending.destination)
                 outcome = turn.outcome
             finally:
                 current_turn.reset(token)

@@ -20,6 +20,7 @@ from src.core.models import (
     UserCountData,
 )
 from src.core.prompt_loader import load_prompts
+from src.core.token_usage import measure_tool
 
 logger = logging.getLogger(__name__)
 prompts = load_prompts(PROMPT_VERSION)
@@ -143,6 +144,7 @@ class TransferLoanTool(BaseTool):
     The tool will understand the request and make the transfer.
     IMPORTANT: The transfer will only proceed if the source user (user1) is confirmed to be OOO."""
 
+    @measure_tool()
     def _run(self, input_str: str) -> str:
         return _write_once(self.name, input_str, self._apply)
 
@@ -274,6 +276,7 @@ class GetUserCountTool(BaseTool):
     - Count of users
     The tool will return the total number of users in the system."""
 
+    @measure_tool()
     def _run(self, input_str: str = "") -> str:
         try:
             response = backend.read(f"{BASE_API_URL}/api/users/count")
@@ -301,6 +304,7 @@ class CheckUserOOOTool(BaseTool):
     - Get OOO status for user1
     The tool will return whether the specified user is OOO or not."""
 
+    @measure_tool()
     def _run(self, input_str: str) -> str:
         try:
             username = _read_username("check_ooo", input_str)
@@ -344,6 +348,7 @@ class CheckUserLoansTool(BaseTool):
     - Get loan count for user1
     The tool will return whether the specified user has loans and the total count."""
 
+    @measure_tool()
     def _run(self, input_str: str) -> str:
         try:
             username = _read_username("check_loans", input_str)
@@ -405,6 +410,7 @@ class SetUserOOOTool(BaseTool):
     - "Mark user1 as in office"
     """
 
+    @measure_tool()
     def _run(self, input_str: str) -> str:
         return _write_once(self.name, input_str, self._apply)
 
