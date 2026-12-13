@@ -2,6 +2,7 @@ import logging
 import re
 from urllib.parse import quote
 
+from langchain_core.exceptions import ModelAuthenticationError
 from langchain_core.messages import HumanMessage
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -61,14 +62,23 @@ def _read_username(template: str, input_str: str) -> str | None:
     return username
 
 
+def _command_text(text: str) -> str:
+    """Normalize formatting for validation only. Keep the original for direct execution."""
+    text = text.rstrip().removesuffix("\\")
+    return " ".join(text.lower().replace("\u2019", "'").split())
+
+
+_REQUEST_PREFIX = r"(?:then,? )?(?:(?:can|could|would) you )?(?:please )?"
+
+
 def requested_status(text: str, username: str) -> bool | None:
     """Only one explicit, positive command can authorize a status change."""
     command = re.fullmatch(
-        r"(?:(?:can|could|would) you )?(?:please )?(?:mark|set|make|change|update) "
+        rf"{_REQUEST_PREFIX}(?:mark|set|make|change|update) "
         r"(?P<target>[\w.-]+)(?:'s)? (?:(?:ooo )?status |availability )?(?:as |to )?"
         r"(?P<state>(?:not )?(?:ooo|available|out of (?:the )?office)|unavailable|in (?:the )?office|true|false)"
         r"[.!?]?",
-        " ".join(text.lower().replace("\u2019", "'").split()),
+        _command_text(text),
     )
     if not command:
         return None
@@ -92,12 +102,13 @@ def all_loans_request(text: str, source: str, destination: str) -> bool:
     owner = re.escape(source)
     target = re.escape(destination)
     return bool(re.fullmatch(
-        r"(?:(?:can|could|would) you )?(?:please )?(?:transfer|move|reassign|give|assign|send) "
+        rf"(?:(?:since |because )?{owner} is (?:ooo|out of (?:the )?office|unavailable)(?: today)?[,.] )?"
+        rf"{_REQUEST_PREFIX}(?:transfer|move|reassign|give|assign|send) "
         rf"(?:(?:all )?(?:the )?loans from (?:{owner}|him|her|them)"
         rf"|(?:all (?:of )?)?(?:{owner}'s|his|her|their) loans"
         r"|them|all of them)"
         rf" to (?:{target}|him|her|them)[.!?]?",
-        " ".join(text.lower().replace("\u2019", "'").split()),
+        _command_text(text),
     ))
 
 
@@ -202,7 +213,7 @@ class TransferLoanTool(BaseTool):
                     TransferData(from_username=from_username, to_username=to_username),
                 )
             return execute_transfer(from_username, to_username)
-        except ContextLimitExceeded:
+        except (ContextLimitExceeded, ModelAuthenticationError):
             raise
         except Exception:
             logger.error("Transfer request could not be interpreted")
@@ -332,7 +343,7 @@ class CheckUserOOOTool(BaseTool):
                 label = "Out of Office" if is_ooo else "in office"
             return _result(self.name, "SUCCESS", f"User {username} is {label}",
                            AvailabilityData(username=username, ooo_status=is_ooo))
-        except ContextLimitExceeded:
+        except (ContextLimitExceeded, ModelAuthenticationError):
             raise
         except Exception as e:
             logger.error("check_user_ooo failed (%s)", type(e).__name__)
@@ -385,7 +396,7 @@ class CheckUserLoansTool(BaseTool):
             label = f"{loan_count} loan(s)" if loan_count else "no loans"
             return _result(self.name, "SUCCESS", f"User {username} has {label}",
                            LoanCountData(username=username, loan_count=loan_count))
-        except ContextLimitExceeded:
+        except (ContextLimitExceeded, ModelAuthenticationError):
             raise
         except Exception as e:
             logger.error("check_user_loans failed (%s)", type(e).__name__)
@@ -456,7 +467,7 @@ class SetUserOOOTool(BaseTool):
                 f"Successfully set user {username} as {status_word}",
                 AvailabilityData(username=username, ooo_status=ooo_status),
             )
-        except ContextLimitExceeded:
+        except (ContextLimitExceeded, ModelAuthenticationError):
             raise
         except Exception:
             logger.error("Availability update could not be confirmed")

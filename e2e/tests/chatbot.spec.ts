@@ -186,10 +186,19 @@ test('confirmation moves the correct loans once and refreshes the loan table', a
   }
 });
 
+test('conversational commands keep loan approval separate from money requests', async ({ page, request }) => {
+  await openChat(page);
+  const before = await loans(request, 'alex');
+  await ask(page, 'since alex is OOO, move all loans from ALEX to LINDA\\', /Reply Yes/i);
+  await ask(page, 'move funds from LINDA  to        BRIAN', /cannot move money/i);
+  await ask(page, 'Yes', /no pending transfer/i);
+  expect(await loans(request, 'alex')).toEqual(before);
+});
+
 test('OOO update refreshes the dashboard and subsequent status checks', async ({ page, request }) => {
   await openChat(page);
   try {
-    await ask(page, 'Mark Linda as OOO', /Successfully set user linda/i);
+    await ask(page, 'then make LINDA out    of  office.\\', /Successfully set user linda/i);
     await expect(page.getByText('OOO Users').locator('..')).toContainText('3');
     await ask(page, 'Is Linda OOO?', /linda is Out of Office/i);
     await ask(page, 'Mark Linda as available', /linda as available/i);

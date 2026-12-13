@@ -1,6 +1,7 @@
 from dataclasses import replace
 from fastapi import APIRouter, HTTPException, Request, Response
 import logging
+import re
 import asyncio
 from time import monotonic
 from hashlib import sha256
@@ -18,6 +19,7 @@ from src.core.memory import (
 from src.core.tools import execute_transfer
 from src.core.agent import create_agent
 from fastapi.responses import PlainTextResponse
+from langchain_core.exceptions import ModelAuthenticationError
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -202,6 +204,10 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
     elif reply in {"no", "cancel", "cancel transfer"} and pending:
         answer = "Transfer cancelled. No loans were moved."
         outcome = ChatResponse(message=answer, status="CANCELLED")
+    elif re.search(r"\b(?:move|send|transfer)\s+(?:all\s+)?(?:funds|money)\b", text, re.I):
+        answer = ("I can reassign loans, but I cannot move money. If you mean loan ownership, "
+                  "say 'Assign all loans from SOURCE to DESTINATION' using the two usernames.")
+        outcome = ChatResponse(message=answer, status="NEEDS_INPUT")
     else:
         history = list(chat.history.messages)
         turn = Turn(text, business=chat.business, operation_id=operation_id,
@@ -214,6 +220,13 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
             })
         except TimeoutError:
             raise
+        except ModelAuthenticationError:
+            logger.error("Model authentication failed for %s", LLM_PROVIDER.value)
+            limit = backend.deadline.get()
+            if limit and limit.write_started:
+                return _notice(fingerprint, UNCERTAIN, "UNCERTAIN")
+            return _notice(fingerprint, f"The AI provider rejected the API key. Check "
+                           f"{LLM_PROVIDER.key_name} and restart the Python service.", "ERROR")
         except ContextLimitExceeded:
             return _notice(fingerprint, "This request exceeds the chat token budget. Check any changes "
                            "before retrying with a shorter request.", "ERROR")

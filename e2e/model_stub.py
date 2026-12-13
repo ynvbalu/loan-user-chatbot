@@ -33,6 +33,10 @@ def decide(messages):
     if text.startswith("transfer loan #"):
         # Simulate a model that incorrectly broadens a selected loan to all loans.
         return "transfer_loan", "Transfer loans from Alex to Linda"
+    if text.startswith("since alex is ooo,"):
+        return "transfer_loan", "Transfer loans from Alex to Linda"
+    if text.startswith("then make linda"):
+        return "set_user_ooo", "Mark Linda as out of office"
     if text.startswith("transfer loans from"):
         return "transfer_loan", text
     if text.startswith("mark"):

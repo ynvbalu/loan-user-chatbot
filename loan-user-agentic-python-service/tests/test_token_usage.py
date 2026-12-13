@@ -147,6 +147,20 @@ class TokenApiTest(unittest.TestCase):
         self.assertEqual(response.json()["metadata"]["usage_status"], "no_calls")
         self.stream.assert_not_awaited()
 
+    def test_rejected_key_returns_safe_provider_guidance(self):
+        for extraction in (False, True):
+            with self.subTest(extraction=extraction):
+                rejected = httpx.Response(401, json={"error": {"message": "private-marker"}})
+                self.stream.return_value = self.stream_reply(tool=True) if extraction else rejected
+                self.extract.return_value = rejected
+                with self.assertLogs(routes.logger, level="INFO") as logs:
+                    response = self.client.post(ENDPOINT + "/structured", json={"text": "Does Alex have loans?"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["status"], "ERROR")
+                self.assertIn(LLM_PROVIDER.key_name, response.json()["message"])
+                self.assertNotIn("private-marker", response.text + str(logs.output))
+        self.lookup.assert_not_called()
+
     def test_model_failure_logs_missing_usage_without_leaking_content(self):
         self.stream.side_effect = RuntimeError("private-marker")
         with self.assertLogs(routes.logger, level="INFO") as logs:

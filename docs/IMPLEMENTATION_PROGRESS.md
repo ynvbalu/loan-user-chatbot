@@ -2,6 +2,13 @@
 
 **2026-12-12 · Phase 2.7** — React AI Metrics dashboard implemented on the local Phase 2.6 API commit `8ebfaea`. Week 1 baseline `057e584` on `main`.
 
+## 2026-12-12 Conversational loan and availability commands
+
+- In Python `src/core/tools.py`, accept a leading "then" and a matching owner's OOO explanation. Ignore extra whitespace and one accidental trailing backslash during validation. The original direct transfer syntax remains unchanged. A conversational transfer needs a next-turn confirmation and a fresh eligibility check.
+- In `src/prompts/v1/system.txt` and `src/api/routes.py`, distinguish money requests from loan ownership. "Move funds" clears any pending approval and asks for an explicit loan request. Provider authentication errors identify the setting to check without displaying credentials. A possible write still returns an uncertain outcome.
+- Windows verification with external calls blocked passed all 131 Python tests per provider using `python -m unittest discover -s tests`. The new cases in `tests/test_transfer.py` and `tests/test_token_usage.py` exercise wording, mismatched intent and simulated 401 responses at both model calls.
+- `e2e/model_stub.py` and `e2e/tests/chatbot.spec.ts` exercise the reported phrases through the browser with simulated model output. Windows `.\Run-E2E-Tests.cmd` passed 24 scenarios each for simulated Mistral and OpenAI. One OpenAI run logged a metrics storage timeout. Browser checks covered the wording changes. The subsequent authentication handling was verified in Python with simulated failures. Live provider behavior and credentials remain unverified.
+
 ## Metrics coverage and cached Mistral input
 
 The dashboard distinguishes complete totals from reported tokens and estimated subtotals. The API preserves null full totals for incomplete coverage. Rows with no estimate remain unchanged because request totals do not capture the original cache breakdown. New Mistral Small 4 estimates use the published cached-input rate.
