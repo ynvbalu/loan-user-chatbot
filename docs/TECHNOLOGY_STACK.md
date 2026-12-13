@@ -32,10 +32,10 @@ Keep embedding configuration independent of answer generation. Record model revi
 
 | Opportunity | Intended use | Boundary |
 | --- | --- | --- |
-| Mistral | Existing generation path and a possible embedding trial | Account for generation and embedding costs separately. |
+| Mistral | Existing generation path and the [W2.4.1 embedding trial](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) | Account for generation and embedding costs separately. |
 | OpenRouter | Compare tool calling across models through an optional provider | Check endpoint compatibility, routing, usage reporting, retention and spend before adoption. |
 | Langfuse | Compare sanitized traces and evaluation runs with the existing metrics dashboard | Keep tracing optional. Test redaction, sampling, retention and behavior during outages. |
 
-Promotional access can expire. Keep claim links, codes, credit balances, renewal terms and account details private. Verify current billing and expiry in the provider account before an experiment. No trial or subscription is necessary to run offline tests. No credit redemption or new provider integration is part of this plan.
+Promotional access can expire. Keep claim links, codes, credit balances, renewal terms and account details private. Verify current billing and expiry in the provider account before an experiment. No trial or subscription is necessary to run offline tests. The embedding preview does not redeem credits or submit text. The optional live command uses the existing Mistral account.
 
 See [production readiness](PRODUCTION_READINESS.md) for possible deployment components. LangGraph, MCP, Redis and AWS remain outside the current implementation scope.

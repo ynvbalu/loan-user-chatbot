@@ -44,6 +44,12 @@ Revisit full rebuilds when corpus size, concurrent readers or index refresh time
 
 Use the existing `tiktoken` dependency with `o200k_base` as a local reference. The [comparison](WEEK2_EVALUATION_PLAN.md#passage-preservation) supports keeping both strategies. Recount with the chosen embedding model in W2.4 and decide between strategies after measuring ranked retrieval.
 
+## D09 · Trial Mistral Embed separately from chat
+
+**Adopted for W2.4.1 · 2026-12-13.** Compare the hosted `mistral-embed` model against a possible later local model. The first trial uses the existing Mistral account and the section-aware strategy, which kept more table rows together. Keep provider configuration separate from chat so a change of chat provider does not require re-embedding. The API adapter uses the existing HTTP client dependency.
+
+The [one-passage probe](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) demonstrates a 1,024-dimensional result. Sending documents to a hosted API requires review of data permissions and cost. Revisit the model before indexing if private data, tokenizer compatibility, an unavailable model revision, retrieval quality or offline use changes the requirements.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.
