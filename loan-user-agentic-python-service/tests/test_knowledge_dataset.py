@@ -45,6 +45,8 @@ def check_reference(index, ref):
     doc = index.get((ref["document_id"], ref["version"]))
     if not doc or ref["section"] not in doc["sections"] or not ref["anchor"].strip():
         raise ValueError("Missing evidence")
+    if ref.get("page") != doc.get("section_pages", {}).get(ref["section"]):
+        raise ValueError("Missing or incorrect evidence page")
     return doc
 
 
@@ -73,6 +75,26 @@ class KnowledgeDatasetTest(unittest.TestCase):
                 else:
                     self.assertTrue(data.startswith(b"%PDF-"))
                 self.assertEqual(hashlib.sha256(data).hexdigest(), doc["sha256"])
+
+    def test_document_controls_and_links(self):
+        active = {d["document_id"]: d for d in self.docs if d["status"] == "active"}
+        for doc in self.docs:
+            with self.subTest(path=doc["path"]):
+                if doc["format"] == "pdf":
+                    self.assertEqual(doc["pages"], 8 if doc["status"] == "active" else 1)
+                    self.assertEqual(set(doc["sections"]), set(doc["section_pages"]))
+                    for page in doc["section_pages"].values():
+                        self.assertTrue(1 <= page <= doc["pages"])
+                if doc["status"] == "archived":
+                    continue
+                self.assertGreater(date.fromisoformat(doc["review_due"]), self.as_of)
+                self.assertIn("simulated", doc["approval_body"])
+                self.assertEqual(set(doc["sections"]), {str(i) for i in range(1, 11)})
+                self.assertEqual(len({r["document_id"] for r in doc["related"]}), 4)
+                for link in doc["related"]:
+                    target = active[link["document_id"]]
+                    self.assertNotEqual(target["document_id"], doc["document_id"])
+                    self.assertIn(link["section"], target["sections"])
 
     def test_revision_boundaries(self):
         check_revisions(self.docs, self.as_of)
@@ -114,7 +136,7 @@ class KnowledgeDatasetTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "path"):
             document_path(dict(doc, path="../evaluation/answer.pdf"))
         ref = self.answers["01"]["evidence"][0]
-        for change in ({"version": "99.0"}, {"section": "404"}, {"anchor": ""}):
+        for change in ({"version": "99.0"}, {"section": "404"}, {"anchor": ""}, {"page": 99}):
             with self.assertRaisesRegex(ValueError, "Missing"):
                 check_reference(self.index, dict(ref, **change))
 
@@ -127,21 +149,32 @@ class KnowledgeDatasetTest(unittest.TestCase):
             path = document_path(doc)
             if doc["format"] == "pdf":
                 pages = PdfReader(path).pages
-                self.assertEqual(len(pages), 1)
-                text = pages[0].extract_text()
+                self.assertEqual(len(pages), doc["pages"])
+                texts = [" ".join(page.extract_text().split()) for page in pages]
             else:
-                text = path.read_text(encoding="utf-8")
-            text = " ".join(text.split())
-            self.assertIn(doc["document_id"], text)
-            self.assertIn("v" + doc["version"], text)
-            self.assertIn(doc["effective_from"], text)
-            self.assertIn(doc["title"], text)
-            start = len(text)
-            for section, title in reversed(list(doc["sections"].items())):
+                texts = [" ".join(path.read_text(encoding="utf-8").split())]
+                self.assertIn(doc["implementation_source"], texts[0])
+            cover = texts[0]
+            for field in ("document_id", "effective_from", "title"):
+                self.assertIn(doc[field], cover)
+            self.assertIn("v" + doc["version"], cover)
+            if doc["status"] == "active":
+                for field in ("department", "review_due", "approval_body"):
+                    self.assertIn(doc[field], cover)
+
+            # Limit each passage to the declared page and stop at the next heading.
+            ends = [len(text) for text in texts]
+            for section in sorted(doc["sections"], key=int, reverse=True):
+                title = doc["sections"][section]
+                page = doc.get("section_pages", {}).get(section, 1) - 1
                 label = title if title == "WORKED EXAMPLE" else f"{int(section):02} {title}"
-                pos = text.index(label, 0, start)
-                sections[(*revision, section)] = text[pos + len(label):start]
-                start = pos
+                pos = texts[page].index(label, 0, ends[page])
+                sections[(*revision, section)] = texts[page][pos + len(label):ends[page]]
+                ends[page] = pos
+            for link in doc.get("related", []):
+                marker = "§" if doc["format"] == "md" else ""
+                label = f'{link["document_id"]} {marker}{int(link["section"]):02}'
+                self.assertIn(label, sections[(*revision, "9")])
         for case, answer in self.answers.items():
             for ref in answer["evidence"]:
                 key = (ref["document_id"], ref["version"], ref["section"])

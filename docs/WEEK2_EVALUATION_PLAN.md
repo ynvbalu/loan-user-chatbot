@@ -4,7 +4,7 @@
 
 ## Define the reference answers first
 
-Create stable evidence labels using document ID, version, section and a passage span. Use those labels across chunking strategies so each method is scored on the same facts. Record expected behavior, required facts, prohibited claims, permitted tools and whether a write is allowed for each question. Use verified project documentation and labeled training fixtures only.
+Use stable evidence labels with the document ID, version, section and a passage span. PDF labels also include a one-based page number. Compare the 67 references against the underlying rules. When a worked example repeats a rule, count that fact once. A table of contents or a link to a rule cannot substantiate the answer on its own. Use those labels across chunking strategies so each method is scored on the same facts. Record expected behavior, required facts, prohibited claims, permitted tools and whether a write is allowed for each question. Use verified project documentation and labeled training fixtures only.
 
 Use the [question set](../loan-user-agentic-python-service/evaluation/questions.json) and [answer key](../loan-user-agentic-python-service/evaluation/expected_evidence.json) for exact wording, dates and expected evidence. The original 15 scenarios below form the core report set. Cases 16–28 extend coverage to tables, risk overrides, time calculations, capacity and escalation. Cases 29–30 deliberately lack evidence for a rate and an insurance carrier. All 30 expect **zero business writes and zero new proposals**.
 

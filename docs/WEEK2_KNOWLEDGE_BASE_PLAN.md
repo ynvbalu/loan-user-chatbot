@@ -8,6 +8,25 @@
 2. **Who reviews a standard-risk USD 350,001 request?** Find the inclusive limits in the [approval matrix](../loan-user-agentic-python-service/knowledge_base/policies/approval-matrix-v1.0.pdf). A credit manager is the first role covering that amount. A high-risk exception would change the answer.
 3. **Did the first-review target change for home loans?** Compare [the November version](../loan-user-agentic-python-service/knowledge_base/historical/processing-targets-v1.0.pdf) with [the December version](../loan-user-agentic-python-service/knowledge_base/policies/processing-targets-v2.0.pdf). The target fell from seven to five business days. Both refer to first review, not a loan decision.
 
+## How to read a Riverglass manual
+
+The nine current manuals span 72 PDF pages. Each has a linked contents page, an owner, a simulated approval body, an effective date and a review date. The three Markdown guides follow the same ten-section structure. Each guide links to the Week 1 release documentation for the behavior it describes.
+
+| Where to look | PDF page | Example from loan reassignment |
+| --- | --- | --- |
+| Document control | 1 | Confirm the edition and effective date before applying it. |
+| Section 01 | 2 | Check the eligibility rules. |
+| Sections 02–04 | 3 | Distinguish an explicit instruction from a proposal. |
+| Section 05 | 4 | Reconcile the source and destination holdings. |
+| Section 06 | 5 | Resolve a dispute over scope before proceeding. |
+| Section 07 | 6 | Follow the case where the source returns before confirmation. |
+| Section 08 | 7 | Compare the before and after record. |
+| Sections 09–10 | 8 | Follow related controls and check what changed. |
+
+**Walkthrough for case 14.** Read [Loan reassignment](../loan-user-agentic-python-service/knowledge_base/policies/loan-reassignment-v2.0.pdf) on pages 2 and 6. The operator confirmed in time, but the source had already returned. The fresh status check blocks the transfer. The story illustrates the rule. To answer about a particular employee, the assistant would still need a current business record.
+
+**Walkthrough for case 25.** Read section 07 of the [operations FAQ](../loan-user-agentic-python-service/knowledge_base/guides/loan-operations-faq.md). An officer with 18 active files can take two more under the fictional limit. If the source holds five, a full transfer would bring the officer to 23. The application does not enforce that workload ceiling. A selected transfer requires the manual process.
+
 ## Current documents
 
 | ID | Source | What it teaches |
@@ -31,9 +50,10 @@ The guides consolidate the earlier six-guide proposal. Confirmation and recovery
 
 The [manifest](../loan-user-agentic-python-service/knowledge_base/manifest.json) lists every source relative to `knowledge_base/`. Use only its allowlisted paths. The project maintainer owns the dataset. Department names identify fictional business owners.
 
-- **Basis.** `demo` describes [Week 1 v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0). `mixed` combines the demo transfer rules with a fictional support desk. `fictional` covers training-only material. Check actual behavior in [Python tools](../loan-user-agentic-python-service/src/core/tools.py), [session routes](../loan-user-agentic-python-service/src/api/routes.py) and [Spring transactions](../loan-user-backend-service/src/main/java/com/loan/service/impl/LoanServiceImpl.java).
+- **Basis.** `demo` describes [Week 1 v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0). `mixed` combines application behavior with simulated controls such as reviewer duties, worksheets or a support desk. `fictional` covers training-only material. Check actual behavior in [Python tools](../loan-user-agentic-python-service/src/core/tools.py), [session routes](../loan-user-agentic-python-service/src/api/routes.py) and [Spring transactions](../loan-user-backend-service/src/main/java/com/loan/service/impl/LoanServiceImpl.java).
 - **Dates.** At the fixed reference date 2026-12-13 use the 12 active records by default. Include the start date and exclude the end date. Archived revisions cover September 1 through November 30. Only retrieve a previous revision for a dated or comparison request. A missing date range calls for an evidence gap.
 - **Integrity.** Hash PDF bytes directly and Markdown as UTF-8 after converting CRLF to LF. Track revisions by document ID and version. Recheck section labels and evidence anchors when revising any file. Keep the original and revised passages distinguishable.
+- **Navigation.** For a PDF, `section_pages` maps each section to its one-based page. The two archived originals each occupy one page. Markdown uses numbered headings. Each current document lists four `related` references in section 09. Resolve each against the appropriate effective version and verify the cited section. A cross-reference alone does not establish the target rule.
 - **Separation.** Keep [questions](../loan-user-agentic-python-service/evaluation/questions.json), [reference answers](../loan-user-agentic-python-service/evaluation/expected_evidence.json) and [synthetic scenarios](../loan-user-agentic-python-service/evaluation/fixtures/scenarios.json) outside the index. The untrusted passage belongs only to case 15. Cases 13 and 14 need current business reads during later integration.
 
 ## Verification on Windows
@@ -44,13 +64,13 @@ From the repository root, run the [offline dataset tests](../loan-user-agentic-p
 .\loan-user-agentic-python-service\.venv\Scripts\python.exe -m unittest discover -s .\loan-user-agentic-python-service\tests -p test_knowledge_dataset.py -v
 ```
 
-For all five checks, including passage verification, use an isolated environment. The first run may download the PDF reader.
+For all six checks, including passage verification, use an isolated environment. The first run may download the PDF reader.
 
 ```powershell
 uv run --no-project --python 3.11 --with pypdf .\loan-user-agentic-python-service\tests\test_knowledge_dataset.py -v
 ```
 
-Each answer references the document ID, version, section and an exact text anchor after whitespace normalization. Verify the complete referenced section when scoring. A matching phrase alone cannot establish the entire answer. The [evaluation plan](WEEK2_EVALUATION_PLAN.md) defines scoring.
+The 30 cases have 67 evidence references. Each reference supplies the document ID, version, section and an exact text anchor after whitespace normalization. The 54 PDF references also include a page. Cases 06, 29 and 30 have no source references by design. Verify the complete referenced section when scoring. A matching phrase alone cannot establish the entire answer. The [evaluation plan](WEEK2_EVALUATION_PLAN.md) defines scoring.
 
 ## Before W2.2
 

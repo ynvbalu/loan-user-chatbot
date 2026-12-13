@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-13 · W2.1.1 Riverglass operating manuals
+
+Expanded [nine current manuals and three guides](WEEK2_KNOWLEDGE_BASE_PLAN.md) with document controls, procedures, exception tables, filled case records and revision histories. All 12 use the same fictional organization. Each points to four related sections. The two archived PDFs remain byte-for-byte unchanged. The 30 evaluation cases now include 67 evidence references, 54 of them tied to specific PDF pages. No application or dependency changes.
+
+**Windows verification.** All six dataset checks passed with the isolated PDF reader. The suite checks hashes, revision dates, section links, source pages and exact passages. Checked all 72 active PDF pages for text outside the page or overlapping words and inspected the reassignment manual visually. All 137 Python tests passed for each simulated provider with external connections blocked. Skipped Java, frontend, browser and live provider runs for this dataset change.
+
+**Manual review.** Follow cases 14 and 25 in the [reading guide](WEEK2_KNOWLEDGE_BASE_PLAN.md#how-to-read-a-riverglass-manual). Review the simulated workload rules separately from the behavior enforced in the application. Page and passage checks do not measure retrieval quality. W2.2 will start with extraction and refresh.
+
 ## 2026-12-13 · W2.1 sample documents and reference answers
 
 The [Riverglass library](WEEK2_KNOWLEDGE_BASE_PLAN.md) expands the original six-guide plan to nine active PDFs, three Markdown guides and two archived PDFs. The manifest separates fictional guidance from demo behavior. The 30 questions and reference answers include 57 source references. Case 11 now asks for missing role information. Cases 29 and 30 test unsupported questions.

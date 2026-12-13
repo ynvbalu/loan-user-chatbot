@@ -23,7 +23,7 @@ The [public course overview](https://maven.com/aishwarya-srinivasan/mastering-ai
 
 ## Proposed corpus and indexing rules
 
-Start with the [W2.1 knowledge base and dataset plan](WEEK2_KNOWLEDGE_BASE_PLAN.md). The 30 questions have a separate answer key with 57 evidence references and isolated test scenarios. Review cases 03 and 09 first to establish the difference between chat and manual loan transfers.
+Start with the [W2.1 knowledge base and dataset plan](WEEK2_KNOWLEDGE_BASE_PLAN.md). The 30 questions have a separate answer key with 67 evidence references, including 54 PDF page citations, and isolated test scenarios. Review cases 03 and 09 first to establish the difference between chat and manual loan transfers.
 
 Start with the [chat guide](../README.md#the-five-custom-tools), [Python guide](../loan-user-agentic-python-service/README.md) and [Spring API guide](../loan-user-backend-service/README.md). The original Markdown-only proposal expanded to nine active PDFs, three Markdown guides and two archived PDFs. Identify the maintainer and verify each rule against the implementation. Use labeled synthetic current and superseded revisions to test version queries. Mark any fictional policy as a training fixture. Keep demo policy claims separate from enforced behavior.
 

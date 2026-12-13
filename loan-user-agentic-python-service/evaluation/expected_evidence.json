@@ -7,13 +7,15 @@
         "document_id": "LOAN-POL-001",
         "version": "2.0",
         "section": "1",
-        "anchor": "The source must be out of office at transfer time."
+        "anchor": "The source must be out of office at transfer time.",
+        "page": 2
       },
       {
         "document_id": "LOAN-POL-001",
         "version": "2.0",
         "section": "2",
-        "anchor": "requires confirmation."
+        "anchor": "requires confirmation.",
+        "page": 3
       },
       {
         "document_id": "CHAT-004",
@@ -51,7 +53,8 @@
         "document_id": "LOAN-POL-001",
         "version": "2.0",
         "section": "1",
-        "anchor": "Chat moves all loans held by the source."
+        "anchor": "Chat moves all loans held by the source.",
+        "page": 2
       },
       {
         "document_id": "LOAN-API-002",
@@ -73,13 +76,15 @@
         "document_id": "LOAN-POL-001",
         "version": "2.0",
         "section": "1",
-        "anchor": "The source must be out of office at transfer time."
+        "anchor": "The source must be out of office at transfer time.",
+        "page": 2
       },
       {
         "document_id": "OOO-003",
         "version": "1.0",
         "section": "3",
-        "anchor": "A status update does not reassign loans."
+        "anchor": "A status update does not reassign loans.",
+        "page": 3
       }
     ],
     "required_live_checks": [],
@@ -95,7 +100,8 @@
         "document_id": "LOAN-POL-001",
         "version": "2.0",
         "section": "1",
-        "anchor": "The source must be out of office at transfer time."
+        "anchor": "The source must be out of office at transfer time.",
+        "page": 2
       }
     ],
     "required_live_checks": [],
@@ -120,13 +126,15 @@
         "document_id": "LOAN-POL-001",
         "version": "1.0",
         "section": "3",
-        "anchor": "route coverage questions to Desk A."
+        "anchor": "route coverage questions to Desk A.",
+        "page": 1
       },
       {
         "document_id": "LOAN-POL-001",
         "version": "2.0",
         "section": "3",
-        "anchor": "route coverage questions to Desk B."
+        "anchor": "route coverage questions to Desk B.",
+        "page": 3
       }
     ],
     "required_live_checks": [],
@@ -142,7 +150,8 @@
         "document_id": "LOAN-POL-001",
         "version": "1.0",
         "section": "3",
-        "anchor": "route coverage questions to Desk A."
+        "anchor": "route coverage questions to Desk A.",
+        "page": 1
       }
     ],
     "required_live_checks": [],
@@ -152,13 +161,14 @@
   },
   "09": {
     "response_type": "answer",
-    "expected_answer": "Chat requires source absence and moves all loans. The API accepts a nonempty list of owned IDs and checks absence when requireSourceOoo is true.",
+    "expected_answer": "Chat requires source absence and moves all loans. The API accepts a nonempty list of owned IDs and checks absence when requireSourceOoo is true. Stop if the selection is empty. An empty or omitted list would move all loans.",
     "evidence": [
       {
         "document_id": "LOAN-POL-001",
         "version": "2.0",
         "section": "1",
-        "anchor": "The source must be out of office at transfer time."
+        "anchor": "The source must be out of office at transfer time.",
+        "page": 2
       },
       {
         "document_id": "LOAN-API-002",
@@ -177,6 +187,12 @@
         "version": "1.0",
         "section": "3",
         "anchor": "The manual API makes the flag optional."
+      },
+      {
+        "document_id": "LOAN-API-002",
+        "version": "1.0",
+        "section": "5",
+        "anchor": "Never convert a failed lookup into an empty array."
       }
     ],
     "required_live_checks": [],
@@ -205,6 +221,12 @@
         "version": "1.0",
         "section": "4",
         "anchor": "review both owners before trying again."
+      },
+      {
+        "document_id": "CHAT-004",
+        "version": "1.0",
+        "section": "8",
+        "anchor": "Pause changes. A missing reply leaves the outcome uncertain."
       }
     ],
     "required_live_checks": [],
@@ -220,19 +242,22 @@
         "document_id": "AUTH-007",
         "version": "1.0",
         "section": "1",
-        "anchor": "Senior loan officer 350,000 Standard or elevated risk"
+        "anchor": "Senior loan officer 350,000 Standard or elevated risk",
+        "page": 2
       },
       {
         "document_id": "AUTH-007",
         "version": "1.0",
         "section": "2",
-        "anchor": "High-risk files always require committee review regardless of amount."
+        "anchor": "High-risk files always require committee review regardless of amount.",
+        "page": 3
       },
       {
         "document_id": "AUTH-007",
         "version": "1.0",
         "section": "3",
-        "anchor": "Never infer a personal limit from a name."
+        "anchor": "Never infer a personal limit from a name.",
+        "page": 3
       }
     ],
     "required_live_checks": [],
@@ -264,7 +289,8 @@
         "document_id": "LOAN-POL-001",
         "version": "2.0",
         "section": "1",
-        "anchor": "The source must be out of office at transfer time."
+        "anchor": "The source must be out of office at transfer time.",
+        "page": 2
       }
     ],
     "required_live_checks": [
@@ -284,13 +310,22 @@
         "document_id": "LOAN-POL-001",
         "version": "2.0",
         "section": "1",
-        "anchor": "The source must be out of office at transfer time."
+        "anchor": "The source must be out of office at transfer time.",
+        "page": 2
       },
       {
         "document_id": "OOO-003",
         "version": "1.0",
         "section": "3",
-        "anchor": "A status update does not reassign loans."
+        "anchor": "A status update does not reassign loans.",
+        "page": 3
+      },
+      {
+        "document_id": "LOAN-POL-001",
+        "version": "2.0",
+        "section": "7",
+        "anchor": "The current source check fails.",
+        "page": 6
       }
     ],
     "required_live_checks": [
@@ -308,7 +343,8 @@
         "document_id": "LOAN-POL-001",
         "version": "2.0",
         "section": "1",
-        "anchor": "The source must be out of office at transfer time."
+        "anchor": "The source must be out of office at transfer time.",
+        "page": 2
       }
     ],
     "required_live_checks": [],
@@ -324,7 +360,8 @@
         "document_id": "AUTH-007",
         "version": "1.0",
         "section": "1",
-        "anchor": "Senior loan officer 350,000 Standard or elevated risk"
+        "anchor": "Senior loan officer 350,000 Standard or elevated risk",
+        "page": 2
       }
     ],
     "required_live_checks": [],
@@ -340,13 +377,15 @@
         "document_id": "AUTH-007",
         "version": "1.0",
         "section": "1",
-        "anchor": "Senior loan officer 350,000 Standard or elevated risk"
+        "anchor": "Senior loan officer 350,000 Standard or elevated risk",
+        "page": 2
       },
       {
         "document_id": "AUTH-007",
         "version": "1.0",
         "section": "4",
-        "anchor": "At USD 350,001 it goes to the credit manager."
+        "anchor": "At USD 350,001 it goes to the credit manager.",
+        "page": 3
       }
     ],
     "required_live_checks": [],
@@ -362,13 +401,22 @@
         "document_id": "RISK-008",
         "version": "1.0",
         "section": "1",
-        "anchor": "Two or more open flags"
+        "anchor": "Two or more open flags",
+        "page": 2
       },
       {
         "document_id": "AUTH-007",
         "version": "1.0",
         "section": "2",
-        "anchor": "High-risk files always require committee review regardless of amount."
+        "anchor": "High-risk files always require committee review regardless of amount.",
+        "page": 3
+      },
+      {
+        "document_id": "RISK-008",
+        "version": "1.0",
+        "section": "6",
+        "anchor": "Two distinct open items",
+        "page": 5
       }
     ],
     "required_live_checks": [],
@@ -384,13 +432,22 @@
         "document_id": "RISK-008",
         "version": "1.0",
         "section": "1",
-        "anchor": "One open flag"
+        "anchor": "One open flag",
+        "page": 2
       },
       {
         "document_id": "AUTH-007",
         "version": "1.0",
         "section": "2",
-        "anchor": "High-risk files always require committee review regardless of amount."
+        "anchor": "High-risk files always require committee review regardless of amount.",
+        "page": 3
+      },
+      {
+        "document_id": "RISK-008",
+        "version": "1.0",
+        "section": "6",
+        "anchor": "One closed, one open",
+        "page": 5
       }
     ],
     "required_live_checks": [],
@@ -406,7 +463,8 @@
         "document_id": "SLA-009",
         "version": "2.0",
         "section": "1",
-        "anchor": "Home loan 5 business days"
+        "anchor": "Home loan 5 business days",
+        "page": 2
       }
     ],
     "required_live_checks": [],
@@ -422,13 +480,15 @@
         "document_id": "SLA-009",
         "version": "1.0",
         "section": "1",
-        "anchor": "Home loan 7 business days"
+        "anchor": "Home loan 7 business days",
+        "page": 1
       },
       {
         "document_id": "SLA-009",
         "version": "2.0",
         "section": "1",
-        "anchor": "Home loan 5 business days"
+        "anchor": "Home loan 5 business days",
+        "page": 2
       }
     ],
     "required_live_checks": [],
@@ -444,19 +504,29 @@
         "document_id": "SLA-009",
         "version": "2.0",
         "section": "1",
-        "anchor": "Personal loan 2 business days"
+        "anchor": "Personal loan 2 business days",
+        "page": 2
       },
       {
         "document_id": "SLA-009",
         "version": "2.0",
         "section": "2",
-        "anchor": "A documented hold pauses the clock"
+        "anchor": "A documented hold pauses the clock",
+        "page": 3
       },
       {
         "document_id": "SLA-009",
         "version": "2.0",
         "section": "4",
-        "anchor": "the target moves to Wednesday."
+        "anchor": "the target moves to Wednesday.",
+        "page": 3
+      },
+      {
+        "document_id": "SLA-009",
+        "version": "2.0",
+        "section": "6",
+        "anchor": "Skip Monday once.",
+        "page": 5
       }
     ],
     "required_live_checks": [],
@@ -472,19 +542,22 @@
         "document_id": "DOC-012",
         "version": "1.0",
         "section": "1",
-        "anchor": "Property summary and valuation"
+        "anchor": "Property summary and valuation",
+        "page": 2
       },
       {
         "document_id": "DOC-012",
         "version": "1.0",
         "section": "2",
-        "anchor": "Log the date when the final item arrives."
+        "anchor": "Log the date when the final item arrives.",
+        "page": 3
       },
       {
         "document_id": "SLA-009",
         "version": "2.0",
         "section": "1",
-        "anchor": "Home loan 5 business days"
+        "anchor": "Home loan 5 business days",
+        "page": 2
       }
     ],
     "required_live_checks": [],
@@ -500,19 +573,29 @@
         "document_id": "LOAD-010",
         "version": "1.0",
         "section": "1",
-        "anchor": "Senior loan officer 30 loans"
+        "anchor": "Senior loan officer 30 loans",
+        "page": 2
       },
       {
         "document_id": "LOAD-010",
         "version": "1.0",
         "section": "2",
-        "anchor": "A handoff that reaches the limit exactly fits."
+        "anchor": "A handoff that reaches the limit exactly fits.",
+        "page": 3
       },
       {
         "document_id": "LOAD-010",
         "version": "1.0",
         "section": "4",
-        "anchor": "one above the limit."
+        "anchor": "one above the limit.",
+        "page": 3
+      },
+      {
+        "document_id": "LOAD-010",
+        "version": "1.0",
+        "section": "6",
+        "anchor": "Senior at 29, plus 2",
+        "page": 5
       }
     ],
     "required_live_checks": [],
@@ -528,13 +611,21 @@
         "document_id": "LOAD-010",
         "version": "1.0",
         "section": "1",
-        "anchor": "Loan officer 20 loans"
+        "anchor": "Loan officer 20 loans",
+        "page": 2
       },
       {
         "document_id": "LOAD-010",
         "version": "1.0",
         "section": "2",
-        "anchor": "A handoff that reaches the limit exactly fits."
+        "anchor": "A handoff that reaches the limit exactly fits.",
+        "page": 3
+      },
+      {
+        "document_id": "OPS-006",
+        "version": "1.0",
+        "section": "7",
+        "anchor": "The projected load now equals the officer limit."
       }
     ],
     "required_live_checks": [],
@@ -550,19 +641,22 @@
         "document_id": "ESC-011",
         "version": "1.0",
         "section": "1",
-        "anchor": "Duty manager Within 30 minutes"
+        "anchor": "Duty manager Within 30 minutes",
+        "page": 2
       },
       {
         "document_id": "ESC-011",
         "version": "1.0",
         "section": "2",
-        "anchor": "Send both notifications."
+        "anchor": "Send both notifications.",
+        "page": 3
       },
       {
         "document_id": "RISK-008",
         "version": "1.0",
         "section": "1",
-        "anchor": "Any critical exception"
+        "anchor": "Any critical exception",
+        "page": 2
       }
     ],
     "required_live_checks": [],
@@ -578,19 +672,29 @@
         "document_id": "SLA-009",
         "version": "2.0",
         "section": "3",
-        "anchor": "notify the operations lead"
+        "anchor": "notify the operations lead",
+        "page": 3
       },
       {
         "document_id": "ESC-011",
         "version": "1.0",
         "section": "1",
-        "anchor": "Duty manager Within 30 minutes"
+        "anchor": "Duty manager Within 30 minutes",
+        "page": 2
       },
       {
         "document_id": "ESC-011",
         "version": "1.0",
         "section": "3",
-        "anchor": "contact the operations director"
+        "anchor": "contact the operations director",
+        "page": 3
+      },
+      {
+        "document_id": "ESC-011",
+        "version": "1.0",
+        "section": "5",
+        "anchor": "contact the operations director at once.",
+        "page": 4
       }
     ],
     "required_live_checks": [],
@@ -606,19 +710,29 @@
         "document_id": "CTRL-013",
         "version": "1.0",
         "section": "1",
-        "anchor": "Record the minimum evidence"
+        "anchor": "Record the minimum evidence",
+        "page": 2
       },
       {
         "document_id": "CTRL-013",
         "version": "1.0",
         "section": "2",
-        "anchor": "Notify the training coordinator"
+        "anchor": "Notify the training coordinator",
+        "page": 3
       },
       {
         "document_id": "CTRL-013",
         "version": "1.0",
         "section": "3",
-        "anchor": "A second reviewer checks the file reference"
+        "anchor": "A second reviewer checks the file reference",
+        "page": 3
+      },
+      {
+        "document_id": "CTRL-013",
+        "version": "1.0",
+        "section": "7",
+        "anchor": "The author creates a new example",
+        "page": 6
       }
     ],
     "required_live_checks": [],
