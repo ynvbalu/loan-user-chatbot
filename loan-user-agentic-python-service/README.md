@@ -8,6 +8,8 @@ For Week 2, [refresh the local policy library](../docs/WEEK2_KNOWLEDGE_BASE_PLAN
 
 With a complete local embedding bundle, [preview vector indexing](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#index-policy-vectors-on-windows) using `.\.venv\Scripts\python.exe -m src.rag.indexing`. The preview is read-only. Add `--apply` to insert missing vectors and citation metadata into `loan_policies`. This command does not generate embeddings.
 
+Preview [semantic search](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#search-policy-passages-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.search "Where is the eligibility rule in LOAN-POL-001?"`. Add `--live` to embed one synthetic question using Mistral credits and retrieve up to five passages from Qdrant. Use `--as-of YYYY-MM-DD` for a historical query. Search runs separately from chat.
+
 ## How one question becomes an answer
 
 1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.

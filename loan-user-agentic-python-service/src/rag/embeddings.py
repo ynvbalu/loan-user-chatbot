@@ -104,15 +104,29 @@ def _restore(path: Path, manifest: dict, chunks: list[dict]) -> dict | None:
         raise EmbeddingError("Invalid local embeddings. Inspect the cache before resuming") from None
 
 
-def load_complete(path: Path = OUTPUT) -> dict:
-    """Accept only a complete bundle matching the freshly validated source build."""
+def load_corpus(path: Path = OUTPUT) -> tuple[dict, list[dict]]:
+    """Return the complete bundle and the exact reviewed chunks it represents."""
     if not path.is_file() or path.name.endswith(".partial.json"):
-        raise EmbeddingError("Complete embeddings.json required before indexing")
+        raise EmbeddingError("Complete embeddings.json required")
     manifest, chunks = prepare()
     data = _restore(path, manifest, chunks)
     if data is None or data["status"] != "ready":
         raise EmbeddingError("Embedding bundle is incomplete or out of date")
-    return data
+    return data, chunks
+
+
+def load_complete(path: Path = OUTPUT) -> dict:
+    return load_corpus(path)[0]
+
+
+def embedding_key() -> str:
+    """Use the same embedding configuration for indexing and searching."""
+    settings = dotenv_values(SERVICE / ".env", interpolate=False)
+    provider = os.getenv("EMBEDDING_PROVIDER", settings.get("EMBEDDING_PROVIDER", "mistral"))
+    model = os.getenv("EMBEDDING_MODEL", settings.get("EMBEDDING_MODEL", MODEL))
+    if provider != "mistral" or model != MODEL:
+        raise EmbeddingError("Only EMBEDDING_PROVIDER=mistral and EMBEDDING_MODEL=mistral-embed are supported")
+    return (os.getenv("MISTRAL_API_KEY") or settings.get("MISTRAL_API_KEY") or "").strip()
 
 
 def _batch(chunks, start):
@@ -159,12 +173,7 @@ def run(*, mode="plan", output=OUTPUT, path=CHUNKS, root=LIBRARY, transport=None
     if mode == "plan" or completed >= target:
         return report
 
-    settings = dotenv_values(SERVICE / ".env", interpolate=False)
-    provider = os.getenv("EMBEDDING_PROVIDER", settings.get("EMBEDDING_PROVIDER", "mistral"))
-    model = os.getenv("EMBEDDING_MODEL", settings.get("EMBEDDING_MODEL", MODEL))
-    if provider != "mistral" or model != MODEL:
-        raise EmbeddingError("Only EMBEDDING_PROVIDER=mistral and EMBEDDING_MODEL=mistral-embed are supported")
-    key = (os.getenv("MISTRAL_API_KEY") or settings.get("MISTRAL_API_KEY") or "").strip()
+    key = embedding_key()
     usage = 0
     with httpx.Client(transport=transport, trust_env=False) as client:
         while completed < target:

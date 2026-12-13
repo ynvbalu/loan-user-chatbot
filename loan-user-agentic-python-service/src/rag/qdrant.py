@@ -15,7 +15,9 @@ from dotenv import dotenv_values
 from .chunking import CHUNKING_VERSION
 from .embeddings import STRATEGY
 from .mistral_embeddings import DIMENSIONS, MODEL
-from .vector_store import CollectionInfo, CollectionSpec, VectorPoint, VectorStoreError, check_collection
+from .vector_store import (
+    CollectionInfo, CollectionSpec, ScoredPoint, VectorPoint, VectorStoreError, check_collection,
+)
 
 SERVICE = Path(__file__).resolve().parents[2]
 POLICIES = CollectionSpec(
@@ -107,6 +109,29 @@ class QdrantStore:
             return body["result"]
         except (ValueError, TypeError, KeyError):
             raise VectorStoreError("Invalid Qdrant point response") from None
+
+    def search(self, vector: list[float], allowed_ids: Sequence[str], limit: int) -> list[ScoredPoint]:
+        if not allowed_ids:
+            return []
+        result = self._result("POST", self.path + "/points/query", json={
+            "query": vector,
+            "filter": {"must": [{"has_id": list(allowed_ids)}]},
+            "params": {"exact": True},
+            "limit": limit,
+            "with_payload": True,
+            "with_vector": False,
+        })
+        rows = result.get("points")
+        if not isinstance(rows, list) or len(rows) > limit:
+            raise VectorStoreError("Invalid Qdrant search result count")
+        matches = []
+        for row in rows:
+            if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                    or not isinstance(row.get("payload"), dict)
+                    or type(row.get("score")) not in (float, int)):
+                raise VectorStoreError("Malformed Qdrant search result")
+            matches.append(ScoredPoint(row["id"], row["score"], row["payload"]))
+        return matches
 
     def scan(self) -> Iterator[VectorPoint]:
         request = {"limit": 32, "with_payload": True, "with_vector": True}
