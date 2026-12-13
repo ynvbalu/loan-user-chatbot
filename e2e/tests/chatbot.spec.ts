@@ -260,6 +260,8 @@ test('structured loan counts match Spring and keep the plain chat contract', asy
     tool_used: 'check_user_loans',
     data: { username: 'alex', loan_count: expected.length },
     metadata: {
+      cost_status: 'estimated',
+      estimated_cost_usd: process.env.E2E_PROVIDER === 'openai' ? 0.00025 : 0.00001485,
       latency_ms: expect.any(Number), model_latency_ms: expect.any(Number),
       tool_latency_ms: expect.any(Number), tool_calls: 1,
       model_calls: 3, reported_calls: 3, usage_status: 'complete',
@@ -275,6 +277,8 @@ test('structured loan counts match Spring and keep the plain chat contract', asy
   expect(Number(replay.headers()['x-ai-latency-ms'])).toBeGreaterThanOrEqual(0);
   expect(Number(replay.headers()['x-ai-tool-latency-ms'])).toBe(0);
   expect(Number(replay.headers()['x-ai-model-latency-ms'])).toBe(0);
+  expect(replay.headers()['x-ai-cost-status']).toBe('no_calls');
+  expect(Number(replay.headers()['x-ai-estimated-cost-usd'])).toBe(0);
   expect(replay.headers()['x-ai-total-tokens']).toBe('0');
   expect(replay.headers()['x-ai-usage-status']).toBe('no_calls');
 });
