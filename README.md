@@ -2,6 +2,19 @@
 
 **Loan User Chatbot shows how a LangChain agent turns a conversation into tool calls.** The Python service selects relevant skills for each message. OpenAI or Mistral chooses from the tools available for that request. LangChain runs the selected tool against the loan API and passes the result back to the model or directly to the user.
 
+## Project guide
+
+Week 1 runs locally on Windows with sample loans. Start with the [setup instructions](#first-run-on-windows) or the [browser tests](docs/TESTING.md). Policy retrieval is planned for Week 2. The current chatbot uses live Spring Boot records and has no policy index.
+
+| Question | Where to look |
+| --- | --- |
+| What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |
+| What shipped and how was it verified? | [Implementation progress](docs/IMPLEMENTATION_PROGRESS.md) · [Original Week 1 snapshot](docs/WEEK1_IMPLEMENTATION.md) |
+| Why did we choose this approach? | [Decision log](docs/DECISION_LOG.md) · [Brainstorming and open questions](docs/BRAINSTORMING.md) |
+| What comes next? | [Cohort roadmap](docs/COHORT_ROADMAP.md) · [Week 2 implementation plan](docs/WEEK2_IMPLEMENTATION_PLAN.md) · [Evaluation plan](docs/WEEK2_EVALUATION_PLAN.md) |
+| What would block a deployment? | [Production readiness](docs/PRODUCTION_READINESS.md) |
+| How should a contributor or coding assistant work here? | [Repository instructions](AGENTS.md) |
+
 ## From a follow-up question to a tool call
 
 1. **Is Alex out of the office?**

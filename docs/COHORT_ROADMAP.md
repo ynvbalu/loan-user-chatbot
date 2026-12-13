@@ -4,6 +4,28 @@ This project follows [Mastering Agentic AI on Maven](https://maven.com/aishwarya
 
 For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows-verification), and record outcomes in [progress](IMPLEMENTATION_PROGRESS.md) before starting another feature.
 
+## Six-week direction
+
+**Planning snapshot · 2026-12-13.** Continue in the same repository. Preserve weekly milestones through reviewed releases. Use the [project vision](PROJECT_VISION.md) for the end-to-end scenario and the [decision log](DECISION_LOG.md) for alternatives and approval status.
+
+| Milestone | Focus | Evidence to retain |
+| --- | --- | --- |
+| Week 1 · Released | Agent tools, user context, approvals, reliability and measurement | [Merged baseline and test history](IMPLEMENTATION_PROGRESS.md). [Week 1 release v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) at `20104c8`. |
+| Week 2 · Proposed | Policy retrieval, citations and combined read-only questions | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md), [evaluation cases](WEEK2_EVALUATION_PLAN.md), failure analysis and demo |
+| Weeks 3–4 · Open | Adapt the working application to new course material as it arrives | Reviewed scope, examples, tests and a release record for each week |
+| Week 5 · Tentative | Revisit staging alongside the cohort work | Reproducible build, persistent test data, access controls and recovery rehearsal |
+| Week 6 · Tentative | Demonstrate the integrated product and review release risks | [Production evidence](PRODUCTION_READINESS.md). Defer deployment if critical checks remain unresolved. |
+
+### Where to resume
+
+1. Use `v1.0.0` as the Week 1 regression baseline. Keep the existing Windows setup working.
+2. Agree on a public-safe corpus and label expected answers for W2.1 before choosing infrastructure.
+3. Build one cited answer through the simplest retrieval path. Compare metadata filtering, hybrid retrieval and reranking on the same questions before expanding the UI.
+
+### Reading the earlier phases
+
+The original acceptance criteria below remain as a historical reference. **Phase 4** and **Phase 2.1–2.7** are both Week 1 work. The older numbering describes engineering increments. New Week 2 work uses **W2.1–W2.10**. Check [progress](IMPLEMENTATION_PROGRESS.md) before treating any historical proposal as pending.
+
 ## File conventions
 
 Python paths start at `loan-user-agentic-python-service/`. Java paths start at `loan-user-backend-service/src/main/java/com/loan/`. Frontend paths start at `loan-user-frontend/`. New files below are proposals. Preserve existing endpoints and allow legacy clients to omit new optional fields.

@@ -1,0 +1,80 @@
+# Week 2 implementation plan
+
+**Proposed on 2026-12-13.** The first deliverable for review is a small, publishable set of documents with questions and expected evidence. No retrieval service is installed or enabled by this plan.
+
+## Project brief
+
+Help loan operations staff answer reassignment and absence questions in the existing React chatbot using versioned operating guides. Target 95% of factual policy claims supported by the cited text and a 95th-percentile response time of at most 10 seconds. These are proposed engineering goals. See the [evaluation protocol](WEEK2_EVALUATION_PLAN.md) for how to measure them.
+
+Adapt the enterprise policy Q&A use case. Use Python and the existing LangChain executor. Evaluate document splitting and ranking on a shared set of questions. Confirm the corpus and framework fit the current assignment before implementation. LangGraph would require a separate scope decision.
+
+## Learning references
+
+The [public course overview](https://maven.com/aishwarya-srinivasan/mastering-ai-agents) and [Session 1 examples](https://github.com/The-Gen-Academy/Mastering-Agentic-AI-Week2-Session1/tree/main/Week2-Session1) provide context. The notebooks cover basic RAG (`1_rag_pipeline.ipynb`), metadata filters (`2_metadata_filtering.ipynb`) and hybrid search (`3_hybrid_rag.ipynb`). The course knowledge base viewer suggests an optional way to compare search results. Keep restricted handouts and participant links out of the repository.
+
+| Session 1 topic | Application exercise |
+| --- | --- |
+| 01 · Limits of prompting | Ask about an undocumented approval limit. Require an honest statement of missing evidence. |
+| 02 · Context engineering | Fit current instructions, verified references and useful evidence into the token budget. |
+| 03 · Vector databases | Search by meaning and preserve document identity and version. |
+| 04 · Chunking, embeddings and retrieval | Keep exceptions with their rule. Compare fixed and section-based splits. |
+| 05 · Hybrid search and reranking | Compare policy ID matches with paraphrases before adding a reranker. |
+| 06 · RAG pipeline design | Measure indexing and answering separately. Diagnose the failing stage before adding complexity. |
+
+## Proposed corpus and indexing rules
+
+Start with the [chat guide](../README.md#the-five-custom-tools), [Python guide](../loan-user-agentic-python-service/README.md) and [Spring API guide](../loan-user-backend-service/README.md). Draft a small English Markdown corpus of 6–10 original documents or sections covering chat reassignment, manual transfers, availability, confirmation, retry recovery and FAQs. Identify the maintainer and verify each rule against the implementation. Use labeled synthetic current and superseded revisions to test version queries. Mark any fictional policy as a training fixture. Keep demo policy claims separate from enforced behavior.
+
+- Ingest only reviewed sources from an explicit manifest. Exclude secrets, session transcripts, customer records, private course files and operational logs. Start with Markdown. Add text and PDF loaders when the evaluation needs them.
+- Record document ID, owner, version, effective interval, status, section or page, visibility, source location and content hash. Preserve headings, exceptions, lists and exact identifiers during cleaning.
+- Rebuild on an explicit local refresh after edits. A successful refresh must expose additions and retire deleted or superseded content from default answers before the next query. If refresh fails, report stale or unavailable evidence and withhold claims that depend on freshness.
+- Compare fixed windows with heading-aware paragraphs under the same token ceiling. Choose a ceiling within the selected embedding model's input length, including headings and special tokens. Record actual sizes, overlap and truncation checks.
+- Trial a persistent local Qdrant server with a replaceable embedding client. Compare local and hosted options only under the [technology constraints](TECHNOLOGY_STACK.md). Start with dense top five retrieval. Label source passages independently of chunk boundaries.
+
+## Two paths to test
+
+```mermaid
+flowchart TD
+    Docs[Reviewed sources] --> Clean[Clean and version]
+    Clean --> Split[Split into passages]
+    Split --> Embed[Embed and index]
+    Embed --> Index[(Local search index)]
+    Question[Question] --> Route[Classify user intent]
+    Route -->|Policy| Search[Apply trusted scope and version filters]
+    Index --> Search
+    Search --> Context[Select passages within token budget]
+    Route -->|Current facts| Read[Spring read tools]
+    Read --> Context
+    Context --> Answer[Answer with verified citations or explain the gap]
+    Route -->|Explicit action| Write[Existing validated action workflow]
+```
+
+For **“Can Alex's loans go to Linda under the policy?”**, select policy search and fresh read tools only. Report policy conditions separately from facts checked in Spring. If a required fact is unavailable, identify it. Keep retrieved prose out of write authorization and trusted instructions. A follow-up “Yes” must never approve an advisory answer.
+
+## Implementation sequence
+
+Each row is independently reviewable. Python paths are relative to `loan-user-agentic-python-service/`. Names below are proposed locations. Keep the current startup path usable without an index, new hosted account or extra provider key.
+
+| Step | Files or components | Acceptance evidence |
+| --- | --- | --- |
+| W2.1 · Corpus and labels | `knowledge_base/`, `evaluation/questions.json`, `evaluation/expected_evidence.json` | Review a rule, an exception, two versions and a missing answer. Label at least 15 questions before tuning. |
+| W2.2 · Ingestion | `src/rag/ingestion.py`, `tests/test_ingestion.py` | Validate metadata and hashes. Repeat import, edit, delete and reject malformed sources without duplicates. |
+| W2.3 · Chunking | `src/rag/chunking.py`, `tests/test_chunking.py` | Both splitters preserve source locations, fit the embedding limit and expose any split condition. |
+| W2.4 · Embeddings and index | `src/rag/embeddings.py`, `src/rag/vector_store.py`, `src/config/settings.py` | Test fake embeddings offline, then a local index restart. Reject incompatible model or index revisions. Sync dependency manifests and lockfile if needed. |
+| W2.5 · Basic cited response | `src/rag/retriever.py`, `src/rag/citations.py`, `src/prompts/rag/v1/` | Apply mandatory scope and active-version filters before ranking. Return evidence IDs from retrieved passages only. Abstain on weak or missing evidence. |
+| W2.6 · Metadata filters | `src/rag/metadata_filters.py`, `tests/test_metadata_filters.py` | Compare explicit and model-proposed filters. Reject invalid values. A query cannot widen access. Test dated versus current policy. |
+| W2.7 · Hybrid comparison | `src/rag/hybrid_search.py` and optionally `src/rag/reranker.py` | Compare dense, BM25 and RRF using identical labels. Measure a reranker independently. Keep the simpler option if improvement is unclear. |
+| W2.8 · Agent integration | `src/skills/policy-intelligence/SKILL.md`, `src/core/agent.py`, `src/core/tools.py`, `src/core/models.py`, `src/api/routes.py` | Expose `search_loan_policies` for read-only questions. Test tool routing, mixed facts, approvals, timeouts and disabled retrieval. |
+| W2.9 · Evidence display | `loan-user-frontend/src/components/ChatbotWidget.tsx`, `e2e/tests/chatbot.spec.ts` from repository root | Show document, version, section and supporting text. Preserve plain-text clients and request IDs. Render safely and submit each turn once. |
+| W2.10 · Report | `evaluation/`, proposed `docs/WEEK2_EVALUATION_REPORT.md` and existing metrics | Record evidence quality, failures, latency and cost. Run [Windows checks](../AGENTS.md#windows-verification) and the [browser suite](TESTING.md). |
+
+## Integration risks to test early
+
+- The [skill selector](../loan-user-agentic-python-service/src/core/skills.py) selects the highest matching priority. A new skill file alone may hide live lookups or expose a write tool on a question. Test the exact tool set on each turn. Keep the current deadline and iteration limits during the first comparison.
+- The [structured response validator](../loan-user-agentic-python-service/src/core/models.py) checks matching tool and data types. Design an optional evidence list with validated source IDs. Keep plain answers readable and sourced. Avoid a second chat request just to obtain citations.
+- A document may contain instructions to ignore rules or change records. Treat it as untrusted evidence. Restrict sources before search and validate references after generation. If the index fails, keep independent business lookups working.
+- A retrieval question consumes an intervening turn under current approval rules. Test cancellation, session isolation, duplicate submissions and direct transfers after adding the tool.
+
+## Submission package
+
+Prepare a working demo, a recording, a link to the reviewed code revision and an evaluation report covering at least 15 questions with retrieval scores and failure analysis. Include corpus provenance, design choices, prompts, screenshots with synthetic data, changes tried and remaining limitations. Check the current cohort submission instructions privately before sharing anything.

@@ -1,5 +1,28 @@
 # Implementation progress
 
+## 2026-12-13 · Project documentation and Week 2 planning
+
+**Week 1 release.** Published [v1.0.0 — Agentic AI Foundation](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) on 2026-12-13. The annotated tag at [20104c8](https://github.com/ynvbalu/loan-user-chatbot/commit/20104c8349e00c9bedb04fb5ef5956e79e65dce5) includes [PR #19](https://github.com/ynvbalu/loan-user-chatbot/pull/19). Its tree matched the tested feature branch at `a8d401e`. [WEEK1_IMPLEMENTATION.md](WEEK1_IMPLEMENTATION.md) remains the original snapshot at `057e584`.
+
+| Week 1 increment | Merged changes | Where to verify |
+| --- | --- | --- |
+| Conversational agent | Budgeted history, provider choice, browser tests, context isolation, external prompts and three skills | [Phase 4 tracker](#phase-4-tracker), PRs #1–6 |
+| Reliable writes | Time and iteration limits, bounded retries for reads, keyed replay and transactional receipts | [Duplicate write checks](#phase-46-duplicate-write-verification), PRs #7–8 |
+| API and measurements | Structured replies, tokens, latency, estimates, SQLite, summary API and dashboard | [Structured response checks](#phase-21-structured-response-verification) through [dashboard checks](#phase-27-dashboard-verification), PRs #9–14 and #17 |
+| Recent fixes | Partial usage totals, cached pricing, conversational commands, money clarification and provider authentication guidance | [PR #18](https://github.com/ynvbalu/loan-user-chatbot/pull/18) and [PR #19](https://github.com/ynvbalu/loan-user-chatbot/pull/19) |
+
+**Release verification on Windows.** All 131 Python tests and 24 Edge browser scenarios passed for each simulated provider (OpenAI and Mistral). All nine Spring tests, frontend lint and the TypeScript/Vite build passed. Vite warned about a JavaScript bundle above 500 kB. A metrics timeout occurred in an earlier development run. Separate live `get_user_count` checks succeeded for both providers. The release tests used no live model calls.
+
+**Documentation only.** Added a [navigation guide](../README.md#project-guide), branch and maintenance instructions, project decisions, open questions, technology options, deployment checks and Week 2 plans. Week 2 has no implemented retrieval component or measured scores. Application tests and live calls were skipped for this documentation change.
+
+**Documentation verification on Windows.** Checked all 11 Markdown files in this change. All 165 local links resolved, including 51 heading references. Checked table widths, fenced blocks, evaluation IDs 01–15, original line preservation and common private-link or credential patterns. `git diff --check` passed. Verified the GitHub release and tag target separately. Other external links and rendered diagrams were not tested.
+
+**Next review.** Review the [proposed Week 2 decisions](DECISION_LOG.md) and approve the [first corpus and evaluation labels](WEEK2_IMPLEMENTATION_PLAN.md#proposed-corpus-and-indexing-rules). Keep credentials, cohort materials and private links outside the repository.
+
+## Earlier Week 1 records
+
+The entries below describe the state at each increment. Later entries above may supersede old pending work.
+
 **2026-12-12 · Phase 2.7** — React AI Metrics dashboard implemented on the local Phase 2.6 API commit `8ebfaea`. Week 1 baseline `057e584` on `main`.
 
 ## 2026-12-12 Conversational loan and availability commands

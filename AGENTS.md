@@ -2,6 +2,20 @@
 
 This repository evolves a Week 1 cohort project one feature at a time. Read the [current implementation](docs/WEEK1_IMPLEMENTATION.md), [Phase 4 plan](docs/COHORT_ROADMAP.md) and [progress log](docs/IMPLEMENTATION_PROGRESS.md) before changing behavior. Preserve existing instructions and check for more specific guidance in the directories you touch.
 
+## Start a new session
+
+- Start at the [project guide](README.md#project-guide). The Week 1 snapshot describes `057e584`. Use the latest [progress entry](docs/IMPLEMENTATION_PROGRESS.md), [decision log](docs/DECISION_LOG.md), working tree and relevant code to establish current behavior. Check the branch and local edits before writing.
+- Read the relevant milestone plan and tests. For policy retrieval, read the [Week 2 plan](docs/WEEK2_IMPLEMENTATION_PLAN.md) and [evaluation plan](docs/WEEK2_EVALUATION_PLAN.md). The Phase 4 restrictions below remain in force for Week 1. Planning Week 2 does not enable RAG, install dependencies, authorize paid calls or approve a deployment.
+- Explain the change in plain language with an example, identify affected files and agree on acceptance criteria. Follow the owner's actual scope. A discussion, suggested technology or target date alone gives no implementation approval.
+
+## Branches and documentation
+
+Use one repository with short-lived branches from the latest `main`. Preserve unrelated work. Use `doc/` for documentation, `feature/` for capabilities, `fix/` for defects, `refactor/` for behavior-preserving changes, `test/` for coverage, `chore/` for maintenance and `hotfix/` for urgent release fixes. Keep commits focused. Obtain owner authorization before committing, pushing, opening or merging PRs, tagging or publishing a release. Respect authorization already given for the requested actions.
+
+- Summarize material alternatives and open questions in [brainstorming](docs/BRAINSTORMING.md). Record the date, decision status, rationale and consequences in the [decision log](docs/DECISION_LOG.md). Keep superseded entries traceable. When asked only for advice, leave files alone.
+- Update [progress](docs/IMPLEMENTATION_PROGRESS.md) after implementation with the change, verification, failures, skipped checks, manual steps and remaining risks. Separate scripted provider tests from live runs. Update the relevant guide and roadmap when behavior or plans change. Preserve historical snapshots.
+- Keep this public record concise. Exclude private handouts and their access links, redemption codes, billing details, private conversation transcripts and unredacted screenshots. Use original summaries, public references and synthetic examples.
+
 ## Scope and approval
 
 - Follow the owner's current scope and implement one feature at a time. See the progress log for completed increments.
