@@ -68,7 +68,7 @@ class ContextTest(unittest.TestCase):
         with (
             patch("src.core.tools.budget", PromptBudget(1, len)),
             patch.object(ChatOpenAI, "invoke") as invoke,
-            patch("src.core.tools.requests.get") as lookup,
+            patch("src.core.backend_client.requests.get") as lookup,
         ):
             with self.assertRaises(ContextLimitExceeded):
                 check_user_ooo.invoke({"input_str": "Is Alex available?"})
@@ -86,10 +86,10 @@ class ContextTest(unittest.TestCase):
 
         with (
             patch.object(ChatOpenAI, "astream", stream),
-            patch("src.core.tools.requests.get") as lookup,
+            patch("src.core.tools.GetUserCountTool._run",
+                  return_value=" abc" * (budget.input_limit + 1)) as lookup,
             TestClient(app) as client,
         ):
-            lookup.return_value.json.return_value = {"count": " abc" * (budget.input_limit + 1)}
             response = client.post("/api/v1/process", json={"text": "Count users"})
             self.assertIn("token budget", response.text)
             self.assertEqual(len(calls), 1)

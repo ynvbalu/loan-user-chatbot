@@ -1,6 +1,6 @@
 # Implementation progress
 
-**2026-12-12 · Phase 4.4** — Agent skills implemented on the Phase 4.3 baseline. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 4.5** — Reliability improvements implemented on the Phase 4.4 baseline. Week 1 baseline `057e584` on `main`.
 
 ## Phase 4 tracker
 
@@ -14,7 +14,7 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | 4.2 | Verified username, isolated execution state and single-use approvals | None reported | Automated checks passed and owner confirmed manual testing |
 | 4.3 | Five external prompts and a shared versioned loader | Optional live model comparison | Automated checks passed |
 | 4.4 | Three local skills with per-message tool selection | Optional live provider smoke check | Automated checks passed |
-| 4.5 | Transfer timeouts, three iterations and blank-answer recovery | Uniform deadlines, safe retries, error handling and log redaction | Planned |
+| 4.5 | Turn deadlines, bounded reads, single-attempt writes and controlled failures | Optional live provider smoke check | Automated checks passed |
 | 4.6 | Single-use confirmation and transactional transfers | Repeated tool and request protection for both write paths | Planned |
 
 ## Existing automated coverage
@@ -22,6 +22,7 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | Suite | Cases identified by inspection |
 | --- | --- |
 | [test_chat.py](../loan-user-agentic-python-service/tests/test_chat.py) | Streamed tool responses and empty answer handling without replay |
+| [test_reliability.py](../loan-user-agentic-python-service/tests/test_reliability.py) | Retry limits, deadlines, malformed data, uncertain writes, model failures, log and response redaction |
 | [test_skills.py](../loan-user-agentic-python-service/tests/test_skills.py) | Discovery, metadata validation, tool restrictions, follow-ups, token budget and write safeguards |
 | [test_memory.py](../loan-user-agentic-python-service/tests/test_memory.py) | History window, session isolation, reset, sessionless calls, resolved follow-ups and next-turn confirmation |
 | [test_transfer.py](../loan-user-agentic-python-service/tests/test_transfer.py) | Explicit true OOO requirement, failed lookup protection and backend recheck flag |
@@ -29,6 +30,14 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | [LoanApiTest.java](../loan-user-backend-service/src/test/java/com/loan/LoanApiTest.java) | Dates, existence and counts, ownership validation and OOO recheck |
 | [Frontend scripts](../loan-user-frontend/package.json) | Lint and TypeScript/Vite build |
 | [Playwright](../e2e/tests/chatbot.spec.ts) | Dashboard, chat, context, approvals, OOO, ownership and failed requests |
+
+## Phase 4.5 reliability verification
+
+The [Python service](../loan-user-agentic-python-service/README.md#timeouts-and-retries) applies one deadline to the entire chat turn, including direct confirmation. Only transient Spring reads retry. Both write tools return directly and advise checking the dashboard when the outcome is uncertain. Duplicate submissions across separate requests remain in Phase 4.6.
+
+- All 74 Python tests passed on Windows for each provider with external connections blocked. The 18 new tests include a fake clock, delayed extraction, an in-flight confirmation timeout and repeated parser errors.
+- The first Mistral browser run lost its H2 tables after a system clock jump and connection pool recycling. The isolated test database now lasts until its JVM exits. The regular application database configuration is unchanged.
+- After the test database fix, all 18 Playwright scenarios passed for each provider with simulated model responses and real local services. Live providers were not called.
 
 ## Phase 4.4 skill verification
 

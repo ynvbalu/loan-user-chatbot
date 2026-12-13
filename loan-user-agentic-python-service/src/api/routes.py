@@ -4,9 +4,11 @@ import asyncio
 from time import monotonic
 from uuid import UUID
 
+from src.config.settings import TURN_TIMEOUT_SECONDS
+from src.core import backend_client as backend
 from src.core.models import UserInput
 from src.core.context import ContextLimitExceeded
-from src.core.memory import CONFIRM_SECONDS, Turn, clear_conversation, conversation, current_turn
+from src.core.memory import CONFIRM_SECONDS, Conversation, Turn, clear_conversation, conversation, current_turn
 from src.core.tools import execute_transfer
 from src.core.agent import create_agent
 from fastapi.responses import PlainTextResponse
@@ -73,7 +75,25 @@ async def process_input(user_input: UserInput) -> str:
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail="Chat is busy. Please try again.") from exc
 
+    limit = backend.Deadline(backend.monotonic() + TURN_TIMEOUT_SECONDS)
+    token = backend.deadline.set(limit)
+    try:
+        async with asyncio.timeout(TURN_TIMEOUT_SECONDS):
+            return await _process_turn(user_input, text, chat)
+    except TimeoutError:
+        if limit.write_started:
+            return ("The change may have completed. Check current loan assignments or "
+                    "availability before retrying.")
+        return "The request timed out. Please try again."
+    finally:
+        # A cancelled coroutine cannot stop a synchronous worker already running.
+        limit.closed = True
+        backend.deadline.reset(token)
+
+
+async def _process_turn(user_input: UserInput, text: str, chat: Conversation) -> str:
     async with chat.serialized():
+        backend.remaining()
         # Only the immediately following message can confirm a proposal, once.
         pending, chat.pending = chat.pending, None
         reply = text.casefold().rstrip("!.")
@@ -94,6 +114,8 @@ async def process_input(user_input: UserInput) -> str:
                     "input": text, "chat_history": history,
                     "reference_username": chat.business.username,
                 })
+            except TimeoutError:
+                raise
             except ContextLimitExceeded:
                 return ("This request exceeds the chat token budget. Check any changes "
                         "before retrying with a shorter request.")

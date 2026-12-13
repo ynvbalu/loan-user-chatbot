@@ -124,8 +124,25 @@ The backend checks ALEX's status again before changing ownership. **The chatbot 
 - **Model configuration.** [llm_factory.py](src/core/llm_factory.py) creates one `ChatOpenAI` client for the selected provider. The agent uses it to choose tools and compose answers. Four tools also call `llm.invoke()` to extract fields from the user's words.
 - **Tool registration.** Each tool extends `BaseTool` and defines a name, a description, and a `_run` method. In [create_agent()](src/core/agent.py), `convert_to_openai_tool` describes each tool's inputs to the model. `llm.bind` attaches those descriptions, and `AgentExecutor` gets the actual Python tools to run.
 - **Instructions and context.** `ChatPromptTemplate` combines the system instructions, the current message, and an `agent_scratchpad`. The `chat_history` placeholder holds earlier questions and replies. The scratchpad holds tool calls and results for the current request only.
-- **Execution.** `_parse_reply` distinguishes a tool request from a final answer, including when a tool call arrives in streamed pieces. With `parallel_tool_calls=False`, the agent requests one tool at a time. `format_to_tool_messages` pairs each result with its call so the model can decide what to do next. The executor allows up to three iterations.
+- **Execution.** `_parse_reply` distinguishes a tool request from a final answer, including when a tool call arrives in streamed pieces. With `parallel_tool_calls=False`, the agent requests one tool at a time. `format_to_tool_messages` pairs each result with its call so the model can decide what to do next. The executor allows up to three iterations by default. Both write tools return their results directly.
 - **Empty replies.** If the model returns no final text, FastAPI uses the latest nonempty tool result without repeating the action. If neither is available, it returns HTTP 502.
+
+## Timeouts and retries
+
+One deadline covers waiting for the session, model decisions, field extraction, Spring requests and direct transfer confirmations. The [Spring client](src/core/backend_client.py) checks the time before each request. Set these optional values in the service's local `.env` and restart Python. Durations must be finite and positive. Counts must be positive integers.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `TURN_TIMEOUT_SECONDS` | 60 | Total time for one chat request |
+| `MODEL_TIMEOUT_SECONDS` | 30 | SDK timeout for model calls, including extraction |
+| `BACKEND_CONNECT_SECONDS` | 3 | Spring connection timeout |
+| `BACKEND_READ_SECONDS` | 10 | Spring socket read timeout |
+| `BACKEND_READ_ATTEMPTS` | 3 | Maximum GET attempts including the first |
+| `AGENT_MAX_ITERATIONS` | 3 | Maximum agent iterations, including parser corrections |
+
+Only Spring GET timeouts and HTTP 429, 500, 502, 503 or 504 can trigger retries. The delay starts at 100 ms and doubles up to one second, within the remaining turn time. Model SDK retries are disabled. The service never automatically repeats a turn, status update or transfer.
+
+A timeout can stop the chat from waiting while an already submitted operation finishes. **Check the dashboard before repeating an uncertain change.** A separate submission can still change data again. The service rejects malformed counts or status values and only reports a successful status change when Spring confirms the requested value.
 
 ## Prompt versions
 

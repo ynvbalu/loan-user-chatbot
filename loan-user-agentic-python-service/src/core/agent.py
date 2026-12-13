@@ -10,7 +10,7 @@ from langchain_core.runnables import RunnableLambda
 from .context import budget, serialize
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from src.config.settings import PROMPT_VERSION
+from src.config.settings import AGENT_MAX_ITERATIONS, PROMPT_VERSION
 from .prompt_loader import load_prompts
 from .skills import discover_skills, select_skills
 from .tools import transfer_loan, get_user_count, check_user_ooo, check_user_loans, set_user_ooo, llm
@@ -100,8 +100,8 @@ def create_agent():
     agent_executor = AgentExecutor(
         agent=RunnableLambda(route),
         tools=tools_list,
-        handle_parsing_errors=True,
-        max_iterations=3,
+        handle_parsing_errors="Invalid tool call. Provide one valid tool call.",
+        max_iterations=AGENT_MAX_ITERATIONS,
         return_intermediate_steps=True,
     )
 

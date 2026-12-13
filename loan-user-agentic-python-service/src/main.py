@@ -1,47 +1,13 @@
 import logging
-import sys
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from src.api.routes import router
 from src.config.settings import PROMPT_VERSION, setup_logging
-from pydantic import BaseModel
-from typing import Dict, Any
-from .core.agent import create_agent
 
-# Configure root logger
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s',
-    handlers=[
-        logging.StreamHandler(sys.stdout),
-        logging.FileHandler('loan_service_debug.log')
-    ]
-)
-
-# Configure specific loggers
-loggers = [
-    'src.core.agent',
-    'src.core.tools',
-    'src.api.routes',
-    'uvicorn',
-    'fastapi'
-]
-
-# Set up loggers
-for logger_name in loggers:
-    logger = logging.getLogger(logger_name)
-    logger.setLevel(logging.INFO)
-    logger.propagate = True
-
-# Filter out httpcore trace logs
-logging.getLogger('httpcore').setLevel(logging.WARNING)
-logging.getLogger('httpx').setLevel(logging.WARNING)
-
-logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
-
-# Setup logging
 setup_logging()
+logger = logging.getLogger(__name__)
 logger.info("Active prompt version: %s", PROMPT_VERSION)
 
 # Create FastAPI app with enhanced documentation
@@ -90,6 +56,13 @@ app.add_middleware(
 # Include API routes
 app.include_router(router, prefix="/api/v1", tags=["process"])
 
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # FastAPI's default validation payload can echo the submitted text and session ID.
+    return JSONResponse(status_code=422, content={"detail": "Check the message and session ID."})
+
+
 @app.get("/health", tags=["health"])
 async def health_check():
     """
@@ -98,20 +71,8 @@ async def health_check():
     Returns:
         dict: A simple status message
     """
-    logger.debug("Health check endpoint called")
     return {"status": "healthy", "message": "Service is running"}
 
 if __name__ == "__main__":
     import uvicorn
-    try:
-        logger.info("Starting Loan User Agentic Service...")
-        uvicorn.run(
-            "src.main:app",
-            host="0.0.0.0",
-            port=8000,
-            reload=False,  # Disable reload to prevent hanging
-            log_level="debug"  # Changed to debug level
-        )
-    except Exception as e:
-        logger.error(f"Failed to start service: {str(e)}", exc_info=True)
-        raise
+    uvicorn.run("src.main:app", host="0.0.0.0", port=8000, reload=False, log_level="info")

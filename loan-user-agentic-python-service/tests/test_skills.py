@@ -69,7 +69,9 @@ Only read the inventory.
 
 class SkillBehaviorTest(unittest.TestCase):
     def setUp(self):
-        self.backend = self.enterContext(patch.object(tools, "requests"))
+        self.backend = self.enterContext(patch("src.core.backend_client.requests"))
+        self.backend.get.return_value.status_code = 200
+        self.backend.put.return_value.status_code = 200
         self.extract = self.enterContext(patch.object(ChatOpenAI, "invoke"))
 
     def simulate(self, text, tool, extracted):
