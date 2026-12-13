@@ -1,6 +1,6 @@
 # Week 2 implementation plan
 
-**Proposed on 2026-12-13.** The first deliverable for review is a small, publishable set of documents with questions and expected evidence. No retrieval service is installed or enabled by this plan.
+**2026-12-13 · W2.1 prepared for review.** The training library and reference answers are available locally. Retrieval and chatbot integration remain planned.
 
 ## Project brief
 
@@ -23,9 +23,11 @@ The [public course overview](https://maven.com/aishwarya-srinivasan/mastering-ai
 
 ## Proposed corpus and indexing rules
 
-Start with the [chat guide](../README.md#the-five-custom-tools), [Python guide](../loan-user-agentic-python-service/README.md) and [Spring API guide](../loan-user-backend-service/README.md). Draft a small English Markdown corpus of 6–10 original documents or sections covering chat reassignment, manual transfers, availability, confirmation, retry recovery and FAQs. Identify the maintainer and verify each rule against the implementation. Use labeled synthetic current and superseded revisions to test version queries. Mark any fictional policy as a training fixture. Keep demo policy claims separate from enforced behavior.
+Start with the [W2.1 knowledge base and dataset plan](WEEK2_KNOWLEDGE_BASE_PLAN.md). The 30 questions have a separate answer key with 67 evidence references, including 54 PDF page citations, and isolated test scenarios. Review cases 03 and 09 first to establish the difference between chat and manual loan transfers.
 
-- Ingest only reviewed sources from an explicit manifest. Exclude secrets, session transcripts, customer records, private course files and operational logs. Start with Markdown. Add text and PDF loaders when the evaluation needs them.
+Start with the [chat guide](../README.md#the-five-custom-tools), [Python guide](../loan-user-agentic-python-service/README.md) and [Spring API guide](../loan-user-backend-service/README.md). The original Markdown-only proposal expanded to nine active PDFs, three Markdown guides and two archived PDFs. Identify the maintainer and verify each rule against the implementation. Use labeled synthetic current and superseded revisions to test version queries. Mark any fictional policy as a training fixture. Keep demo policy claims separate from enforced behavior.
+
+- Ingest only reviewed sources from an explicit manifest. Exclude secrets, session transcripts, customer records, private course files and operational logs. Support both selectable-text PDFs and Markdown during W2.2. Preserve table rows and section references.
 - Record document ID, owner, version, effective interval, status, section or page, visibility, source location and content hash. Preserve headings, exceptions, lists and exact identifiers during cleaning.
 - Rebuild on an explicit local refresh after edits. A successful refresh must expose additions and retire deleted or superseded content from default answers before the next query. If refresh fails, report stale or unavailable evidence and withhold claims that depend on freshness.
 - Compare fixed windows with heading-aware paragraphs under the same token ceiling. Choose a ceiling within the selected embedding model's input length, including headings and special tokens. Record actual sizes, overlap and truncation checks.
@@ -57,7 +59,7 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 
 | Step | Files or components | Acceptance evidence |
 | --- | --- | --- |
-| W2.1 · Corpus and labels | `knowledge_base/`, `evaluation/questions.json`, `evaluation/expected_evidence.json` | Review a rule, an exception, two versions and a missing answer. Label at least 15 questions before tuning. |
+| W2.1 · Corpus and labels | `knowledge_base/`, `evaluation/questions.json`, `evaluation/expected_evidence.json` | Review a rule, an exception, two versions and a missing answer. Freeze the 30 labeled cases before tuning. |
 | W2.2 · Ingestion | `src/rag/ingestion.py`, `tests/test_ingestion.py` | Validate metadata and hashes. Repeat import, edit, delete and reject malformed sources without duplicates. |
 | W2.3 · Chunking | `src/rag/chunking.py`, `tests/test_chunking.py` | Both splitters preserve source locations, fit the embedding limit and expose any split condition. |
 | W2.4 · Embeddings and index | `src/rag/embeddings.py`, `src/rag/vector_store.py`, `src/config/settings.py` | Test fake embeddings offline, then a local index restart. Reject incompatible model or index revisions. Sync dependency manifests and lockfile if needed. |

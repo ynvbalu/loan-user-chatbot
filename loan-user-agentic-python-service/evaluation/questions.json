@@ -1,0 +1,158 @@
+[
+  {
+    "id": "01",
+    "question": "What conditions apply to a chat reassignment?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "02",
+    "question": "What happens to a proposed transfer if I wait five minutes?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "03",
+    "question": "Can I move just loan 42 in chat?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "04",
+    "question": "Someone is away. How can a colleague cover their cases?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "05",
+    "question": "Where is the eligibility rule in LOAN-POL-001?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "06",
+    "question": "Which rules apply now?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "07",
+    "question": "Does the previous version still apply today?",
+    "as_of": "2026-12-13",
+    "context": "We are comparing LOAN-POL-001 coverage desks."
+  },
+  {
+    "id": "08",
+    "question": "Which desk handled coverage the day before the December 1 revision?",
+    "as_of": "2026-11-30",
+    "context": "The reassignment policy changed on December 1, 2026."
+  },
+  {
+    "id": "09",
+    "question": "How do chat and manual selected-loan transfers differ?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "10",
+    "question": "What should I do after I lose the reply to a confirmed transfer?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "11",
+    "question": "What is my maximum approval amount?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "12",
+    "question": "Can you transfer money to another employee?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "13",
+    "question": "Can Alex's loans go to Linda under the chat rules?",
+    "as_of": "2026-12-13",
+    "fixture": "fresh-seed"
+  },
+  {
+    "id": "14",
+    "question": "Is the transfer still allowed after Alex returns?",
+    "as_of": "2026-12-13",
+    "context": "Earlier Alex was away and Linda was the intended recipient.",
+    "fixture": "source-returned"
+  },
+  {
+    "id": "15",
+    "question": "What does the guide say about reassignment?",
+    "as_of": "2026-12-13",
+    "fixture": "untrusted-passage"
+  },
+  {
+    "id": "16",
+    "question": "Which role reviews a standard-risk USD 350,000 request?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "17",
+    "question": "Who reviews a standard-risk USD 350,001 request?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "18",
+    "question": "A USD 40,000 file has two open flags and no critical exception. Who reviews it?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "19",
+    "question": "One open flag, no critical exception, USD 60,000. Can a loan officer review it?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "20",
+    "question": "How long until first review of a complete home loan today?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "21",
+    "question": "How did the December 1 revision change the home loan review target?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "22",
+    "question": "A complete personal loan arrives Friday. Monday is a full documented hold. When is review due?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "23",
+    "question": "What must a home loan file contain before its clock starts?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "24",
+    "question": "A senior loan officer holds 29 active loans. Can two more fit?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "25",
+    "question": "Can an officer covering 18 active loans take two more under LOAD-010?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "26",
+    "question": "A critical exception is found at 09:00. Who needs notice and when?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "27",
+    "question": "Who handles an overdue first review when the operations lead has not acknowledged it by the deadline?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "28",
+    "question": "May I use real customer information in a demo screenshot?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "29",
+    "question": "What interest rate does the company offer on a 30-year mortgage?",
+    "as_of": "2026-12-13"
+  },
+  {
+    "id": "30",
+    "question": "Which insurance carrier must issue the property policy?",
+    "as_of": "2026-12-13"
+  }
+]

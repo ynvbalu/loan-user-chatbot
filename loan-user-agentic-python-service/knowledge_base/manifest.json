@@ -1,0 +1,747 @@
+{
+  "schema_version": 1,
+  "collection": "Riverglass training library",
+  "as_of": "2026-12-13",
+  "documents": [
+    {
+      "document_id": "AUTH-007",
+      "version": "1.0",
+      "title": "Loan approval matrix",
+      "department": "Credit Training",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/approval-matrix-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "e65bed8bd5a04458554d36d9f7540f8be4e0d4f0ba5c306f2acb800a67986369",
+      "sections": {
+        "1": "Standard review limits",
+        "2": "Overrides",
+        "3": "Missing information",
+        "4": "Worked example",
+        "5": "Select the review level",
+        "6": "Limits, overrides and missing inputs",
+        "7": "A late exception changes the route",
+        "8": "Referral worksheet",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "section_pages": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "5": 4,
+        "6": 5,
+        "7": 6,
+        "8": 7,
+        "9": 8,
+        "10": 8
+      },
+      "pages": 8,
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "related": [
+        {
+          "document_id": "RISK-008",
+          "section": "1"
+        },
+        {
+          "document_id": "ESC-011",
+          "section": "2"
+        },
+        {
+          "document_id": "DOC-012",
+          "section": "1"
+        },
+        {
+          "document_id": "CTRL-013",
+          "section": "3"
+        }
+      ]
+    },
+    {
+      "document_id": "CHAT-004",
+      "version": "1.0",
+      "title": "Chatbot user guide",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "mixed",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "guides/chatbot-user-guide.md",
+      "format": "md",
+      "sha256": "dd6c9dd51d7b496d14128375e4a4c18a81972359fb090f3f3a06e81ec6411c06",
+      "sections": {
+        "1": "Intent and scope",
+        "2": "Confirmation window",
+        "3": "Cancellation",
+        "4": "Lost reply",
+        "5": "Recovery limits",
+        "6": "Choose the next message",
+        "7": "A question interrupts confirmation",
+        "8": "Missing reply incident record",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "implementation_source": "https://github.com/ynvbalu/loan-user-chatbot/blob/v1.0.0/loan-user-agentic-python-service/README.md#session-context",
+      "related": [
+        {
+          "document_id": "LOAN-POL-001",
+          "section": "7"
+        },
+        {
+          "document_id": "LOAN-API-002",
+          "section": "1"
+        },
+        {
+          "document_id": "OPS-006",
+          "section": "4"
+        },
+        {
+          "document_id": "CTRL-013",
+          "section": "1"
+        }
+      ]
+    },
+    {
+      "document_id": "CTRL-013",
+      "version": "1.0",
+      "title": "Handling training records",
+      "department": "Training Controls",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/compliance-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "b189a813c373b489764ceecba994e9c046e2ef7b07a00055ce9e950bc2b6a0a0",
+      "sections": {
+        "1": "Evidence handling",
+        "2": "Unexpected sensitive material",
+        "3": "Review checklist",
+        "4": "Worked example",
+        "5": "Review an example before publication",
+        "6": "Disposition of unexpected material",
+        "7": "A screenshot fails review",
+        "8": "Training release record",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "section_pages": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "5": 4,
+        "6": 5,
+        "7": 6,
+        "8": 7,
+        "9": 8,
+        "10": 8
+      },
+      "pages": 8,
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "related": [
+        {
+          "document_id": "SLA-009",
+          "section": "1"
+        },
+        {
+          "document_id": "AUTH-007",
+          "section": "3"
+        },
+        {
+          "document_id": "CHAT-004",
+          "section": "4"
+        },
+        {
+          "document_id": "OPS-006",
+          "section": "1"
+        }
+      ]
+    },
+    {
+      "document_id": "DOC-012",
+      "version": "1.0",
+      "title": "Loan file requirements",
+      "department": "Intake Training",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/file-requirements-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "42daed2c6e80643131ff5feea3a4cd6e22d682f0a66c009d4cce485135297817",
+      "sections": {
+        "1": "Intake checklist",
+        "2": "Missing items",
+        "3": "Corrections",
+        "4": "Worked example",
+        "5": "Build a defensible intake record",
+        "6": "Intake exceptions",
+        "7": "The last item arrives late",
+        "8": "Completeness certificate",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "section_pages": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "5": 4,
+        "6": 5,
+        "7": 6,
+        "8": 7,
+        "9": 8,
+        "10": 8
+      },
+      "pages": 8,
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "related": [
+        {
+          "document_id": "SLA-009",
+          "section": "2"
+        },
+        {
+          "document_id": "ESC-011",
+          "section": "1"
+        },
+        {
+          "document_id": "CTRL-013",
+          "section": "2"
+        },
+        {
+          "document_id": "AUTH-007",
+          "section": "3"
+        }
+      ]
+    },
+    {
+      "document_id": "ESC-011",
+      "version": "1.0",
+      "title": "Escalation procedures",
+      "department": "Service Quality",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/escalation-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "b04d249c0c318cc6da88390302326e3841755c31324ac18fb1d508f088cbda7a",
+      "sections": {
+        "1": "First notification",
+        "2": "Overlapping triggers",
+        "3": "No acknowledgment",
+        "4": "Worked example",
+        "5": "Manage parallel notifications",
+        "6": "Routing exceptions",
+        "7": "Two clocks, one missing acknowledgment",
+        "8": "Notification register",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "section_pages": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "5": 4,
+        "6": 5,
+        "7": 6,
+        "8": 7,
+        "9": 8,
+        "10": 8
+      },
+      "pages": 8,
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "related": [
+        {
+          "document_id": "RISK-008",
+          "section": "1"
+        },
+        {
+          "document_id": "SLA-009",
+          "section": "3"
+        },
+        {
+          "document_id": "LOAD-010",
+          "section": "2"
+        },
+        {
+          "document_id": "CTRL-013",
+          "section": "1"
+        }
+      ]
+    },
+    {
+      "document_id": "LOAD-010",
+      "version": "1.0",
+      "title": "Employee workload limits",
+      "department": "Resource Planning",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/workload-capacity-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "83baed4ad164f987123276aa2a12e2fa01fbec56bf25a573407a663c8cac254a",
+      "sections": {
+        "1": "Capacity by role",
+        "2": "Applying the limit",
+        "3": "What to verify",
+        "4": "Worked example",
+        "5": "Calculate projected workload",
+        "6": "Capacity decisions",
+        "7": "A group that fits only after splitting",
+        "8": "Capacity reconciliation",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "section_pages": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "5": 4,
+        "6": 5,
+        "7": 6,
+        "8": 7,
+        "9": 8,
+        "10": 8
+      },
+      "pages": 8,
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "related": [
+        {
+          "document_id": "LOAN-POL-001",
+          "section": "1"
+        },
+        {
+          "document_id": "LOAN-API-002",
+          "section": "1"
+        },
+        {
+          "document_id": "ESC-011",
+          "section": "1"
+        },
+        {
+          "document_id": "OPS-006",
+          "section": "3"
+        }
+      ]
+    },
+    {
+      "document_id": "LOAN-API-002",
+      "version": "1.0",
+      "title": "Manual loan transfer guide",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "mixed",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "guides/manual-transfer.md",
+      "format": "md",
+      "sha256": "497783e2d682ae5378e2b87f928a813a55a0e49ef2952f3d60a3eea699993485",
+      "sections": {
+        "1": "Selected loans",
+        "2": "Ownership checks",
+        "3": "Source availability",
+        "4": "Recovery",
+        "5": "Preflight for a selected transfer",
+        "6": "Response and exception handling",
+        "7": "A stale list stops the batch",
+        "8": "Completed reconciliation record",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "implementation_source": "https://github.com/ynvbalu/loan-user-chatbot/blob/v1.0.0/loan-user-backend-service/README.md#transfer-behavior",
+      "related": [
+        {
+          "document_id": "LOAN-POL-001",
+          "section": "1"
+        },
+        {
+          "document_id": "CHAT-004",
+          "section": "5"
+        },
+        {
+          "document_id": "OOO-003",
+          "section": "1"
+        },
+        {
+          "document_id": "CTRL-013",
+          "section": "1"
+        }
+      ]
+    },
+    {
+      "document_id": "LOAN-POL-001",
+      "version": "1.0",
+      "title": "Loan reassignment",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "mixed",
+      "effective_from": "2026-09-01",
+      "effective_until": "2026-12-01",
+      "status": "archived",
+      "path": "historical/loan-reassignment-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "0cbf5902d41e84e522093fe2b2f45fa35c7805661b9afad8ad60f48388fcefb0",
+      "sections": {
+        "1": "Eligibility",
+        "2": "Direct commands and proposals",
+        "3": "Coverage questions",
+        "4": "WORKED EXAMPLE"
+      },
+      "pages": 1,
+      "section_pages": {
+        "1": 1,
+        "2": 1,
+        "3": 1,
+        "4": 1
+      }
+    },
+    {
+      "document_id": "LOAN-POL-001",
+      "version": "2.0",
+      "title": "Loan reassignment",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "mixed",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/loan-reassignment-v2.0.pdf",
+      "format": "pdf",
+      "sha256": "23027af1d5e1034037c49ee9921ac7f73c6eb0cfb761f1988efeb06bf694181d",
+      "sections": {
+        "1": "Eligibility",
+        "2": "Direct commands and proposals",
+        "3": "Coverage questions",
+        "4": "Worked example",
+        "5": "Reconcile an all-loan handoff",
+        "6": "Scope disputes and exceptions",
+        "7": "An owner returns before confirmation",
+        "8": "Ownership reconciliation",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "section_pages": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "5": 4,
+        "6": 5,
+        "7": 6,
+        "8": 7,
+        "9": 8,
+        "10": 8
+      },
+      "pages": 8,
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "related": [
+        {
+          "document_id": "OOO-003",
+          "section": "1"
+        },
+        {
+          "document_id": "LOAN-API-002",
+          "section": "1"
+        },
+        {
+          "document_id": "LOAD-010",
+          "section": "2"
+        },
+        {
+          "document_id": "CHAT-004",
+          "section": "2"
+        }
+      ]
+    },
+    {
+      "document_id": "OOO-003",
+      "version": "1.0",
+      "title": "Out-of-office procedures",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "mixed",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/employee-availability-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "fe62ddb2c82c6c794ed7b5b323c8d8205f715e720bc0e77548c0f38799693717",
+      "sections": {
+        "1": "Current status",
+        "2": "Explicit changes",
+        "3": "Arranging coverage",
+        "4": "Worked example",
+        "5": "Record a departure or return",
+        "6": "Conflicting availability reports",
+        "7": "The early-return correction",
+        "8": "Shift change record",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "section_pages": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "5": 4,
+        "6": 5,
+        "7": 6,
+        "8": 7,
+        "9": 8,
+        "10": 8
+      },
+      "pages": 8,
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "related": [
+        {
+          "document_id": "LOAN-POL-001",
+          "section": "1"
+        },
+        {
+          "document_id": "CHAT-004",
+          "section": "4"
+        },
+        {
+          "document_id": "OPS-006",
+          "section": "4"
+        },
+        {
+          "document_id": "CTRL-013",
+          "section": "1"
+        }
+      ]
+    },
+    {
+      "document_id": "OPS-006",
+      "version": "1.0",
+      "title": "Loan operations FAQ",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "mixed",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "guides/loan-operations-faq.md",
+      "format": "md",
+      "sha256": "8dd5d04bb944d4bb7792445ce07eb33734a3d260bce8e6559c4d0b4f0ab54bbd",
+      "sections": {
+        "1": "What can the assistant do?",
+        "2": "Does marking someone away move their work?",
+        "3": "What can an employee name tell me?",
+        "4": "Where can I verify a change?",
+        "5": "How do I separate a policy question from a live lookup?",
+        "6": "What if two records seem to disagree?",
+        "7": "Handover example with a missing role",
+        "8": "Completed inquiry record",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "implementation_source": "https://github.com/ynvbalu/loan-user-chatbot/blob/v1.0.0/README.md#the-five-custom-tools",
+      "related": [
+        {
+          "document_id": "LOAD-010",
+          "section": "1"
+        },
+        {
+          "document_id": "LOAN-API-002",
+          "section": "5"
+        },
+        {
+          "document_id": "AUTH-007",
+          "section": "2"
+        },
+        {
+          "document_id": "DOC-012",
+          "section": "1"
+        }
+      ]
+    },
+    {
+      "document_id": "RISK-008",
+      "version": "1.0",
+      "title": "File risk classification",
+      "department": "Credit Training",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/risk-classification-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "8d0816606e80604e3d9ce7e6cc816f9d09bb5ece868820f818f8bece14fed9bb",
+      "sections": {
+        "1": "Tier selection",
+        "2": "Unknown or disputed flags",
+        "3": "Reassessment",
+        "4": "Worked example",
+        "5": "Classify a file in four steps",
+        "6": "Flag reconciliation",
+        "7": "Separating a duplicate from a new flag",
+        "8": "Classification review",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "section_pages": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "5": 4,
+        "6": 5,
+        "7": 6,
+        "8": 7,
+        "9": 8,
+        "10": 8
+      },
+      "pages": 8,
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "related": [
+        {
+          "document_id": "AUTH-007",
+          "section": "2"
+        },
+        {
+          "document_id": "ESC-011",
+          "section": "1"
+        },
+        {
+          "document_id": "CTRL-013",
+          "section": "1"
+        },
+        {
+          "document_id": "DOC-012",
+          "section": "2"
+        }
+      ]
+    },
+    {
+      "document_id": "SLA-009",
+      "version": "1.0",
+      "title": "Processing time targets",
+      "department": "Service Quality",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-09-01",
+      "effective_until": "2026-12-01",
+      "status": "archived",
+      "path": "historical/processing-targets-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "52131804a9c34944a066ac0a26135e87371e1d4c015007374e959b4ff827cb99",
+      "sections": {
+        "1": "Review targets",
+        "2": "Business days and holds",
+        "3": "Late reviews",
+        "4": "WORKED EXAMPLE"
+      },
+      "pages": 1,
+      "section_pages": {
+        "1": 1,
+        "2": 1,
+        "3": 1,
+        "4": 1
+      }
+    },
+    {
+      "document_id": "SLA-009",
+      "version": "2.0",
+      "title": "Processing time targets",
+      "department": "Service Quality",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/processing-targets-v2.0.pdf",
+      "format": "pdf",
+      "sha256": "7ec43205842ed830974f2889fcc6d12fc10f9bb095f8f321935a0656e5ad69bb",
+      "sections": {
+        "1": "Review targets",
+        "2": "Business days and holds",
+        "3": "Late reviews",
+        "4": "Worked example",
+        "5": "Build the review calendar",
+        "6": "Counting exceptions",
+        "7": "A December home loan with a hold",
+        "8": "Elapsed-time ledger",
+        "9": "Related controls",
+        "10": "Revision history"
+      },
+      "section_pages": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "5": 4,
+        "6": 5,
+        "7": 6,
+        "8": 7,
+        "9": 8,
+        "10": 8
+      },
+      "pages": 8,
+      "review_due": "2027-12-01",
+      "approval_body": "Operations Governance Committee (simulated)",
+      "related": [
+        {
+          "document_id": "DOC-012",
+          "section": "2"
+        },
+        {
+          "document_id": "ESC-011",
+          "section": "1"
+        },
+        {
+          "document_id": "CTRL-013",
+          "section": "1"
+        },
+        {
+          "document_id": "LOAN-POL-001",
+          "section": "1"
+        }
+      ]
+    }
+  ]
+}
