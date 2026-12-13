@@ -61,6 +61,8 @@ Check `metadata.estimated_cost_usd` and `metadata.cost_status` in the structured
 
 The Python service saves request measurements in `loan-user-agentic-python-service/var/metrics.sqlite3`. They survive restarts and **New Chat**. The file is separate from the Spring H2 database. See [how to inspect recent requests in PowerShell](loan-user-agentic-python-service/README.md#local-sqlite-metrics).
 
+Open the [AI metrics summary](http://127.0.0.1:8000/api/v1/metrics/summary) to view aggregate usage, estimated cost and latency. The [API guide](loan-user-agentic-python-service/README.md#metrics-summary-api) explains provider filtering and missing totals.
+
 ## Chat request timing
 
 The structured response includes `latency_ms`, `model_latency_ms`, `tool_latency_ms` and `tool_calls`. In the browser, inspect the `process` response headers under **Network**. Use [request timing](loan-user-agentic-python-service/README.md#request-timing) to interpret overlapping model and tool work.

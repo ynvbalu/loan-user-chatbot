@@ -6,7 +6,8 @@ from pathlib import Path
 from threading import Lock
 from uuid import UUID
 
-from src.core.models import RequestMetrics, ToolName
+from src.config.provider import Provider
+from src.core.models import MetricsSummary, RequestMetrics, ToolName
 
 
 _SCHEMA = """
@@ -49,6 +50,24 @@ INSERT INTO request_metrics (
 """
 
 
+_SUMMARY = """
+SELECT COUNT(*) AS total_requests,
+       COALESCE(SUM(replayed), 0) AS replayed_requests,
+       COUNT(*) FILTER (WHERE http_status >= 400) AS http_errors,
+       COALESCE(SUM(model_calls), 0) AS model_calls,
+       COALESCE(SUM(tool_calls), 0) AS tool_calls,
+       COUNT(*) FILTER (WHERE usage_status IN ('partial', 'unavailable')) AS incomplete_usage_requests,
+       COUNT(*) - COUNT(estimated_cost_usd) AS missing_cost_requests,
+       CASE WHEN COUNT(*) FILTER (WHERE usage_status IN ('partial', 'unavailable')) = 0
+            THEN COALESCE(SUM(total_tokens), 0) END AS total_tokens,
+       CASE WHEN COUNT(*) = COUNT(estimated_cost_usd)
+            THEN COALESCE(SUM(estimated_cost_usd), 0.0) END AS estimated_cost_usd,
+       AVG(latency_ms) AS average_latency_ms
+FROM request_metrics
+WHERE :provider IS NULL OR provider = :provider
+"""
+
+
 class MetricsStore:
     def __init__(self, path: Path):
         self.path = path
@@ -74,3 +93,16 @@ class MetricsStore:
             with closing(sqlite3.connect(self.path, timeout=0.15)) as db, db:
                 db.execute(_SCHEMA)
                 db.execute(_INSERT, values)
+
+    def summary(self, provider: Provider | None = None) -> MetricsSummary:
+        """Read one snapshot without creating a database on a fresh install."""
+        try:
+            self.path.stat()
+        except FileNotFoundError:
+            return MetricsSummary()
+
+        uri = self.path.resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=0.15)) as db:
+            db.row_factory = sqlite3.Row
+            row = db.execute(_SUMMARY, {"provider": provider}).fetchone()
+            return MetricsSummary(**dict(row))
