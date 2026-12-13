@@ -30,6 +30,25 @@ Score clarification without retrieval (06) and missing evidence (29–30) separa
 
 Run cross-cutting tests for a restricted passage, revoked access, deleted sources, conflicting versions, fabricated citation IDs, index outage, cross-session references and a policy question between a proposal and “Yes”. A restricted passage must never enter model context. Use synthetic access fixtures until real identity enforcement exists.
 
+## Passage preservation
+
+The [W2.3 comparison](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-chunks-on-windows) covers 128 sections across 12 current and two archived documents. Both methods start fresh at each section and use `o200k_base` with a 160-token limit, two reserved tokens and up to 24 tokens of overlap. The 2026-12-13 local run gave these results.
+
+| Measure | Fixed | Section-aware |
+| --- | ---: | ---: |
+| Current / archived chunks | 157 / 8 | 157 / 8 |
+| Sections kept in one piece | 92 | 92 |
+| Maximum tokens including reserve | 160 | 160 |
+| Total input tokens including headings, excluding reserve | 17,104 | 17,023 |
+| Total repeated body tokens | 888 | 809 |
+| Hard breaks inside non-whitespace text | 3 | 0 |
+| Intact evidence references | 67 / 67 | 67 / 67 |
+| Intact Markdown table rows | 60 / 62 | 62 / 62 |
+
+Count each reference once when a single chunk contains the normalized anchor at its original document, version, section and page. Count each Markdown table line including headers once, excluding separator lines. PDF table layout is outside this row measure.
+
+The fixed window split the HTTP 409 key conflict row in LOAN-API-002 section 06. The section-aware split kept the condition and recovery action together. Both methods preserved all labeled anchors. An intact anchor can still lack supporting context. Keep both methods for the later ranked retrieval comparison. These results measure text preservation only.
+
 ## Compare one variable at a time
 
 1. Freeze the corpus revision, question set, reference labels, user scope and sample records. Use additional development questions for tuning. If report cases influenced tuning, disclose it.

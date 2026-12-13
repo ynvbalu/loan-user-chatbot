@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-13 · W2.3 local chunking comparison
+
+Started from [PR #22](https://github.com/ynvbalu/loan-user-chatbot/pull/22) at `3f8361c`. The [chunking command](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-chunks-on-windows) revalidates source documents and writes two sets of passages to the ignored `var/knowledge/chunks.json`. Each includes source locations, character offsets, a stable ID, heading, measured token count, overlap and boundary type. The separate evaluation command keeps answer labels outside the chunking path.
+
+**Windows verification.** Both strategies reconstructed all 128 sections without gaps and retained all 67 anchors. Each produced 157 active and eight archived chunks. The initial section-aware method cut the HTTP 409 table row between sentences. Prioritizing row ends kept all 62 Markdown rows intact, compared with 60 for fixed windows. Repeated the [comparison](WEEK2_EVALUATION_PLAN.md#passage-preservation) with the cached reference tokenizer and checked 520 randomized Unicode and overlap examples. All 160 Python tests passed per simulated provider, including ten new regression tests. External connections were blocked for the suites. Skipped Java, frontend, browser and live model tests for this local Python change.
+
+**Next review.** Compare the HTTP 409 row in LOAN-API-002 section 06. The 160-token budget is provisional. Rebuild with the actual embedding tokenizer and test truncation before indexing in W2.4. No embedding calls, vector database or chatbot retrieval are active.
+
 ## 2026-12-13 · W2.2 local document ingestion
 
 Started from the [W2.1 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/21) at `8e4c485`. The [offline importer](../loan-user-agentic-python-service/src/rag/ingestion.py) validates the manifest and source hashes, extracts numbered sections and replaces an ignored local snapshot. See [D07](DECISION_LOG.md#d07--rebuild-a-local-snapshot-for-w22). The PDF reader is now pinned in both dependency lists and the Poetry lockfile. Chat startup and tool behavior are unchanged.
