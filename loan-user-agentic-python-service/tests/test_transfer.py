@@ -10,7 +10,9 @@ class TransferTest(unittest.TestCase):
     def setUp(self):
         model = self.enterContext(patch.object(tools, "llm"))
         model.invoke.return_value.content = '{"fromUsername":"Alex","toUsername":"Linda"}'
-        self.http = self.enterContext(patch.object(tools, "requests"))
+        self.http = self.enterContext(patch("src.core.backend_client.requests"))
+        self.http.get.return_value.status_code = 200
+        self.http.put.return_value.status_code = 200
 
     def transfer(self):
         return tools.transfer_loan.invoke({"input_str": "Transfer loans from Alex to Linda"})
@@ -30,15 +32,15 @@ class TransferTest(unittest.TestCase):
 
     def test_confirmed_source_and_backend_recheck(self):
         self.http.get.side_effect = [
-            Mock(**{"json.return_value": True}),
-            Mock(**{"json.return_value": {"hasLoans": True}}),
+            Mock(status_code=200, **{"json.return_value": True}),
+            Mock(status_code=200, **{"json.return_value": {"hasLoans": True, "loanCount": 2}}),
         ]
         self.http.post.return_value.status_code = 200
         self.assertIn("Successfully transferred", self.transfer())
         self.http.post.assert_called_once_with(
             tools.LOAN_TRANSFER_API_URL,
             json={"fromUsername": "alex", "toUsername": "linda", "requireSourceOoo": True},
-            timeout=10,
+            timeout=(3, 10), allow_redirects=False,
         )
 
     def turn(self, text, previous=None):
@@ -63,8 +65,8 @@ class TransferTest(unittest.TestCase):
 
     def test_explicit_transfer_supersedes_prior_reference(self):
         turn = self.turn("Transfer loans from Alex to Linda", "brian")
-        self.http.get.side_effect = [Mock(**{"json.return_value": True}),
-                                    Mock(**{"json.return_value": {"hasLoans": True}})]
+        self.http.get.side_effect = [Mock(status_code=200, **{"json.return_value": True}),
+                                    Mock(status_code=200, **{"json.return_value": {"hasLoans": True, "loanCount": 2}})]
         self.http.post.return_value.status_code = 200
         self.assertIn("Successfully", self.transfer())
         self.assertIsNone(turn.next_business().username)
@@ -85,7 +87,7 @@ class TransferTest(unittest.TestCase):
                 turn = self.turn("Does Alex have loans?", "linda")
                 self.http.get.side_effect = [
                     Mock(status_code=200, **{"json.return_value": {"hasLoans": False, "loanCount": 0}}),
-                    Mock(**{"json.return_value": exists}),
+                    Mock(status_code=200, **{"json.return_value": exists}),
                 ]
                 result = tools.check_user_loans.invoke({"input_str": turn.text})
                 self.assertIn("no loans" if exists else "does not exist", result)

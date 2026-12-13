@@ -98,8 +98,9 @@ class ConversationTest(unittest.TestCase):
         with (
             patch.object(ChatOpenAI, "astream", stream),
             patch.object(ChatOpenAI, "invoke", return_value=AIMessage(content='{"username":"Alex"}')),
-            patch("src.core.tools.requests.get") as lookup,
+            patch("src.core.backend_client.requests.get") as lookup,
         ):
+            lookup.return_value.status_code = 200
             lookup.return_value.json.return_value = {"hasLoans": True, "loanCount": 2}
             self.send("Is Alex out of office?")
             self.assertIn("2 loan", self.send("How many loans does he have?"))
@@ -116,7 +117,7 @@ class ConversationTest(unittest.TestCase):
             patch.object(ChatOpenAI, "astream", stream),
             patch.object(ChatOpenAI, "invoke", return_value=AIMessage(
                 content='{"fromUsername":"Alex","toUsername":"Linda"}')),
-            patch("src.core.tools.requests") as http,
+            patch("src.core.backend_client.requests") as http,
         ):
             # Each proposal below must stand alone, including after New Chat.
             question = "Transfer Alex's loans to Linda"
@@ -135,12 +136,13 @@ class ConversationTest(unittest.TestCase):
             with patch("src.api.routes.CONFIRM_SECONDS", 0):
                 self.assertIn("no pending", self.send("Yes"))
             self.send(question)
+            http.get.return_value.status_code = 200
             http.get.return_value.json.return_value = False
             self.assertIn("Cannot transfer", self.send("Yes"))
             self.send(question)
             http.post.assert_not_called()
-            http.get.side_effect = [Mock(**{"json.return_value": True}),
-                                    Mock(**{"json.return_value": {"hasLoans": True}})]
+            http.get.side_effect = [Mock(status_code=200, **{"json.return_value": True}),
+                                    Mock(status_code=200, **{"json.return_value": {"hasLoans": True, "loanCount": 2}})]
             http.post.return_value.status_code = 200
             self.assertIn("Successfully transferred", self.send("Yes"))
             self.assertIn("no pending", self.send("Yes"))
@@ -264,13 +266,13 @@ class SessionLifecycleTest(unittest.IsolatedAsyncioTestCase):
     async def test_exact_expiry_and_concurrent_confirmation(self):
         chat = memory.conversation(self.session)
         with patch("src.api.routes.monotonic", return_value=400), \
-                patch("src.core.tools.requests") as http:
+                patch("src.core.backend_client.requests") as http:
             chat.pending = memory.Transfer("alex", "linda", created=100)
             self.assertIn("no pending", await self.send("Yes"))
             http.get.assert_not_called()
             chat.pending = memory.Transfer("alex", "linda", created=101)
-            http.get.side_effect = [Mock(**{"json.return_value": True}),
-                                    Mock(**{"json.return_value": {"hasLoans": True}})]
+            http.get.side_effect = [Mock(status_code=200, **{"json.return_value": True}),
+                                    Mock(status_code=200, **{"json.return_value": {"hasLoans": True, "loanCount": 2}})]
             http.post.return_value.status_code = 200
             answers = await asyncio.gather(self.send("Yes"), self.send("Confirm"))
             self.assertEqual(sum("Successfully" in a for a in answers), 1)

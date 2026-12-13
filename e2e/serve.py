@@ -42,8 +42,9 @@ def main():
     env = os.environ.copy()
     if name == "backend":
         folder, args = launch.command("Backend", env)
+        # Keep seeded tables across pool recycling until this isolated JVM exits.
         args[-1] += (f" --server.port={urlsplit(backend).port} --dashboard.origin={ui}"
-                     " --spring.datasource.url=jdbc:h2:mem:loan_e2e --spring.h2.console.enabled=false")
+                     " --spring.datasource.url=jdbc:h2:mem:loan_e2e;DB_CLOSE_DELAY=-1 --spring.h2.console.enabled=false")
     elif name == "ui":
         folder, args = launch.command("Frontend", env)
         vite = args[:2]

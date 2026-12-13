@@ -1,3 +1,4 @@
+import math
 import os
 from dotenv import load_dotenv
 import logging
@@ -30,6 +31,24 @@ if min(CONTEXT_TOKEN_BUDGET, OUTPUT_TOKEN_RESERVE, MESSAGE_TOKEN_RESERVE) <= 0:
 if OUTPUT_TOKEN_RESERVE + MESSAGE_TOKEN_RESERVE >= CONTEXT_TOKEN_BUDGET:
     raise ValueError("Context token budget must exceed the combined reserves")
 
+
+def _seconds(name: str, default: int) -> float:
+    value = float(os.getenv(name, str(default)))
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be a positive finite number")
+    return value
+
+
+BACKEND_CONNECT_SECONDS = _seconds("BACKEND_CONNECT_SECONDS", 3)
+BACKEND_READ_SECONDS = _seconds("BACKEND_READ_SECONDS", 10)
+MODEL_TIMEOUT_SECONDS = _seconds("MODEL_TIMEOUT_SECONDS", 30)
+TURN_TIMEOUT_SECONDS = _seconds("TURN_TIMEOUT_SECONDS", 60)
+BACKEND_READ_ATTEMPTS = int(os.getenv("BACKEND_READ_ATTEMPTS", "3"))
+AGENT_MAX_ITERATIONS = int(os.getenv("AGENT_MAX_ITERATIONS", "3"))
+if min(BACKEND_READ_ATTEMPTS, AGENT_MAX_ITERATIONS) < 1:
+    raise ValueError("Attempt and iteration limits must be positive")
+
+
 def setup_logging():
     """Configure logging for the application."""
     logging.basicConfig(
@@ -42,6 +61,10 @@ def setup_logging():
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("openai").setLevel(logging.WARNING)
     
+    # Access lines contain session IDs on DELETE. Suppress HTTP client traces too.
+    for name in ("uvicorn.access", "urllib3", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
     # Log that environment variables are loaded
     logger = logging.getLogger(__name__)
     logger.info("Environment variables loaded")

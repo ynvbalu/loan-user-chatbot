@@ -31,7 +31,7 @@ class ChatTest(unittest.TestCase):
         with (
             patch.object(ChatOpenAI, "astream", stream),
             patch.object(ChatOpenAI, "invoke", return_value=AIMessage(content='{"username":"Alex"}')),
-            patch("src.core.tools.requests.get") as lookup,
+            patch("src.core.backend_client.requests.get") as lookup,
             TestClient(app) as client,
         ):
             lookup.return_value.json.return_value = {"oooStatus": True}

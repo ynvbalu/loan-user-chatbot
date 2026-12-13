@@ -45,6 +45,10 @@ See [how skills are selected](loan-user-agentic-python-service/README.md#agent-s
 
 If you say **"Transfer his loans to Linda"** after discussing Alex, the chatbot asks you to confirm the names before moving any loans. A fully specified transfer can run immediately. **New Chat** clears the conversation and cancels any pending transfer.
 
+## Handling slow requests
+
+Chat requests have a 60-second deadline by default. Temporary lookup failures can retry automatically. If confirmation of a change is lost, check the current assignments or availability before submitting again. See [timeouts and retries](loan-user-agentic-python-service/README.md#timeouts-and-retries) for configuration.
+
 ## Running the project
 
 The [Python chatbot](loan-user-agentic-python-service/README.md) exposes the LangChain agent through FastAPI. The [React dashboard](loan-user-frontend/README.md) provides the chat window, and the [Spring Boot API](loan-user-backend-service/README.md) stores users and loans in H2.

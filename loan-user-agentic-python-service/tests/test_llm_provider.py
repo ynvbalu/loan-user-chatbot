@@ -58,7 +58,7 @@ class ProviderTest(unittest.TestCase):
             })
 
     def test_missing_status_never_changes_availability(self):
-        with patch.object(tools, "llm") as model, patch.object(tools.requests, "put") as put:
+        with patch.object(tools, "llm") as model, patch.object(tools.backend.requests, "put") as put:
             model.invoke.return_value.content = '{"username":"alex"}'
             tools.set_user_ooo.invoke({"input_str": "Change status for Alex"})
             put.assert_not_called()
@@ -102,8 +102,9 @@ class ProviderTest(unittest.TestCase):
             patch.object(tools, "LLM_PROVIDER", Provider.MISTRAL),
             patch.object(httpx.HTTPTransport, "handle_request", side_effect=respond),
             patch.object(httpx.AsyncHTTPTransport, "handle_async_request", side_effect=respond),
-            patch.object(tools.requests, "get") as lookup,
+            patch.object(tools.backend.requests, "get") as lookup,
         ):
+            lookup.return_value.status_code = 200
             lookup.return_value.json.return_value = {"hasLoans": True, "loanCount": 2}
             result = asyncio.run(agent.create_agent().ainvoke({"input": "How many loans for Alex?"}))
             self.assertEqual(result["output"], "Alex has two loans.")
