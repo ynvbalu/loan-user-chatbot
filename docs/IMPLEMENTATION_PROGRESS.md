@@ -2,6 +2,13 @@
 
 **2026-12-12 · Phase 2.7** — React AI Metrics dashboard implemented on the local Phase 2.6 API commit `8ebfaea`. Week 1 baseline `057e584` on `main`.
 
+## Metrics coverage and cached Mistral input
+
+The dashboard distinguishes complete totals from reported tokens and estimated subtotals. The API preserves null full totals for incomplete coverage. Rows with no estimate remain unchanged because request totals do not capture the original cache breakdown. New Mistral Small 4 estimates use the published cached-input rate.
+
+- Regression tests cover cached reads, malformed reports, mixed coverage and a missing estimate followed by a priced request. All 127 Python tests passed per simulated provider. Frontend lint and production build passed with the existing bundle-size warning.
+- A live read-only Mistral lookup returned complete usage and an estimate. The browser displayed the same subtotals as the local API after restart.
+
 ## Phase 2.7 dashboard verification
 
 The [AI Metrics page](../loan-user-frontend/src/pages/Metrics/index.tsx) shows stored totals, provider filters and manual refresh. Chat submissions refresh the active summary. The Python process needs the Phase 2.6 endpoint.

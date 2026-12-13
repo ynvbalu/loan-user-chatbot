@@ -22,7 +22,7 @@ Open [the dashboard](http://localhost:3001/). Use `localhost` because the backen
 | `/loans` and `/loans/:id` | Look for the OOO marker next to an assigned user and open a loan. |
 | `/metrics` | Choose **AI Metrics** to see all stored chat traffic. Switch providers or select **Refresh** to load the latest totals. |
 
-Open [AI Metrics](http://localhost:3001/metrics) and send a message from the chat widget. **Total requests** should update after the reply. A provider with no saved requests shows an empty state. Missing token or cost reports show **Unavailable** with a count of affected requests. If the API is offline, restore the service and select **Refresh**.
+Open [AI Metrics](http://localhost:3001/metrics) and send a message from the chat widget. **Total requests** should update after the reply. A provider with no saved requests shows an empty state. When coverage is incomplete, **Reported tokens** and **Estimated subtotal (USD)** show only available measurements. The warning counts affected requests. **Unavailable** means no values were recorded for that measure. If the API is offline, restore the service and select **Refresh**.
 
 With the Python service running, ask **How many loans does ALEX have?** A fresh database has two. Follow up with **Is he out of office?** The widget sends your message and a session ID. The chatbot remembers the last 10 exchanges. Use **New Chat** to forget the conversation and cancel any pending transfer. See [conversation memory](../loan-user-agentic-python-service/README.md#follow-up-questions-and-new-chat).
 

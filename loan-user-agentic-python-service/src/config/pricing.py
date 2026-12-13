@@ -45,7 +45,8 @@ class TextRates:
 
 
 # https://docs.mistral.ai/models/mistral-small-4-0-26-03
-_SMALL = TextRates(Decimal("0.15"), Decimal("0.60"))
+# https://docs.mistral.ai/inference/pricing
+_SMALL = TextRates(Decimal("0.15"), Decimal("0.60"), cached_rate=Decimal("0.015"))
 # https://developers.openai.com/api/docs/models/gpt-5.6-terra
 _TERRA = TextRates(Decimal("2"), Decimal("12"), cached_rate=Decimal("0.20"),
                    cache_write_rate=Decimal("2.50"), long_context_threshold=272_000)

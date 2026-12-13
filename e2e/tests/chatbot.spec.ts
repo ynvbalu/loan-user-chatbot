@@ -304,6 +304,24 @@ test('AI Metrics reads SQLite and refreshes after a chat request', async ({ page
   await expect(count).toHaveCount(0);
 });
 
+test('AI Metrics labels partial amounts and keeps missing costs distinct from zero', async ({ page }) => {
+  let knownCost: number | null = null;
+  await page.route('**/metrics/summary*', route => route.fulfill({ json: {
+    total_requests: 6, replayed_requests: 0, http_errors: 2, model_calls: 8, tool_calls: 4,
+    incomplete_usage_requests: 2, missing_cost_requests: knownCost === null ? 6 : 5,
+    total_tokens: null, reported_tokens: 10354, estimated_cost_usd: null, known_cost_usd: knownCost,
+    average_latency_ms: 2561.9,
+  } }));
+  await page.goto('/metrics');
+  await expect(page.getByText('Reported tokens').locator('..')).toContainText('10,354');
+  const cost = page.getByText('Estimated subtotal (USD)').locator('..');
+  await expect(cost).toContainText('Unavailable');
+  knownCost = 0.000048;
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(cost).toContainText('$0.000048');
+  await expect(page.getByText(/Requests with missing cost estimates: 5/)).toBeVisible();
+});
+
 test('mobile AI Metrics recovers from failure and distinguishes incomplete usage from zero', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   let unavailable = true;
@@ -312,7 +330,7 @@ test('mobile AI Metrics recovers from failure and distinguishes incomplete usage
     : route.fulfill({ json: {
       total_requests: 5, replayed_requests: 1, http_errors: 1, model_calls: 4, tool_calls: 2,
       incomplete_usage_requests: 1, missing_cost_requests: 1, total_tokens: null,
-      estimated_cost_usd: null, average_latency_ms: 12.5,
+      reported_tokens: null, known_cost_usd: null, estimated_cost_usd: null, average_latency_ms: 12.5,
     } }));
   await page.goto('/');
   await page.getByRole('button', { name: 'open drawer' }).click();

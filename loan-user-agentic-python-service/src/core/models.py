@@ -191,6 +191,8 @@ class MetricsSummary(ResponseModel):
     tool_calls: int = 0
     incomplete_usage_requests: int = 0
     missing_cost_requests: int = 0
+    reported_tokens: int | None = None
+    known_cost_usd: float | None = None
     total_tokens: int | None = 0
     estimated_cost_usd: float | None = 0.0
     average_latency_ms: float | None = None

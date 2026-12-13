@@ -48,7 +48,7 @@ class MetricsApiTests(unittest.TestCase):
             "total_requests": 2, "replayed_requests": 0, "http_errors": 1,
             "model_calls": 2, "tool_calls": 2, "incomplete_usage_requests": 0,
             "missing_cost_requests": 0, "total_tokens": 30, "estimated_cost_usd": 0.00002,
-            "average_latency_ms": 15.0,
+            "average_latency_ms": 15.0, "reported_tokens": 30, "known_cost_usd": 0.00002,
         })
         filtered = self.client.get(URL, params={"provider": "mistral"}).json()
         self.assertEqual(filtered["total_requests"], 1)
@@ -69,6 +69,25 @@ class MetricsApiTests(unittest.TestCase):
         self.assertEqual(result["incomplete_usage_requests"], 1)
         self.assertEqual(result["missing_cost_requests"], 2)
         self.assertIsNone(result["estimated_cost_usd"])
+
+    def test_mixed_coverage_preserves_known_usage_without_implying_full_totals(self):
+        self.record(status=500, usage_status="unavailable", reported_calls=0,
+                    input_tokens=None, output_tokens=None, total_tokens=None,
+                    estimated_cost_usd=None, cost_status="incomplete_usage")
+        missing = self.client.get(URL).json()
+        self.assertIsNone(missing["reported_tokens"])
+        self.assertIsNone(missing["known_cost_usd"])
+        self.record(cost_status="unsupported_usage", estimated_cost_usd=None)
+        self.record(model_calls=2, usage_status="partial", cost_status="incomplete_usage",
+                    estimated_cost_usd=None)
+        self.record()
+        mixed = self.client.get(URL).json()
+        self.assertIsNone(mixed["total_tokens"])
+        self.assertIsNone(mixed["estimated_cost_usd"])
+        self.assertEqual(mixed["reported_tokens"], 45)
+        self.assertEqual(mixed["known_cost_usd"], 0.00001)
+        self.assertEqual(mixed["incomplete_usage_requests"], 2)
+        self.assertEqual(mixed["missing_cost_requests"], 3)
 
     def test_cached_chat_and_metrics_reads(self):
         payload = {"text": "yes", "session_id": str(uuid4()), "request_id": str(uuid4())}
