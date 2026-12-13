@@ -20,6 +20,7 @@ import MicOffIcon from '@mui/icons-material/MicOff';
 import { useDispatch } from 'react-redux';
 import { silentFetchLoans } from '../store/slices/loanSlice';
 import { silentFetchUsers } from '../store/slices/userSlice';
+import { chatApiUrl as API_URL, metricsApi } from '../services/metrics';
 import { AppDispatch } from '../store';
 
 // Add type definitions for Web Speech API
@@ -66,7 +67,6 @@ interface ChatMessage {
   text: string;
 }
 
-const API_URL = import.meta.env.VITE_CHAT_API_URL || 'http://localhost:8000/api/v1';
 const CHAT_KEY = 'loan-chat-v1';
 
 function initialChat() {
@@ -203,6 +203,7 @@ const ChatbotWidget: React.FC = () => {
         { sender: 'bot', text: 'No reply received. Check the current records before retrying any changes.' },
       ]);
     } finally {
+      dispatch(metricsApi.util.invalidateTags(['Metrics']));
       sending.current = false;
       setLoading(false);
     }

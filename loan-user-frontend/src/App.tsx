@@ -9,6 +9,7 @@ import theme from './theme';
 import Layout from './components/Layout';
 
 // Pages
+import Metrics from './pages/Metrics';
 import Dashboard from './pages/Dashboard';
 import UserList from './pages/UserList';
 import UserDetail from './pages/UserDetail';
@@ -24,6 +25,7 @@ const App: React.FC = () => {
           <Layout>
             <Routes>
               <Route path="/" element={<Dashboard />} />
+              <Route path="/metrics" element={<Metrics />} />
               <Route path="/users" element={<UserList />} />
               <Route path="/users/:id" element={<UserDetail />} />
               <Route path="/loans" element={<LoanList />} />

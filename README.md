@@ -61,6 +61,8 @@ Check `metadata.estimated_cost_usd` and `metadata.cost_status` in the structured
 
 The Python service saves request measurements in `loan-user-agentic-python-service/var/metrics.sqlite3`. They survive restarts and **New Chat**. The file is separate from the Spring H2 database. See [how to inspect recent requests in PowerShell](loan-user-agentic-python-service/README.md#local-sqlite-metrics).
 
+Open [AI Metrics](http://localhost:3001/metrics) in the sidebar to filter by provider and see totals update after chat requests. If the Python service was started before Phase 2.6, restart it to load the summary endpoint.
+
 Open the [AI metrics summary](http://127.0.0.1:8000/api/v1/metrics/summary) to view aggregate usage, estimated cost and latency. The [API guide](loan-user-agentic-python-service/README.md#metrics-summary-api) explains provider filtering and missing totals.
 
 ## Chat request timing
