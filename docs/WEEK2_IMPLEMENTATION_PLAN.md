@@ -1,6 +1,6 @@
 # Week 2 implementation plan
 
-**2026-12-13 · W2.1 prepared for review.** The training library and reference answers are available locally. Retrieval and chatbot integration remain planned.
+**2026-12-13 · W2.2 implemented locally.** W2.1 is merged. [Refresh the library](WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) and inspect a section before starting W2.3. Retrieval and chatbot integration remain planned.
 
 ## Project brief
 
@@ -60,7 +60,7 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | Step | Files or components | Acceptance evidence |
 | --- | --- | --- |
 | W2.1 · Corpus and labels | `knowledge_base/`, `evaluation/questions.json`, `evaluation/expected_evidence.json` | Review a rule, an exception, two versions and a missing answer. Freeze the 30 labeled cases before tuning. |
-| W2.2 · Ingestion | `src/rag/ingestion.py`, `tests/test_ingestion.py` | Validate metadata and hashes. Repeat import, edit, delete and reject malformed sources without duplicates. |
+| W2.2 · Ingestion | `src/rag/manifest.py`, `src/rag/ingestion.py`, `tests/test_ingestion.py` | Validate metadata and hashes. Repeat import, edit, delete and reject malformed sources without duplicates. |
 | W2.3 · Chunking | `src/rag/chunking.py`, `tests/test_chunking.py` | Both splitters preserve source locations, fit the embedding limit and expose any split condition. |
 | W2.4 · Embeddings and index | `src/rag/embeddings.py`, `src/rag/vector_store.py`, `src/config/settings.py` | Test fake embeddings offline, then a local index restart. Reject incompatible model or index revisions. Sync dependency manifests and lockfile if needed. |
 | W2.5 · Basic cited response | `src/rag/retriever.py`, `src/rag/citations.py`, `src/prompts/rag/v1/` | Apply mandatory scope and active-version filters before ranking. Return evidence IDs from retrieved passages only. Abstain on weak or missing evidence. |

@@ -32,6 +32,12 @@ Fix defects on the active line. Historical tags stay fixed. Backport a fix only 
 
 **Deferred · 2026-12-13.** The earlier suggestion of a full Week 1.5 production milestone would displace Week 2 retrieval practice. Keep Weeks 1–4 local. Consider staging in Week 5 and a release review in Week 6. Move deployment beyond the cohort if [readiness checks](PRODUCTION_READINESS.md) remain open.
 
+## D07 · Rebuild a local snapshot for W2.2
+
+**Adopted · 2026-12-13.** Rebuild the small reviewed library explicitly with `pypdf` and the standard library, then replace one ignored JSON file. Comparing revisions gives change counts without a second database or background watcher. Keep active and archived editions separate. Invalidate the snapshot if a listed source fails validation. A write failure requires checking the exit code before reading any previous file.
+
+Revisit full rebuilds when corpus size, concurrent readers or index refresh times justify incremental updates. The [offline checks](WEEK2_KNOWLEDGE_BASE_PLAN.md#verification-on-windows) verify page references independently of future retrieval.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.

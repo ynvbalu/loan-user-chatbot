@@ -2,6 +2,8 @@
 
 Ask the [dashboard](../loan-user-frontend/README.md) a question in plain English, such as **"Is Alex out of the office?"** The selected model interprets the question, LangChain runs the appropriate Python function, and the [Spring Boot API](../loan-user-backend-service/README.md) supplies the current data. We use **OOO** as shorthand for *out of office*.
 
+For Week 2, [refresh the local policy library](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.ingestion` from this directory after setup. This offline command is independent of chatbot startup and does not enable search.
+
 ## How one question becomes an answer
 
 1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.

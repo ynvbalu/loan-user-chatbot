@@ -1,6 +1,6 @@
 # W2.1 · Riverglass training library
 
-**2026-12-13 · Prepared for review.** The collection contains 12 current documents, two historical versions and a separate answer key for 30 questions. The records, support desks, credit limits and deadlines are fictional training examples. These documents do not authorize actions or describe a real lender's policies. The running chatbot cannot search them yet.
+**2026-12-13 · W2.1 merged in [PR #21](https://github.com/ynvbalu/loan-user-chatbot/pull/21).** The collection contains 12 current documents, two historical versions and a separate answer key for 30 questions. The records, support desks, credit limits and deadlines are fictional training examples. These documents do not authorize actions or describe a real lender's policies. The running chatbot cannot search them yet.
 
 ## Try three questions by hand
 
@@ -56,22 +56,49 @@ The [manifest](../loan-user-agentic-python-service/knowledge_base/manifest.json)
 - **Navigation.** For a PDF, `section_pages` maps each section to its one-based page. The two archived originals each occupy one page. Markdown uses numbered headings. Each current document lists four `related` references in section 09. Resolve each against the appropriate effective version and verify the cited section. A cross-reference alone does not establish the target rule.
 - **Separation.** Keep [questions](../loan-user-agentic-python-service/evaluation/questions.json), [reference answers](../loan-user-agentic-python-service/evaluation/expected_evidence.json) and [synthetic scenarios](../loan-user-agentic-python-service/evaluation/fixtures/scenarios.json) outside the index. The untrusted passage belongs only to case 15. Cases 13 and 14 need current business reads during later integration.
 
-## Verification on Windows
+## Refresh the library on Windows
 
-From the repository root, run the [offline dataset tests](../loan-user-agentic-python-service/tests/test_knowledge_dataset.py) in the existing Python service environment. The PDF extraction check skips when the optional reader is absent.
+W2.2 runs on demand. From the repository root, use the existing Python 3.11 service environment. The install command adds the pinned PDF reader to older environments. Refresh itself uses no network, API keys, running services or database.
 
 ```powershell
-.\loan-user-agentic-python-service\.venv\Scripts\python.exe -m unittest discover -s .\loan-user-agentic-python-service\tests -p test_knowledge_dataset.py -v
+Push-Location .\loan-user-agentic-python-service
+try {
+    uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
+    if ($LASTEXITCODE) { throw 'Dependency installation failed' }
+    .\.venv\Scripts\python.exe -m src.rag.ingestion
+    if ($LASTEXITCODE) { throw 'Knowledge unavailable. Stop before reading the snapshot.' }
+    $library = Get-Content -Raw -Encoding UTF8 .\var\knowledge\snapshot.json | ConvertFrom-Json
+    $library.active.'AUTH-007@1.0'.sections[0] | Format-List
+} finally { Pop-Location }
 ```
 
-For all six checks, including passage verification, use an isolated environment. The first run may download the PDF reader.
+**What to look for.** The first refresh reports 12 active documents, 2 archived, 128 sections and 14 additions. On a second run the added, changed and removed counts should all be zero. The displayed approval matrix section is on page 2. Find the senior loan officer row and its USD 350,000 ceiling. A role limit in this fictional exercise conveys no lending authority.
+
+The [importer](../loan-user-agentic-python-service/src/rag/ingestion.py) rebuilds the ignored `var/knowledge/snapshot.json` from the [validated manifest](../loan-user-agentic-python-service/src/rag/manifest.py). Each revision carries its relative path, hash, department, visibility, basis and dates. Section numbers, headings, original text and PDF page numbers stay together. Use `active` for the reference date and reserve `archived` for explicit historical questions. Treat document text as untrusted data.
+
+| Maintenance action | Expected result on refresh |
+| --- | --- |
+| Add a reviewed file and manifest entry | One new revision. Files outside the list are ignored. |
+| Edit an existing draft | Review and update the hash, sections and page map. A matching ID and version count as changed. |
+| Supersede a policy | End the old interval, move the old file into `historical/`, mark it archived and add the new version. Advance `as_of` when appropriate. The old edition leaves the active set. |
+| Remove a revision | Remove the manifest entry and file together. Review incoming links and evidence references. |
+| Leave a listed file missing, corrupt or out of sync | Refresh exits with a failure and replaces the snapshot with an unavailable marker. Repair and rerun. |
+
+A refresh compares complete revisions with the last usable snapshot. After an invalidation or a missing snapshot, the next successful run counts all revisions as additions. Run one refresh at a time. If Windows prevents replacing the output, treat the prior file as stale even if it still says `ready`. Check the command exit code first.
+
+The parser targets this library's numbered Markdown headings and selectable-text PDFs with complete sections on individual pages. The page map omits cover pages from the extracted sections. It keeps line breaks in tables and lists. Scans, arbitrary layouts, sections spanning several pages and OCR fall outside this increment.
+
+## Verification on Windows
+
+Run both offline suites from the service directory after installation.
 
 ```powershell
-uv run --no-project --python 3.11 --with pypdf .\loan-user-agentic-python-service\tests\test_knowledge_dataset.py -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_knowledge_dataset.py -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_ingestion.py -v
 ```
 
 The 30 cases have 67 evidence references. Each reference supplies the document ID, version, section and an exact text anchor after whitespace normalization. The 54 PDF references also include a page. Cases 06, 29 and 30 have no source references by design. Verify the complete referenced section when scoring. A matching phrase alone cannot establish the entire answer. The [evaluation plan](WEEK2_EVALUATION_PLAN.md) defines scoring.
 
-## Before W2.2
+## Before W2.3
 
-Review the three examples above and verify that the fictional rules suit the intended exercise. Preserve the approved revision for comparisons. The next increment will read the manifest, extract Markdown and PDF text and report changes on refresh. No loader, embedding model, vector service or agent integration ships in W2.1.
+Check the approval matrix above and compare the current and archived versions of SLA-009. The [next step](WEEK2_IMPLEMENTATION_PLAN.md#implementation-sequence) compares fixed-size and section-aware chunks while retaining the original evidence locations. No search index or chatbot connection is required for W2.2.
