@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-13 · W2.4.3 policy vector indexing
+
+Started from the [W2.4.2 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/25) at `12a1341`. Added a [read-only preview and explicit indexing command](WEEK2_KNOWLEDGE_BASE_PLAN.md#index-policy-vectors-on-windows). The command rejects incomplete or incompatible bundles, compares all existing points before insertion, and verifies the result. No chat or dependency changes.
+
+**Live Windows checks.** The initial preview correctly rejected the one-passage checkpoint. Reused that vector and generated 164 more from reviewed synthetic passages in 11 Mistral requests. Validated 165 distinct vectors of 1,024 dimensions. Inserted all 165 into the empty `loan_policies` collection, including 157 active and eight archived records. Verified the stored vectors and metadata. A repeat run with writes blocked required zero submissions. Exact counts confirmed 165 policy points and three unchanged test points. The final read-only preview showed zero missing.
+
+**Offline verification.** All 194 Python tests passed under each simulated chat provider with external connections blocked. Ten new tests cover stale bundles, incompatible models, repeat runs, pagination, interrupted batches, lost responses and conflicts. Java, frontend, browser and live chat suites were skipped for this standalone change.
+
+**Limitations.** Inspect point metadata in the dashboard and match `chunk_id` with the local section-aware chunks. The indexer stops on conflicts and cannot migrate a changed corpus automatically. A verified index does not measure retrieval quality. W2.4.4 will test semantic search separately.
+
 ## 2026-12-13 · W2.4.2 Qdrant Cloud collection
 
 Started from the [W2.4.1 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/24) at `b6df6af`. Implemented a provider-independent collection interface and [Qdrant Cloud setup and checks](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows). Reused HTTPX and exposed the existing chunking version as a constant. No dependency or chat startup changes.

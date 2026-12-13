@@ -1,6 +1,6 @@
 # Week 2 implementation plan
 
-**2026-12-13 · W2.4.2 implemented locally.** W2.4.1 is merged. [Verify the Qdrant Cloud collection](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows) before indexing. The full corpus has not been embedded. Retrieval and chatbot integration remain planned.
+**2026-12-13 · W2.4.3 verified.** W2.4.2 is merged. [Check the policy index](WEEK2_KNOWLEDGE_BASE_PLAN.md#index-policy-vectors-on-windows) containing 157 current and eight archived passages. Retrieval and chatbot integration remain planned.
 
 ## Project brief
 
@@ -64,7 +64,7 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.3 · Chunking | `src/rag/chunking.py`, `tests/test_chunking.py`, `evaluation/compare_chunks.py` | Both splitters preserve source locations, fit the reference budget and expose split conditions. Verify the selected model limit again in W2.4. |
 | W2.4.1 · Embeddings | `src/rag/embeddings.py`, `src/rag/mistral_embeddings.py`, `tests/test_embeddings.py` | Validate reviewed input, vector alignment and dimensions, model identity, checkpoint reuse and usage. Compare a separately authorized probe with simulated batches. |
 | W2.4.2 · Qdrant Cloud | `src/rag/vector_store.py`, `src/rag/qdrant.py`, `tests/test_vector_store.py` | Verify health, metadata, idempotent creation, schema mismatch handling and reconnection from Windows. |
-| W2.4.3 · Indexing | Proposed `src/rag/indexing.py` | Require a complete current bundle, check model revisions, prevent duplicate writes and verify stored points. |
+| W2.4.3 · Indexing | `src/rag/indexing.py`, `tests/test_indexing.py` | Validate the complete current bundle, insert missing IDs only and verify stored metadata and vector direction. |
 | W2.4.4 · Semantic search | Extend the vector store interface | Validate query embeddings and ranked results with trusted visibility and version constraints. |
 | W2.5 · Basic cited response | `src/rag/retriever.py`, `src/rag/citations.py`, `src/prompts/rag/v1/` | Apply mandatory scope and active-version filters before ranking. Return evidence IDs from retrieved passages only. Abstain on weak or missing evidence. |
 | W2.6 · Metadata filters | `src/rag/metadata_filters.py`, `tests/test_metadata_filters.py` | Compare explicit and model-proposed filters. Reject invalid values. A query cannot widen access. Test dated versus current policy. |

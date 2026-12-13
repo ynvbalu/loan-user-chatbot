@@ -197,4 +197,33 @@ The [collection checks](../loan-user-agentic-python-service/src/rag/vector_store
 
 Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_vector_store.py -v` to check the adapter without cloud access. See Qdrant's [create collection](https://api.qdrant.tech/api-reference/collections/create-collection) and [collection details](https://api.qdrant.tech/api-reference/collections/get-collection) references for the REST contract.
 
-W2.4.3 will address complete embedding bundles, model revision checks and indexing. A successful health check alone does not establish that the collection contains current evidence.
+## Index policy vectors on Windows
+
+The [indexer](../loan-user-agentic-python-service/src/rag/indexing.py) checks the full local embedding bundle against the reviewed source files and the default section-aware chunks. It connects to `loan_policies` only after this validation passes. The indexing command makes no embedding requests.
+
+From the Python service directory, check the [embedding preview](#check-mistral-embeddings-on-windows) and [Qdrant connection](#check-qdrant-cloud-on-windows). A fresh checkout requires local ingestion and chunking. Generating `var/knowledge/embeddings.json` with `--live` is a separate paid step. A one-passage checkpoint cannot be indexed.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.indexing
+```
+
+**Preview first.** The default command reads the collection and compares every stored ID, payload and vector with the local bundle. It reports how many points are verified and missing. A successful preview can report `complete: false` on an empty or partially populated collection. Check the exit code and completeness before relying on the index.
+
+**Insert only the missing points.** When ready to send the vectors and citation metadata to the configured cloud collection, run the following command with a database key that has write access.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.indexing --apply
+if ($LASTEXITCODE) { throw 'Indexing failed. Inspect the read-only preview before resuming.' }
+.\.venv\Scripts\python.exe -m src.rag.indexing
+```
+
+For the reviewed library, the final preview should show 157 active and eight archived passages, 165 verified, zero missing and `complete: true`. Open **Qdrant Cloud → Collections → loan_policies → Points** and inspect `document_id`, `version`, `section`, `page`, `status` and `chunk_id`. To see the exact text, use `chunk_id` to find the matching entry under `strategies.section_aware` in local `chunks.json`. Passage bodies and embedding inputs stay out of the Qdrant payload. Treat the vectors and metadata as data shared with the cloud provider.
+
+### Recovery and verification
+
+- Each chunk ID maps to a deterministic UUID. The adapter uses [Qdrant insert-only mode](https://qdrant.tech/documentation/manage-data/points/#update-mode) on server 1.17 or newer. It waits for each batch of at most 32 points to complete and [reads the collection back](https://api.qdrant.tech/api-reference/points/scroll-points) to verify stored vectors and metadata. The cosine comparison allows for floating-point rounding and normalization.
+- After a timeout, run the preview again. If the verified records match, `--apply` sends only missing points. Run one writer at a time. During interruption, a subset of points may be visible.
+- A stale bundle, incompatible model, conflicting payload, changed vector or unexpected point stops indexing. The tool never deletes or replaces existing points. Revised corpora need a separate migration before use. Do not treat a partial or stale collection as a source for answers.
+- For offline checks, run `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_indexing.py -v` from the service directory. The tests use temporary files and mocked network responses.
+
+The next step is semantic search. Current answers must exclude archived passages unless the question calls for a historical comparison.

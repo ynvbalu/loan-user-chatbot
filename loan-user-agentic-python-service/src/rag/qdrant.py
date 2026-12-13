@@ -1,10 +1,12 @@
-"""Check the Qdrant Cloud policy collection. Only --create permits provisioning."""
+"""Qdrant Cloud adapter and command to check or provision the policy collection."""
 
 import argparse
 import json
 import os
 import re
 import sys
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -13,7 +15,7 @@ from dotenv import dotenv_values
 from .chunking import CHUNKING_VERSION
 from .embeddings import STRATEGY
 from .mistral_embeddings import DIMENSIONS, MODEL
-from .vector_store import CollectionInfo, CollectionSpec, VectorStoreError, check_collection
+from .vector_store import CollectionInfo, CollectionSpec, VectorPoint, VectorStoreError, check_collection
 
 SERVICE = Path(__file__).resolve().parents[2]
 POLICIES = CollectionSpec(
@@ -43,9 +45,9 @@ class QdrantStore:
         self.spec = spec
         self.path = "/collections/" + spec.name
 
-    def _request(self, method: str, **kwargs) -> httpx.Response:
+    def _request(self, method: str, *, path: str | None = None, **kwargs) -> httpx.Response:
         try:
-            response = self.client.request(method, self.path, follow_redirects=False, **kwargs)
+            response = self.client.request(method, path or self.path, follow_redirects=False, **kwargs)
         except httpx.TimeoutException:
             raise VectorStoreError("Qdrant timed out. Run a read-only check before retrying") from None
         except httpx.HTTPError:
@@ -94,8 +96,64 @@ class QdrantStore:
         if response.status_code not in (200, 201, 409):
             raise VectorStoreError(f"Collection creation failed with HTTP {response.status_code}")
 
+    def _result(self, method: str, path: str, **kwargs) -> dict:
+        response = self._request(method, path=path, **kwargs)
+        if response.status_code != 200:
+            raise VectorStoreError(f"Qdrant point operation failed with HTTP {response.status_code}")
+        try:
+            body = response.json()
+            if body["status"] != "ok" or not isinstance(body["result"], dict):
+                raise ValueError
+            return body["result"]
+        except (ValueError, TypeError, KeyError):
+            raise VectorStoreError("Invalid Qdrant point response") from None
 
-def run(*, create: bool = False, transport=None) -> dict:
+    def scan(self) -> Iterator[VectorPoint]:
+        request = {"limit": 32, "with_payload": True, "with_vector": True}
+        cursors = set()
+        while True:
+            page = self._result("POST", self.path + "/points/scroll", json=request)
+            if not isinstance(page.get("points"), list) or "next_page_offset" not in page:
+                raise VectorStoreError("Incomplete Qdrant scan response")
+            for row in page["points"]:
+                if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                        or not isinstance(row.get("payload"), dict)
+                        or not isinstance(row.get("vector"), list)):
+                    raise VectorStoreError("Unexpected point format in the policy collection")
+                yield VectorPoint(row["id"], row["vector"], row["payload"])
+            offset = page["next_page_offset"]
+            if offset is None:
+                return
+            if not isinstance(offset, str) or not offset or offset in cursors or not page["points"]:
+                raise VectorStoreError("Invalid Qdrant scan cursor")
+            cursors.add(offset)
+            request["offset"] = offset
+
+    def insert_missing(self, points: Sequence[VectorPoint]) -> None:
+        # Older servers may ignore update_mode and overwrite an ID created concurrently.
+        response = self._request("GET", path="/")
+        try:
+            version = response.json()["version"]
+            match = re.fullmatch(r"(\d+)\.(\d+)\.\d+", version)
+            if response.status_code != 200 or not match or tuple(map(int, match.groups())) < (1, 17):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise VectorStoreError("Cannot confirm Qdrant 1.17+ insert-only support") from None
+        for start in range(0, len(points), 32):
+            batch = [
+                {"id": p.id, "vector": p.vector, "payload": p.payload}
+                for p in points[start:start + 32]
+            ]
+            result = self._result(
+                "PUT", self.path + "/points", params={"wait": "true"},
+                json={"points": batch, "update_mode": "insert_only"},
+            )
+            if result.get("status") != "completed":
+                raise VectorStoreError("Unconfirmed insert. Check the index before resuming")
+
+
+@contextmanager
+def connect(*, transport=None) -> Iterator[QdrantStore]:
     settings = dotenv_values(SERVICE / ".env", interpolate=False)
 
     def setting(name: str) -> str:
@@ -115,7 +173,12 @@ def run(*, create: bool = False, transport=None) -> dict:
         trust_env=False,
         transport=transport,
     ) as client:
-        info = check_collection(QdrantStore(client, POLICIES), create=create)
+        yield QdrantStore(client, POLICIES)
+
+
+def run(*, create: bool = False, transport=None) -> dict:
+    with connect(transport=transport) as store:
+        info = check_collection(store, create=create)
     return {
         "collection": POLICIES.name,
         "healthy": info.healthy,

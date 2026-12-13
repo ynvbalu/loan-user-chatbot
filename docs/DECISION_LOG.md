@@ -56,6 +56,12 @@ The [one-passage probe](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on
 
 The [Windows checks](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows) validate a dedicated collection with Mistral embedding metadata. Preserve the test collection for demonstrations. Revisit hosted storage when privacy, cost or availability requirements change. Production suitability remains open.
 
+## D11 · Verify the full policy index and insert only missing points
+
+**Adopted for W2.4.3 · 2026-12-13.** The reviewed corpus fits a full scan. Compare each point with the complete local bundle, insert missing IDs in batches, then verify the stored payloads and vector directions. Stable UUIDs allow restart after an interrupted write without a second local checkpoint. Retain full text locally and join on the chunk ID.
+
+[Verification](WEEK2_KNOWLEDGE_BASE_PLAN.md#recovery-and-verification) costs a full read of the collection. For a larger corpus or concurrent readers, evaluate a new collection per revision and a controlled cutover. Until then, stop on unexpected data and require a separate migration for changed sources.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.
