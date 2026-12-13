@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-13 · W2.2 local document ingestion
+
+Started from the [W2.1 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/21) at `8e4c485`. The [offline importer](../loan-user-agentic-python-service/src/rag/ingestion.py) validates the manifest and source hashes, extracts numbered sections and replaces an ignored local snapshot. See [D07](DECISION_LOG.md#d07--rebuild-a-local-snapshot-for-w22). The PDF reader is now pinned in both dependency lists and the Poetry lockfile. Chat startup and tool behavior are unchanged.
+
+**Windows verification.** Imported 12 active and two archived revisions with 128 sections. Repeating the import reported zero additions, changes and removals. All 67 evidence references survived in their expected sections and all 54 PDF references matched their pages. Verified the [PowerShell example](WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) against the approval matrix on page 2. Git ignores the generated file.
+
+All 13 ingestion tests and six dataset tests passed within the 150 Python tests run per simulated provider. External connections were blocked. Temporary fixtures covered additions, edits, deletions, supersession, malformed input, missing sources, invalidation and a failed file replacement. Poetry lock and installed dependency checks passed. Skipped Java, frontend, browser and live model tests for this offline Python increment.
+
+**Limits and next step.** Use selectable-text PDFs with complete sections on their declared pages. If replacement fails, treat any old file as stale. The chatbot has no search access yet. W2.3 will compare chunking strategies against these section references.
+
 ## 2026-12-13 · W2.1.1 Riverglass operating manuals
 
 Expanded [nine current manuals and three guides](WEEK2_KNOWLEDGE_BASE_PLAN.md) with document controls, procedures, exception tables, filled case records and revision histories. All 12 use the same fictional organization. Each points to four related sections. The two archived PDFs remain byte-for-byte unchanged. The 30 evaluation cases now include 67 evidence references, 54 of them tied to specific PDF pages. No application or dependency changes.

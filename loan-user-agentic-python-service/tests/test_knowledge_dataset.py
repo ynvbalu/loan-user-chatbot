@@ -1,12 +1,13 @@
-"""Offline checks for the Riverglass dataset. Run as a script for PDF extraction too."""
+"""Offline checks for the Riverglass dataset, including PDF extraction."""
 
 import hashlib
 import json
 import unittest
 from collections import Counter, defaultdict
 from datetime import date
-from importlib.util import find_spec
 from pathlib import Path
+
+from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
 LIBRARY = ROOT / "knowledge_base"
@@ -140,10 +141,7 @@ class KnowledgeDatasetTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing"):
                 check_reference(self.index, dict(ref, **change))
 
-    @unittest.skipUnless(find_spec("pypdf"), "Install optional pypdf to verify extracted text")
     def test_extracted_sections_and_passages(self):
-        from pypdf import PdfReader
-
         sections = {}
         for revision, doc in self.index.items():
             path = document_path(doc)

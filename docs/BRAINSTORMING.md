@@ -33,4 +33,6 @@ Use this page for ideas worth revisiting. An idea here carries no approval to bu
 
 ### Ideas with a recorded direction
 
+For W2.2, [D07](DECISION_LOG.md#d07--rebuild-a-local-snapshot-for-w22) records the choice of an explicit full refresh over watching files or maintaining incremental state. For W2.3, compare a fixed window against a section-based split on the same exception tables. Can each preserve the condition, decision and citation together?
+
 Separate weekly repositories, early production rollout and a new agent framework were considered. See [D01, D04 and D06](DECISION_LOG.md) for the reasoning. New cohort materials may change the sequence. Record the reason if that happens.
