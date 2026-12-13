@@ -127,6 +127,44 @@ The backend checks ALEX's status again before changing ownership. **The chatbot 
 - **Execution.** `_parse_reply` distinguishes a tool request from a final answer, including when a tool call arrives in streamed pieces. With `parallel_tool_calls=False`, the agent requests one tool at a time. `format_to_tool_messages` pairs each result with its call so the model can decide what to do next. The executor allows up to three iterations by default. Both write tools return their results directly.
 - **Empty replies.** If the model returns no final text, FastAPI uses the latest nonempty tool result without repeating the action. If neither is available, it returns HTTP 502.
 
+## Structured chat responses
+
+Use `POST /api/v1/process/structured` for a JSON reply. The original `POST /api/v1/process` continues to return plain text. Both accept the same input, share conversation state and use the same replay cache. Reuse the original request ID and session when retrying across formats. Sending a second unkeyed request can repeat a change.
+
+With all three local services running, try this read-only PowerShell example.
+
+```powershell
+$body = @{
+    text = 'How many loans does Alex have?'
+    session_id = [guid]::NewGuid().ToString()
+    request_id = [guid]::NewGuid().ToString()
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8000/api/v1/process/structured' -ContentType 'application/json' -Body $body | ConvertTo-Json
+```
+
+With the initial sample data, a successful loan lookup returns the following.
+
+```json
+{
+  "message": "User alex has 2 loan(s)",
+  "status": "SUCCESS",
+  "tool_used": "check_user_loans",
+  "data": {"username": "alex", "loan_count": 2}
+}
+```
+
+[ChatResponse](src/core/models.py) describes the last tool outcome of the turn. The service uses the tool's own message and validated values, so wording can differ from the model's plain-text answer. No extra model call is required. Counts and availability come from Spring. The transfer endpoint confirms success without returning loan IDs or a count.
+
+| Status | Meaning |
+| --- | --- |
+| `SUCCESS` | Spring confirmed the lookup or change. Data contains a user count, loan count and username, availability and username, or transfer participants. |
+| `PENDING_APPROVAL` | The two usernames describe a proposed transfer. No loans have moved. |
+| `MESSAGE` | Conversational text without a verified tool result. Treat the text as untrusted. |
+| `NEEDS_INPUT`, `REJECTED`, `CANCELLED` | Clarification is needed, the action was refused or the user cancelled. |
+| `ERROR`, `TIMEOUT`, `UNCERTAIN` | The operation failed, timed out or may have completed. Check current records before repeating a change. |
+
+Only `SUCCESS` and `PENDING_APPROVAL` carry data. Check the HTTP status first. Existing HTTP errors, including 409 for conflicting request IDs and 422 for invalid input, retain their error responses.
+
 ## Duplicate requests
 
 A client may send a UUID `request_id` with `POST /api/v1/process`. Reuse the same ID, session and text only to recover that submission. The widget offers **Retry last message** after a missing reply. Retry does not run automatically. The button expires after one hour and disappears on reload, New Chat or a new submission.

@@ -15,6 +15,10 @@ from src.core import backend_client as backend
 from src.core.context import ContextLimitExceeded, budget
 from src.core.llm_factory import create_llm
 from src.core.memory import Transfer, current_turn
+from src.core.models import (
+    AvailabilityData, ChatData, ChatResponse, ChatStatus, LoanCountData, ToolName, TransferData,
+    UserCountData,
+)
 from src.core.prompt_loader import load_prompts
 
 logger = logging.getLogger(__name__)
@@ -103,6 +107,14 @@ def _loan_count(data: dict) -> int:
     return count
 
 
+def _result(tool: ToolName, status: ChatStatus, message: str, data: ChatData | None = None) -> str:
+    """Preserve LangChain's text observation and capture the last typed tool result."""
+    turn = current_turn.get()
+    if turn:
+        turn.outcome = ChatResponse(message=message, status=status, tool_used=tool, data=data)
+    return message
+
+
 def _write_once(name, text, action):
     turn = current_turn.get()
     if turn is None:
@@ -113,7 +125,7 @@ def _write_once(name, text, action):
         if turn.write_request is not None:
             if turn.write_request == (name, text) and turn.write_answer:
                 return turn.write_answer
-            return "Only one change is allowed per message. Check current records."
+            return _result(name, "REJECTED", "Only one change is allowed per message. Check current records.")
         turn.write_request = (name, text)
         turn.write_answer = action(text)
         return turn.write_answer
@@ -141,12 +153,15 @@ class TransferLoanTool(BaseTool):
             try:
                 names = TransferNames.model_validate_json(extraction_result.content)
             except (ValidationError, TypeError):
-                return "Please specify only the source and destination for an all-loan transfer."
+                return _result(
+                    self.name, "NEEDS_INPUT",
+                    "Please specify only the source and destination for an all-loan transfer.",
+                )
 
             from_username = names.fromUsername.lower()
             to_username = names.toUsername.lower()
             if from_username == to_username:
-                return "Please specify two different usernames."
+                return _result(self.name, "NEEDS_INPUT", "Please specify two different usernames.")
 
             turn = current_turn.get()
             original = turn.text if turn else input_str
@@ -155,10 +170,16 @@ class TransferLoanTool(BaseTool):
                 # A transfer concerns two people, so neither becomes the implicit next target.
                 turn.ambiguous = True
                 if not targets_known:
-                    return "Please specify both the source and destination usernames."
+                    return _result(
+                        self.name, "NEEDS_INPUT",
+                        "Please specify both the source and destination usernames.",
+                    )
             if not all_loans_request(original, from_username, to_username):
-                return ("Chat supports only all loans. Specify transfer all loans from SOURCE to "
-                        "DESTINATION or use the manual API for selected loan IDs.")
+                return _result(
+                    self.name, "NEEDS_INPUT",
+                    "Chat supports only all loans. Specify transfer all loans from SOURCE to "
+                    "DESTINATION or use the manual API for selected loan IDs.",
+                )
             # Only a fully specified command can proceed without a second turn.
             explicit = re.fullmatch(
                 rf"(?:please\s+)?(?:transfer|move|reassign)\s+(?:all\s+)?(?:the\s+)?loans\s+"
@@ -167,16 +188,26 @@ class TransferLoanTool(BaseTool):
             )
             if not explicit:
                 if turn is None:
-                    return "Please specify both usernames: transfer all loans from SOURCE to DESTINATION."
+                    return _result(
+                        self.name, "NEEDS_INPUT",
+                        "Please specify both usernames: transfer all loans from SOURCE to DESTINATION.",
+                    )
                 turn.proposal = Transfer(from_username, to_username, operation_id=turn.operation_id)
-                return (f"Transfer all loans from {from_username} to {to_username}? "
-                        "Reply Yes to confirm or No to cancel.")
+                return _result(
+                    self.name, "PENDING_APPROVAL",
+                    f"Transfer all loans from {from_username} to {to_username}? "
+                    "Reply Yes to confirm or No to cancel.",
+                    TransferData(from_username=from_username, to_username=to_username),
+                )
             return execute_transfer(from_username, to_username)
         except ContextLimitExceeded:
             raise
         except Exception:
             logger.error("Transfer request could not be interpreted")
-            return "Could not understand the transfer. Please specify both usernames."
+            return _result(
+                self.name, "NEEDS_INPUT",
+                "Could not understand the transfer. Please specify both usernames.",
+            )
 
 
 def execute_transfer(from_username: str, to_username: str) -> str:
@@ -186,15 +217,24 @@ def execute_transfer(from_username: str, to_username: str) -> str:
         source = quote(from_username, safe="")
         status = backend.read(f"{BASE_API_URL}/api/users/username/{source}/ooo")
         if status.status_code == 404 or status.json() is not True:
-            return f"Cannot transfer loans: {from_username} is not confirmed to be out of office."
+            return _result(
+                "transfer_loan", "REJECTED",
+                f"Cannot transfer loans: {from_username} is not confirmed to be out of office.",
+            )
 
         loans = backend.read(f"{BASE_API_URL}/api/loans/username/{source}/has-loans")
         if loans.status_code == 404 or not _loan_count(loans.json()):
-            return f"Cannot transfer loans: User '{from_username}' has no loans to transfer."
+            return _result(
+                "transfer_loan", "REJECTED",
+                f"Cannot transfer loans: User '{from_username}' has no loans to transfer.",
+            )
 
     except Exception:
         logger.error("Transfer preflight failed")
-        return "Failed to transfer loans. Check both users' assignments before retrying."
+        return _result(
+            "transfer_loan", "ERROR",
+            "Failed to transfer loans. Check both users' assignments before retrying.",
+        )
 
     try:
         response = backend.write("POST", LOAN_TRANSFER_API_URL, {
@@ -203,15 +243,25 @@ def execute_transfer(from_username: str, to_username: str) -> str:
             "requireSourceOoo": True,
         })
         if response.status_code in (404, 409):
-            return "Cannot transfer loans. Check both users, current assignments and availability."
+            return _result(
+                "transfer_loan", "REJECTED",
+                "Cannot transfer loans. Check both users, current assignments and availability.",
+            )
         if response.status_code != 200:
             raise ValueError("Unconfirmed transfer")
-        return f"Successfully transferred loans from {from_username} to {to_username}"
+        return _result(
+            "transfer_loan", "SUCCESS",
+            f"Successfully transferred loans from {from_username} to {to_username}",
+            TransferData(from_username=from_username, to_username=to_username),
+        )
 
     except Exception:
         logger.error("Transfer could not be confirmed")
-        return ("The transfer may have completed. Check both users' assignments "
-                "before retrying.")
+        return _result(
+            "transfer_loan", "UNCERTAIN",
+            "The transfer may have completed. Check both users' assignments "
+            "before retrying.",
+        )
 
 
 class GetUserCountTool(BaseTool):
@@ -232,7 +282,11 @@ class GetUserCountTool(BaseTool):
             count = data.get("count") if isinstance(data, dict) else data
             if type(count) is not int or count < 0:
                 raise ValueError("Invalid user count")
-            return f"There are {count} users in the system."
+            return _result(
+                self.name, "SUCCESS",
+                f"There are {count} users in the system.",
+                UserCountData(user_count=count),
+            )
         except Exception as e:
             logger.error("get_user_count failed (%s)", type(e).__name__)
             raise ValueError("Failed to get user count") from e
@@ -251,7 +305,7 @@ class CheckUserOOOTool(BaseTool):
         try:
             username = _read_username("check_ooo", input_str)
             if not username:
-                return "Which username do you mean?"
+                return _result(self.name, "NEEDS_INPUT", "Which username do you mean?")
             turn = current_turn.get()
             response = backend.read(
                 f"{BASE_API_URL}/api/users/username/{quote(username, safe='')}"
@@ -260,7 +314,7 @@ class CheckUserOOOTool(BaseTool):
             if response.status_code == 404:
                 if turn:
                     turn.ambiguous = True
-                return f"User '{username}' does not exist in the system."
+                return _result(self.name, "REJECTED", f"User '{username}' does not exist in the system.")
             
             is_ooo = response.json().get("oooStatus")
             if type(is_ooo) is not bool:
@@ -269,10 +323,11 @@ class CheckUserOOOTool(BaseTool):
                 turn.observe(username)
 
             if "available" in input_str.lower():
-                return f"User {username} is {'not available (OOO)' if is_ooo else 'available'}"
+                label = "not available (OOO)" if is_ooo else "available"
             else:
-                return f"User {username} is {'Out of Office' if is_ooo else 'in office'}"
-                
+                label = "Out of Office" if is_ooo else "in office"
+            return _result(self.name, "SUCCESS", f"User {username} is {label}",
+                           AvailabilityData(username=username, ooo_status=is_ooo))
         except ContextLimitExceeded:
             raise
         except Exception as e:
@@ -293,7 +348,7 @@ class CheckUserLoansTool(BaseTool):
         try:
             username = _read_username("check_loans", input_str)
             if not username:
-                return "Which username do you mean?"
+                return _result(self.name, "NEEDS_INPUT", "Which username do you mean?")
             turn = current_turn.get()
             encoded = quote(username, safe="")
             response = backend.read(
@@ -303,7 +358,7 @@ class CheckUserLoansTool(BaseTool):
             if response.status_code == 404:
                 if turn:
                     turn.ambiguous = True
-                return f"User '{username}' does not exist in the system."
+                return _result(self.name, "REJECTED", f"User '{username}' does not exist in the system.")
             
             loan_count = _loan_count(response.json())
             if turn:
@@ -316,14 +371,15 @@ class CheckUserLoansTool(BaseTool):
                         raise ValueError("Invalid identity response")
                     if not found:
                         turn.ambiguous = True
-                        return f"User '{username}' does not exist in the system."
+                        return _result(
+                            self.name, "REJECTED",
+                            f"User '{username}' does not exist in the system.",
+                        )
                 turn.observe(username)
             
-            if loan_count:
-                return f"User {username} has {loan_count} loan(s)"
-            else:
-                return f"User {username} has no loans"
-                
+            label = f"{loan_count} loan(s)" if loan_count else "no loans"
+            return _result(self.name, "SUCCESS", f"User {username} has {label}",
+                           LoanCountData(username=username, loan_count=loan_count))
         except ContextLimitExceeded:
             raise
         except Exception as e:
@@ -359,16 +415,22 @@ class SetUserOOOTool(BaseTool):
             try:
                 change = StatusChange.model_validate_json(extraction_result.content)
             except (ValidationError, TypeError):
-                return "Please specify a username and whether they should be out of office or available."
+                return _result(
+                    self.name, "NEEDS_INPUT",
+                    "Please specify a username and whether they should be out of office or available.",
+                )
 
             username = change.username.lower()
             ooo_status = change.oooStatus
             turn = current_turn.get()
             if turn and not turn.can_target(username):
                 turn.ambiguous = True
-                return "Which username should I update?"
+                return _result(self.name, "NEEDS_INPUT", "Which username should I update?")
             if requested_status(turn.text if turn else input_str, username) is not ooo_status:
-                return "Please explicitly request one change, such as Mark Alex as available."
+                return _result(
+                    self.name, "NEEDS_INPUT",
+                    "Please explicitly request one change, such as Mark Alex as available.",
+                )
             response = backend.write(
                 "PUT", f"{BASE_API_URL}/api/users/username/{quote(username, safe='')}/ooo",
                 {"oooStatus": ooo_status},
@@ -376,20 +438,27 @@ class SetUserOOOTool(BaseTool):
             if response.status_code == 404:
                 if turn:
                     turn.ambiguous = True
-                return f"User '{username}' does not exist in the system."
+                return _result(self.name, "REJECTED", f"User '{username}' does not exist in the system.")
             
             if response.status_code != 200 or response.json().get("oooStatus") is not ooo_status:
                 raise ValueError("Unconfirmed availability")
             if turn:
                 turn.observe(username)
             status_word = "Out of Office" if ooo_status else "available"
-            return f"Successfully set user {username} as {status_word}"
+            return _result(
+                self.name, "SUCCESS",
+                f"Successfully set user {username} as {status_word}",
+                AvailabilityData(username=username, ooo_status=ooo_status),
+            )
         except ContextLimitExceeded:
             raise
         except Exception:
             logger.error("Availability update could not be confirmed")
-            return ("Could not confirm the update. It may have completed. "
-                    "Check the current availability before retrying.")
+            return _result(
+                self.name, "UNCERTAIN",
+                "Could not confirm the update. It may have completed. "
+                "Check the current availability before retrying.",
+            )
 
 
 # Initialize tools

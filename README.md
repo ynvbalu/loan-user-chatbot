@@ -45,6 +45,10 @@ See [how skills are selected](loan-user-agentic-python-service/README.md#agent-s
 
 If you say **"Transfer his loans to Linda"** after discussing Alex, the chatbot asks you to confirm the names before moving any loans. A fully specified transfer can run immediately. **New Chat** clears the conversation and cancels any pending transfer.
 
+## Structured chat responses
+
+The widget still uses plain text. API clients can send the same request body to `POST /api/v1/process/structured` to receive a validated message, status, tool name and data. See the [PowerShell example and response contract](loan-user-agentic-python-service/README.md#structured-chat-responses).
+
 ## Handling slow requests
 
 Chat requests have a 60-second deadline by default. Temporary lookup failures can retry automatically. If confirmation of a change is lost, check the current assignments or availability before submitting again. See [timeouts and retries](loan-user-agentic-python-service/README.md#timeouts-and-retries) for configuration.

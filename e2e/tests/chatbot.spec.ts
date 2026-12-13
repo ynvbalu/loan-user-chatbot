@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { ask, openChat } from './chat';
-import { backend } from '../playwright.config';
+import { backend, chatbot } from '../playwright.config';
 
 const api = backend + '/api';
 const status = 'Is Alex out of office?';
@@ -245,4 +245,21 @@ test('retry recovers a lost update response and a new submission gets a fresh ID
   } finally {
     expect((await request.put(url, { data: { oooStatus: false } })).ok()).toBeTruthy();
   }
+});
+
+test('structured loan counts match Spring and keep the plain chat contract', async ({ request }) => {
+  const endpoint = chatbot + '/api/v1/process';
+  const data = { text: 'How many loans does Alex have?', request_id: crypto.randomUUID() };
+  const expected = await loans(request, 'alex');
+  const reply = await request.post(endpoint + '/structured', { data });
+  expect(reply.ok()).toBeTruthy();
+  expect(await reply.json()).toEqual({
+    message: expect.stringContaining('alex'),
+    status: 'SUCCESS',
+    tool_used: 'check_user_loans',
+    data: { username: 'alex', loan_count: expected.length },
+  });
+  const replay = await request.post(endpoint, { data });
+  expect(replay.headers()['content-type']).toContain('text/plain');
+  expect(await replay.text()).toContain('alex has ' + expected.length);
 });

@@ -11,6 +11,8 @@ from uuid import UUID
 from langchain_core.chat_history import InMemoryChatMessageHistory
 from langchain_core.messages import AIMessage, HumanMessage
 
+from src.core.models import ChatResponse
+
 MAX_EXCHANGES = 10
 MAX_SESSIONS = 256
 IDLE_SECONDS = 3600
@@ -45,6 +47,7 @@ class Turn:
     write_lock: Lock = field(default_factory=Lock, repr=False)
     write_request: tuple[str, str] | None = None
     write_answer: str | None = None
+    outcome: ChatResponse | None = None
 
     def mentions(self, username: str, *, previous: bool = False) -> bool:
         text = self.previous_question if previous else self.text
@@ -91,6 +94,7 @@ current_turn: ContextVar[Turn | None] = ContextVar("current_turn", default=None)
 class Reply:
     fingerprint: bytes
     answer: str
+    structured: ChatResponse | None = None
     created: float = field(default_factory=monotonic)
 
 

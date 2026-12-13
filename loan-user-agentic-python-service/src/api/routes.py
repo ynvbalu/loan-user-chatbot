@@ -7,7 +7,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from src.config.settings import TURN_TIMEOUT_SECONDS
 from src.core import backend_client as backend
-from src.core.models import UserInput
+from src.core.models import ChatResponse, ChatStatus, UserInput
 from src.core.context import ContextLimitExceeded
 from src.core.memory import (
     CONFIRM_SECONDS, Conversation, Reply, Turn, clear_conversation, conversation, current_turn,
@@ -72,6 +72,21 @@ agent_executor = create_agent()
     }
 )
 async def process_input(user_input: UserInput) -> str:
+    return (await _process(user_input)).answer
+
+
+@router.post("/process/structured", response_model=ChatResponse, tags=["process"])
+async def process_structured(user_input: UserInput) -> ChatResponse:
+    """Return the last validated tool outcome or an unverified conversational message."""
+    reply = await _process(user_input)
+    return reply.structured or ChatResponse(message=reply.answer, status="MESSAGE")
+
+
+def _notice(fingerprint: bytes, message: str, status: ChatStatus) -> Reply:
+    return Reply(fingerprint, message, ChatResponse(message=message, status=status))
+
+
+async def _process(user_input: UserInput) -> Reply:
     text = user_input.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Enter a message.")
@@ -80,65 +95,70 @@ async def process_input(user_input: UserInput) -> str:
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail="Chat is busy. Please try again.") from exc
 
+    fingerprint = sha256(text.encode()).digest()
     limit = backend.Deadline(backend.monotonic() + TURN_TIMEOUT_SECONDS)
     token = backend.deadline.set(limit)
     try:
         async with asyncio.timeout(TURN_TIMEOUT_SECONDS):
-            return await _process_turn(user_input, text, chat)
+            return await _process_turn(user_input, text, chat, fingerprint)
     except TimeoutError:
         if limit.write_started:
-            return UNCERTAIN
-        return "The request timed out. Please try again."
+            return _notice(fingerprint, UNCERTAIN, "UNCERTAIN")
+        return _notice(fingerprint, "The request timed out. Please try again.", "TIMEOUT")
     finally:
         # A cancelled coroutine cannot stop a synchronous worker already running.
         limit.closed = True
         backend.deadline.reset(token)
 
 
-async def _process_turn(user_input: UserInput, text: str, chat: Conversation) -> str:
+async def _process_turn(user_input: UserInput, text: str, chat: Conversation, fingerprint: bytes) -> Reply:
     async with chat.serialized():
         backend.remaining()
         key = user_input.request_id
         if key is None:
-            return await _answer(user_input, text, chat, None)
+            return await _answer(user_input, text, chat, None, fingerprint)
 
         # Check under the session lock, before removing a pending approval.
-        fingerprint = sha256(text.encode()).digest()
         previous = chat.replay(key)
         if previous:
             if previous.fingerprint != fingerprint:
                 raise HTTPException(status_code=409, detail="Request ID already used for another message.")
-            return previous.answer
+            return previous
 
         operation_id = uuid5(NAMESPACE_URL, f"loan-chat/{user_input.session_id}/{key}")
         try:
-            answer = await _answer(user_input, text, chat, operation_id)
+            reply = await _answer(user_input, text, chat, operation_id, fingerprint)
         except (Exception, asyncio.CancelledError):
             # An interrupted write may still commit on the worker thread.
             limit = backend.deadline.get()
             if limit and limit.write_started:
-                chat.record(key, Reply(fingerprint, UNCERTAIN))
+                chat.record(key, _notice(fingerprint, UNCERTAIN, "UNCERTAIN"))
             raise
-        chat.record(key, Reply(fingerprint, answer))
-        return answer
+        chat.record(key, reply)
+        return reply
 
 
 async def _answer(user_input: UserInput, text: str, chat: Conversation,
-                  operation_id: UUID | None) -> str:
+                  operation_id: UUID | None, fingerprint: bytes) -> Reply:
+    outcome = None
     # Only the immediately following message can confirm a proposal, once.
     pending, chat.pending = chat.pending, None
     reply = text.casefold().rstrip("!.")
     if reply in {"yes", "confirm", "yes please", "yes, please", "confirm transfer"}:
         if not pending or monotonic() - pending.created >= CONFIRM_SECONDS:
             answer = "There is no pending transfer. Please specify the source and destination."
+            outcome = ChatResponse(message=answer, status="NEEDS_INPUT")
         else:
-            token = current_turn.set(Turn(text, operation_id=pending.operation_id))
+            turn = Turn(text, operation_id=pending.operation_id)
+            token = current_turn.set(turn)
             try:
                 answer = await asyncio.to_thread(execute_transfer, pending.source, pending.destination)
+                outcome = turn.outcome
             finally:
                 current_turn.reset(token)
     elif reply in {"no", "cancel", "cancel transfer"} and pending:
         answer = "Transfer cancelled. No loans were moved."
+        outcome = ChatResponse(message=answer, status="CANCELLED")
     else:
         history = list(chat.history.messages)
         turn = Turn(text, business=chat.business, operation_id=operation_id,
@@ -152,8 +172,8 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
         except TimeoutError:
             raise
         except ContextLimitExceeded:
-            return ("This request exceeds the chat token budget. Check any changes "
-                    "before retrying with a shorter request.")
+            return _notice(fingerprint, "This request exceeds the chat token budget. Check any changes "
+                           "before retrying with a shorter request.", "ERROR")
         except Exception as exc:
             logger.error("Chat processing failed (%s)", type(exc).__name__)
             raise HTTPException(status_code=500, detail="Chat processing failed.") from exc
@@ -163,11 +183,13 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
         chat.business = turn.next_business()
         if turn.proposal and user_input.session_id is None:
             answer = "Please specify both usernames: transfer all loans from SOURCE to DESTINATION."
+            outcome = ChatResponse(message=answer, status="NEEDS_INPUT")
         else:
             chat.pending = turn.proposal
+            outcome = turn.outcome
 
     chat.remember(text, answer)
-    return answer
+    return Reply(fingerprint, answer, outcome)
 
 
 @router.delete("/sessions/{session_id}", status_code=204)
