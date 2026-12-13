@@ -38,6 +38,12 @@ Fix defects on the active line. Historical tags stay fixed. Backport a fix only 
 
 Revisit full rebuilds when corpus size, concurrent readers or index refresh times justify incremental updates. The [offline checks](WEEK2_KNOWLEDGE_BASE_PLAN.md#verification-on-windows) verify page references independently of future retrieval.
 
+## D08 · Compare passages within the same source section
+
+**Adopted for W2.3 · 2026-12-13.** Keep each passage inside a single section and revision so one citation can identify its source. Compare token windows with natural breaks under the same reference budget. Crossing sections would fill more windows but would require mapping multiple evidence locations per passage.
+
+Use the existing `tiktoken` dependency with `o200k_base` as a local reference. The [comparison](WEEK2_EVALUATION_PLAN.md#passage-preservation) supports keeping both strategies. Recount with the chosen embedding model in W2.4 and decide between strategies after measuring ranked retrieval.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.

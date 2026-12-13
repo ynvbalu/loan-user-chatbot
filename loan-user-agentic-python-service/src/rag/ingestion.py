@@ -135,7 +135,7 @@ def ingest(root: Path = LIBRARY) -> dict:
     return snapshot
 
 
-def _publish(path: Path, snapshot: dict) -> None:
+def publish_snapshot(path: Path, snapshot: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     # Windows requires a closed file for replacement. Keep it on the same volume.
     stream = NamedTemporaryFile(dir=path.parent, delete=False)
@@ -165,11 +165,11 @@ def refresh(root: Path = LIBRARY, output: Path = SNAPSHOT) -> dict:
     try:
         snapshot = ingest(root)
     except IngestionError:
-        _publish(output, {"status": "unavailable"})
+        publish_snapshot(output, {"status": "unavailable"})
         raise
     before = _previous(output)
     after = snapshot["active"] | snapshot["archived"]
-    _publish(output, snapshot)
+    publish_snapshot(output, snapshot)
     return {
         "active": len(snapshot["active"]),
         "archived": len(snapshot["archived"]),

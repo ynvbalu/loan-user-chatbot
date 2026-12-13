@@ -99,6 +99,37 @@ Run both offline suites from the service directory after installation.
 
 The 30 cases have 67 evidence references. Each reference supplies the document ID, version, section and an exact text anchor after whitespace normalization. The 54 PDF references also include a page. Cases 06, 29 and 30 have no source references by design. Verify the complete referenced section when scoring. A matching phrase alone cannot establish the entire answer. The [evaluation plan](WEEK2_EVALUATION_PLAN.md) defines scoring.
 
-## Before W2.3
+## Compare chunks on Windows
 
-Check the approval matrix above and compare the current and archived versions of SLA-009. The [next step](WEEK2_IMPLEMENTATION_PLAN.md#implementation-sequence) compares fixed-size and section-aware chunks while retaining the original evidence locations. No search index or chatbot connection is required for W2.2.
+W2.3 slices each section into passages small enough to send to a future embedding model. For example, open section 06 of the [manual transfer guide](../loan-user-agentic-python-service/knowledge_base/guides/manual-transfer.md). A key conflict and its recovery instructions occupy one table row. Splitting the row can hide the recovery instructions from a later search.
+
+Use the same Python environment as above. Run from the repository root. The first use of `o200k_base` may download the public tokenizer vocabulary into the local `tiktoken` cache. No documents leave the machine and no model key is needed.
+
+```powershell
+Push-Location .\loan-user-agentic-python-service
+try {
+    .\.venv\Scripts\python.exe -m src.rag.chunking
+    if ($LASTEXITCODE) { throw 'Chunking failed. Treat any old output as stale.' }
+    .\.venv\Scripts\python.exe -m evaluation.compare_chunks
+    if ($LASTEXITCODE) { throw 'Comparison failed. Check the reviewed sources.' }
+    $result = Get-Content -Raw -Encoding UTF8 .\var\knowledge\chunks.json | ConvertFrom-Json
+    foreach ($method in 'fixed', 'section_aware') {
+        $result.strategies.$method.active |
+            Where-Object { $_.document_id -eq 'LOAN-API-002' -and $_.section -eq '6' } |
+            Format-List strategy, start, end, token_count, overlap_tokens, boundary, text
+    }
+} finally { Pop-Location }
+```
+
+The [splitter](../loan-user-agentic-python-service/src/rag/chunking.py) reuses W2.2 ingestion in memory to validate the sources on each run. It writes both strategies together to an ignored `var/knowledge/chunks.json`. It leaves `snapshot.json` alone. Repeat after library edits. Use `active` for the reference date. Each strategy has its own `archived` group.
+
+- **Fixed** fills a token window within each section, even if the window ends inside a row.
+- **Section-aware** looks for a natural break in the second half of the window. It favors paragraphs and complete Markdown rows before sentences, lines and words. Overlong content can still require a hard split. The next passage can use less overlap to avoid repeating part of a row.
+- **Source location** stays with each chunk. `start` and `end` are zero-based character offsets into the extracted section. The end is exclusive. `text` is the exact slice. The ID is a stable digest of the passage, strategy and metadata.
+- **Token budget** counts `prefix + text` together, including the document title and section heading. The default is 160 tokens including a two-token reserve, with up to 24 tokens of repeated text. `token_count` excludes the reserve. `overlap_tokens` measures the actual overlap. To experiment from the service directory, append `--max-tokens 128 --overlap 16` to the chunking command. Rerun with defaults to restore the baseline.
+
+The [comparison](../loan-user-agentic-python-service/evaluation/compare_chunks.py) reads the answer key only after chunking. Check the [baseline results](WEEK2_EVALUATION_PLAN.md#passage-preservation) and run `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_chunking.py -v` from the service directory. The tests use an in-memory byte vocabulary so they work without a tokenizer download.
+
+## Before W2.4
+
+Choose an embedding model and rerun the comparison with its tokenizer, actual special tokens and input limit. Reject truncation before indexing. The current reference counts do not certify compatibility with an embedding model. The chatbot still has no policy search tool.
