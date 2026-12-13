@@ -52,3 +52,11 @@ The following body requests a change to one loan. Use the numeric database ID re
 ```
 
 **Omitting `loanIds` or sending an empty list transfers all loans held by the source user.** [LoanServiceImpl](src/main/java/com/loan/service/impl/LoanServiceImpl.java) resolves both usernames case-insensitively and checks that each retrieved loan belongs to the source. A missing loan ID returns 404 and a loan owned by another user returns 409. Either error cancels the entire transfer. The chatbot sends `"requireSourceOoo": true` so the API rechecks the source status before reassignment. Manual transfers omit this flag by default. After a transfer, query both users' loan lists to verify the new assignments.
+
+## Duplicate write protection
+
+`POST /api/loans/transfer` and `PUT /api/users/username/{username}/ooo` accept an optional `Idempotency-Key` header. Choose a random UUID per operation and reuse it only for the same request. Existing clients can omit it. Unkeyed API submissions remain independent.
+
+[IdempotencyService](src/main/java/com/loan/service/IdempotencyService.java) serializes keyed writes in this single JVM. Each successful mutation and its receipt commit in the same transaction. A rollback leaves no successful receipt. A matching replay returns the original status update snapshot or the transfer's empty HTTP 200 without changing current records. Another payload or endpoint with that key returns HTTP 409. Username case and the order or repetition of loan IDs do not affect the fingerprint. An empty list and an omitted list both mean all loans.
+
+Receipts contain a hashed key, payload fingerprint, expiration and, for status updates, the original user response. Treat that snapshot as private data. Receipts expire after one hour and are removed on the next committed keyed operation. Restarting the in-memory H2 database loses them. This local mechanism does not coordinate multiple JVMs.

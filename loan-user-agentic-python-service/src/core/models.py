@@ -4,6 +4,7 @@ from typing import Dict, Any, Optional, Union
 
 class UserInput(BaseModel):
     """Input model for processing natural language requests."""
+    request_id: UUID | None = Field(default=None, description="Reuse only for the same submission")
     session_id: UUID | None = Field(default=None, description="Reuse a UUID for follow-up messages")
     text: str = Field(
         ...,

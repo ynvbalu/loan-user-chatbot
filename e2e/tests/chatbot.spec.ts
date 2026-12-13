@@ -210,3 +210,39 @@ test('lost chat response warns the user without resubmitting', async ({ page }) 
   await ask(page, 'Count users', /Check the current records/);
   expect(attempts).toBe(1);
 });
+
+test('retry recovers a lost update response and a new submission gets a fresh ID', async ({ page, request }) => {
+  await openChat(page);
+  const ids: string[] = [];
+  const url = api + '/users/username/linda/ooo';
+  const command = 'Mark Linda as OOO';
+  await page.route('**/api/v1/process', async route => {
+    ids.push(route.request().postDataJSON().request_id);
+    if (ids.length === 1) {
+      // Drop the reply only after the real services have finished the write.
+      const response = await route.fetch();
+      expect(response.ok()).toBeTruthy();
+      await route.abort();
+      return;
+    }
+    await route.continue();
+  });
+  try {
+    await ask(page, command, /Check the current records/);
+    expect(ids).toHaveLength(1);
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await (await request.get(url)).json()).toBe(true);
+    // Another operator changes the record before the first user retries.
+    expect((await request.put(url, { data: { oooStatus: false } })).ok()).toBeTruthy();
+    await page.getByRole('button', { name: 'Retry last message' }).click();
+    await expect(page.getByLabel('Chat history').locator('pre').last()).toHaveText(/Successfully set user linda/i);
+    expect(ids[1] === ids[0]).toBe(true);
+    expect(await (await request.get(url)).json()).toBe(false);
+    await ask(page, command, /Successfully set user linda/i);
+    expect(ids).toHaveLength(3);
+    expect(ids[2] !== ids[0]).toBe(true);
+    expect(await (await request.get(url)).json()).toBe(true);
+  } finally {
+    expect((await request.put(url, { data: { oooStatus: false } })).ok()).toBeTruthy();
+  }
+});

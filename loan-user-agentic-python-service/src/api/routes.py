@@ -2,19 +2,24 @@ from fastapi import APIRouter, HTTPException
 import logging
 import asyncio
 from time import monotonic
-from uuid import UUID
+from hashlib import sha256
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from src.config.settings import TURN_TIMEOUT_SECONDS
 from src.core import backend_client as backend
 from src.core.models import UserInput
 from src.core.context import ContextLimitExceeded
-from src.core.memory import CONFIRM_SECONDS, Conversation, Turn, clear_conversation, conversation, current_turn
+from src.core.memory import (
+    CONFIRM_SECONDS, Conversation, Reply, Turn, clear_conversation, conversation, current_turn,
+)
 from src.core.tools import execute_transfer
 from src.core.agent import create_agent
 from fastapi.responses import PlainTextResponse
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+UNCERTAIN = ("The change may have completed. Check current loan assignments or "
+             "availability before retrying.")
 
 # Create agent instance
 agent_executor = create_agent()
@@ -71,7 +76,7 @@ async def process_input(user_input: UserInput) -> str:
     if not text:
         raise HTTPException(status_code=422, detail="Enter a message.")
     try:
-        chat = conversation(user_input.session_id)
+        chat = conversation(user_input.session_id, user_input.request_id)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail="Chat is busy. Please try again.") from exc
 
@@ -82,8 +87,7 @@ async def process_input(user_input: UserInput) -> str:
             return await _process_turn(user_input, text, chat)
     except TimeoutError:
         if limit.write_started:
-            return ("The change may have completed. Check current loan assignments or "
-                    "availability before retrying.")
+            return UNCERTAIN
         return "The request timed out. Please try again."
     finally:
         # A cancelled coroutine cannot stop a synchronous worker already running.
@@ -94,45 +98,76 @@ async def process_input(user_input: UserInput) -> str:
 async def _process_turn(user_input: UserInput, text: str, chat: Conversation) -> str:
     async with chat.serialized():
         backend.remaining()
-        # Only the immediately following message can confirm a proposal, once.
-        pending, chat.pending = chat.pending, None
-        reply = text.casefold().rstrip("!.")
-        if reply in {"yes", "confirm", "yes please", "yes, please", "confirm transfer"}:
-            if not pending or monotonic() - pending.created >= CONFIRM_SECONDS:
-                answer = "There is no pending transfer. Please specify the source and destination."
-            else:
-                answer = await asyncio.to_thread(execute_transfer, pending.source, pending.destination)
-        elif reply in {"no", "cancel", "cancel transfer"} and pending:
-            answer = "Transfer cancelled. No loans were moved."
+        key = user_input.request_id
+        if key is None:
+            return await _answer(user_input, text, chat, None)
+
+        # Check under the session lock, before removing a pending approval.
+        fingerprint = sha256(text.encode()).digest()
+        previous = chat.replay(key)
+        if previous:
+            if previous.fingerprint != fingerprint:
+                raise HTTPException(status_code=409, detail="Request ID already used for another message.")
+            return previous.answer
+
+        operation_id = uuid5(NAMESPACE_URL, f"loan-chat/{user_input.session_id}/{key}")
+        try:
+            answer = await _answer(user_input, text, chat, operation_id)
+        except (Exception, asyncio.CancelledError):
+            # An interrupted write may still commit on the worker thread.
+            limit = backend.deadline.get()
+            if limit and limit.write_started:
+                chat.record(key, Reply(fingerprint, UNCERTAIN))
+            raise
+        chat.record(key, Reply(fingerprint, answer))
+        return answer
+
+
+async def _answer(user_input: UserInput, text: str, chat: Conversation,
+                  operation_id: UUID | None) -> str:
+    # Only the immediately following message can confirm a proposal, once.
+    pending, chat.pending = chat.pending, None
+    reply = text.casefold().rstrip("!.")
+    if reply in {"yes", "confirm", "yes please", "yes, please", "confirm transfer"}:
+        if not pending or monotonic() - pending.created >= CONFIRM_SECONDS:
+            answer = "There is no pending transfer. Please specify the source and destination."
         else:
-            history = list(chat.history.messages)
-            turn = Turn(text, business=chat.business,
-                        previous_question=history[-2].content if history else "")
-            token = current_turn.set(turn)
+            token = current_turn.set(Turn(text, operation_id=pending.operation_id))
             try:
-                result = await agent_executor.ainvoke({
-                    "input": text, "chat_history": history,
-                    "reference_username": chat.business.username,
-                })
-            except TimeoutError:
-                raise
-            except ContextLimitExceeded:
-                return ("This request exceeds the chat token budget. Check any changes "
-                        "before retrying with a shorter request.")
-            except Exception as exc:
-                logger.error("Chat processing failed (%s)", type(exc).__name__)
-                raise HTTPException(status_code=500, detail="Chat processing failed.") from exc
+                answer = await asyncio.to_thread(execute_transfer, pending.source, pending.destination)
             finally:
                 current_turn.reset(token)
-            answer = extract_answer(result)
-            chat.business = turn.next_business()
-            if turn.proposal and user_input.session_id is None:
-                answer = "Please specify both usernames: transfer all loans from SOURCE to DESTINATION."
-            else:
-                chat.pending = turn.proposal
+    elif reply in {"no", "cancel", "cancel transfer"} and pending:
+        answer = "Transfer cancelled. No loans were moved."
+    else:
+        history = list(chat.history.messages)
+        turn = Turn(text, business=chat.business, operation_id=operation_id,
+                    previous_question=history[-2].content if history else "")
+        token = current_turn.set(turn)
+        try:
+            result = await agent_executor.ainvoke({
+                "input": text, "chat_history": history,
+                "reference_username": chat.business.username,
+            })
+        except TimeoutError:
+            raise
+        except ContextLimitExceeded:
+            return ("This request exceeds the chat token budget. Check any changes "
+                    "before retrying with a shorter request.")
+        except Exception as exc:
+            logger.error("Chat processing failed (%s)", type(exc).__name__)
+            raise HTTPException(status_code=500, detail="Chat processing failed.") from exc
+        finally:
+            current_turn.reset(token)
+        answer = extract_answer(result)
+        chat.business = turn.next_business()
+        if turn.proposal and user_input.session_id is None:
+            answer = "Please specify both usernames: transfer all loans from SOURCE to DESTINATION."
+        else:
+            chat.pending = turn.proposal
 
-        chat.remember(text, answer)
-        return answer
+    chat.remember(text, answer)
+    return answer
 
 
 @router.delete("/sessions/{session_id}", status_code=204)

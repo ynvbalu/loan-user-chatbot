@@ -6,6 +6,7 @@ from time import monotonic, sleep
 import requests
 from requests.exceptions import Timeout
 
+from src.core.memory import current_turn
 from src.config.settings import (
     BACKEND_CONNECT_SECONDS, BACKEND_READ_ATTEMPTS, BACKEND_READ_SECONDS,
 )
@@ -60,10 +61,14 @@ def read(url: str) -> requests.Response:
 def write(method: str, url: str, payload: dict) -> requests.Response:
     # Spring can commit before a response is lost. Never follow a redirect or retry.
     send = {"PUT": requests.put, "POST": requests.post}[method]
+    turn = current_turn.get()
+    options = {}
+    if turn and turn.operation_id:
+        options["headers"] = {"Idempotency-Key": str(turn.operation_id)}
     timeout = _timeout()
     limit = deadline.get()
     if limit:
         limit.write_started = True
-    response = send(url, json=payload, timeout=timeout, allow_redirects=False)
+    response = send(url, json=payload, timeout=timeout, allow_redirects=False, **options)
     remaining()
     return response

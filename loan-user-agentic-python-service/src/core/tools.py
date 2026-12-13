@@ -103,6 +103,22 @@ def _loan_count(data: dict) -> int:
     return count
 
 
+def _write_once(name, text, action):
+    turn = current_turn.get()
+    if turn is None:
+        return action(text)
+    # LangChain may dispatch tools on worker threads. Serialize the first action
+    # and retain even an uncertain answer, so a second invocation cannot retry it.
+    with turn.write_lock:
+        if turn.write_request is not None:
+            if turn.write_request == (name, text) and turn.write_answer:
+                return turn.write_answer
+            return "Only one change is allowed per message. Check current records."
+        turn.write_request = (name, text)
+        turn.write_answer = action(text)
+        return turn.write_answer
+
+
 class TransferLoanTool(BaseTool):
     name: str = "transfer_loan"
     return_direct: bool = True
@@ -116,6 +132,9 @@ class TransferLoanTool(BaseTool):
     IMPORTANT: The transfer will only proceed if the source user (user1) is confirmed to be OOO."""
 
     def _run(self, input_str: str) -> str:
+        return _write_once(self.name, input_str, self._apply)
+
+    def _apply(self, input_str: str) -> str:
         try:
             extraction_result = _extract("transfer", input_str)
             
@@ -149,7 +168,7 @@ class TransferLoanTool(BaseTool):
             if not explicit:
                 if turn is None:
                     return "Please specify both usernames: transfer all loans from SOURCE to DESTINATION."
-                turn.proposal = Transfer(from_username, to_username)
+                turn.proposal = Transfer(from_username, to_username, operation_id=turn.operation_id)
                 return (f"Transfer all loans from {from_username} to {to_username}? "
                         "Reply Yes to confirm or No to cancel.")
             return execute_transfer(from_username, to_username)
@@ -331,6 +350,9 @@ class SetUserOOOTool(BaseTool):
     """
 
     def _run(self, input_str: str) -> str:
+        return _write_once(self.name, input_str, self._apply)
+
+    def _apply(self, input_str: str) -> str:
         try:
             extraction_result = _extract("set_ooo", input_str)
             
