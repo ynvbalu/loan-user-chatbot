@@ -32,10 +32,14 @@ function Summary({ data }: { data: MetricsSummary }) {
     return <Alert severity="info">No requests recorded for this selection. Send a chat message to get started.</Alert>;
   }
 
+  const tokens = data.total_tokens ?? data.reported_tokens ?? null;
+  const cost = data.estimated_cost_usd ?? data.known_cost_usd ?? null;
   const cards = [
     ['Total requests', number.format(data.total_requests)],
-    ['Total tokens', data.total_tokens === null ? 'Unavailable' : number.format(data.total_tokens)],
-    ['Estimated cost (USD)', data.estimated_cost_usd === null ? 'Unavailable' : usd.format(data.estimated_cost_usd)],
+    [data.total_tokens === null ? 'Reported tokens' : 'Total tokens',
+      tokens === null ? 'Unavailable' : number.format(tokens)],
+    [data.estimated_cost_usd === null ? 'Estimated subtotal (USD)' : 'Estimated cost (USD)',
+      cost === null ? 'Unavailable' : usd.format(cost)],
     ['Average latency', data.average_latency_ms === null ? 'Unavailable' : `${number.format(data.average_latency_ms)} ms`],
   ];
 
@@ -53,7 +57,7 @@ function Summary({ data }: { data: MetricsSummary }) {
       </Box>
       {(data.incomplete_usage_requests > 0 || data.missing_cost_requests > 0) && (
         <Alert severity="warning">
-          Totals are unavailable where reports are incomplete.
+          Only reported usage and available estimates are included. Missing values are unknown.
           {data.incomplete_usage_requests > 0 && ` Requests with missing token data: ${number.format(data.incomplete_usage_requests)}.`}
           {data.missing_cost_requests > 0 && ` Requests with missing cost estimates: ${number.format(data.missing_cost_requests)}.`}
         </Alert>

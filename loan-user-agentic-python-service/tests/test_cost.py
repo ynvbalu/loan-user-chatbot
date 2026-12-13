@@ -37,6 +37,16 @@ class CostTest(unittest.TestCase):
         self.assertEqual(self.mistral.estimate(usage(1, 0)), Decimal("0.00000015"))
         self.assertEqual(self.mistral.estimate(usage(0, 1)), Decimal("0.00000060"))
 
+    def test_mistral_cache_read_pricing(self):
+        tracker = UsageTracker(self.mistral)
+        record(tracker, usage(1000, 10, input_token_details={"cache_read": 800}))
+        result = tracker.snapshot()
+        self.assertEqual(result.total_tokens, 1010)
+        self.assertEqual(result.estimated_cost_usd, 0.000048)
+        self.assertEqual(result.cost_status, "estimated")
+        for details in ({"cache_read": 1001}, {"cache_creation": 1}):
+            self.assertIsNone(self.mistral.estimate(usage(1000, 10, input_token_details=details)))
+
     def test_cache_reads_and_writes_are_subsets_of_input(self):
         counts = usage(100, 10, input_token_details={"cache_read": 40, "cache_creation": 10},
                        output_token_details={"reasoning": 5})

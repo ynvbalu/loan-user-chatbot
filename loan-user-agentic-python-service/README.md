@@ -198,6 +198,8 @@ To check a replay, run the last PowerShell command above again with the same `$b
 
 The structured endpoint adds `estimated_cost_usd` and `cost_status` to `metadata`. The plain-text endpoint provides `X-AI-Estimated-Cost-Usd` and `X-AI-Cost-Status` headers. A missing estimate is null in JSON and omitted from headers.
 
+For Mistral Small 4, [cached input](https://docs.mistral.ai/inference/pricing) costs $0.015 per million tokens. Only the uncached portion is priced at $0.15 per million. Prior records without a cache breakdown retain their original cost status.
+
 The [rate table](src/config/pricing.py) uses standard text prices in USD per million tokens, reviewed December 12, 2026. Check provider pricing before changing models, especially when an alias moves to a new version. To price a new model, add its exact provider and model ID to the table with verified rates and test cases.
 
 | Model | Input | Output | Pricing reference |
@@ -228,7 +230,7 @@ Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/metrics/summary?provider=mistral
 `GET /api/v1/metrics/summary` reads all retained records. The optional `provider` accepts `mistral` or `openai`. This local endpoint has no authentication. Keep the service on loopback.
 
 - `total_requests` and `average_latency_ms` include cached requests. `replayed_requests` counts those separately. `http_errors` counts HTTP statuses of 400 or higher. Business outcomes returned with HTTP 200 are excluded from that error count.
-- `model_calls` and `tool_calls` sum recorded work. `total_tokens` is null when `incomplete_usage_requests` is positive. `estimated_cost_usd` is null when `missing_cost_requests` is positive. These measurements cover saved rows only.
+- `model_calls` and `tool_calls` sum recorded work. `total_tokens` is null when `incomplete_usage_requests` is positive. `estimated_cost_usd` is null when `missing_cost_requests` is positive. For incomplete totals, `reported_tokens` sums the tokens providers reported, including partial reports. `known_cost_usd` sums available per-request estimates. Each subtotal is null if no values were recorded. These measurements cover saved rows only.
 - With no records, counts and cost are zero and average latency is null. Reading the summary creates no file or measurement. Unreadable storage returns HTTP 503 without exposing local paths.
 - Send a new chat message and refresh the summary to verify the request count increases. A running service started before this change needs a restart.
 

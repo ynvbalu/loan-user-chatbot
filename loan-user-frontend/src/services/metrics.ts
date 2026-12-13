@@ -11,6 +11,8 @@ export interface MetricsSummary {
   tool_calls: number;
   incomplete_usage_requests: number;
   missing_cost_requests: number;
+  reported_tokens: number | null;
+  known_cost_usd: number | null;
   total_tokens: number | null;
   estimated_cost_usd: number | null;
   average_latency_ms: number | null;

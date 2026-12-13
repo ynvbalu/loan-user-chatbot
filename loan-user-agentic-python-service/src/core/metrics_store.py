@@ -62,6 +62,8 @@ SELECT COUNT(*) AS total_requests,
             THEN COALESCE(SUM(total_tokens), 0) END AS total_tokens,
        CASE WHEN COUNT(*) = COUNT(estimated_cost_usd)
             THEN COALESCE(SUM(estimated_cost_usd), 0.0) END AS estimated_cost_usd,
+       SUM(total_tokens) AS reported_tokens,
+       SUM(estimated_cost_usd) AS known_cost_usd,
        AVG(latency_ms) AS average_latency_ms
 FROM request_metrics
 WHERE :provider IS NULL OR provider = :provider
