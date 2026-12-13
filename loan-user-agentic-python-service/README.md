@@ -217,6 +217,21 @@ Each call is priced separately and summed using decimal arithmetic. For the simu
 
 Estimates exclude credits, negotiated pricing, taxes and other provider charges. No additional provider request is made. Compare the result with the provider's usage dashboard for actual charges.
 
+## Metrics summary API
+
+With the updated Python service running, open [the summary](http://127.0.0.1:8000/api/v1/metrics/summary) or use **metrics** in [Swagger UI](http://127.0.0.1:8000/docs). To check Mistral traffic in PowerShell, run
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/metrics/summary?provider=mistral'
+```
+
+`GET /api/v1/metrics/summary` reads all retained records. The optional `provider` accepts `mistral` or `openai`. This local endpoint has no authentication. Keep the service on loopback.
+
+- `total_requests` and `average_latency_ms` include cached requests. `replayed_requests` counts those separately. `http_errors` counts HTTP statuses of 400 or higher. Business outcomes returned with HTTP 200 are excluded from that error count.
+- `model_calls` and `tool_calls` sum recorded work. `total_tokens` is null when `incomplete_usage_requests` is positive. `estimated_cost_usd` is null when `missing_cost_requests` is positive. These measurements cover saved rows only.
+- With no records, counts and cost are zero and average latency is null. Reading the summary creates no file or measurement. Unreadable storage returns HTTP 503 without exposing local paths.
+- Send a new chat message and refresh the summary to verify the request count increases. A running service started before this change needs a restart.
+
 ## Local SQLite metrics
 
 After a chat request reaches either process handler, FastAPI attempts to append one row to `request_metrics` in `var/metrics.sqlite3`. The first write creates the directory, file and table. Set `METRICS_DB_PATH` before startup to change the location. Relative paths resolve from the Python service folder. Python includes SQLite.

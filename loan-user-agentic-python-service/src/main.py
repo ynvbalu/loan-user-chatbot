@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from src.api.metrics import router as metrics_router
 from src.api.routes import router
 from src.config.settings import METRICS_DB_PATH, PROMPT_VERSION, setup_logging
 from src.core.metrics_store import MetricsStore
@@ -75,6 +76,7 @@ def create_app(metrics_path: Path | None = METRICS_DB_PATH) -> FastAPI:
 
     # Include API routes
     app.include_router(router, prefix="/api/v1", tags=["process"])
+    app.include_router(metrics_router, prefix="/api/v1", tags=["metrics"])
     app.add_exception_handler(RequestValidationError, invalid_request)
     app.get("/health", tags=["health"])(health_check)
     return app

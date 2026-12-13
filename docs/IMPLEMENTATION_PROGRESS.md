@@ -1,6 +1,13 @@
 # Implementation progress
 
-**2026-12-12 · Phase 2.5** — Local SQLite request metrics implemented on the merged Phase 2.4 baseline. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 2.6** — Read-only metrics summary implemented on the merged Phase 2.5 baseline. Week 1 baseline `057e584` on `main`.
+
+## Phase 2.6 metrics API verification
+
+The [summary API](../loan-user-agentic-python-service/README.md#metrics-summary-api) reports aggregate metrics for all stored requests or one provider. The React dashboard remains separate work.
+
+- [API tests](../loan-user-agentic-python-service/tests/test_metrics_api.py) cover empty storage, provider selection, read-only access, missing totals, replay handling and redacted errors.
+- On Windows, 125 Python tests passed per simulated provider with external connections blocked. A separate Uvicorn process returned HTTP 200 with 79 requests and two replays from the existing isolated browser test database. Browser scenarios and live model calls were not rerun for this API change.
 
 ## Phase 2.5 SQLite verification
 

@@ -180,3 +180,17 @@ class RequestMetrics(TokenUsage):
 
 class StructuredChatResponse(ChatResponse):
     metadata: RequestMetrics
+
+
+class MetricsSummary(ResponseModel):
+    """All stored requests in scope. Incomplete token or cost totals are null."""
+    total_requests: int = 0
+    replayed_requests: int = 0
+    http_errors: int = 0
+    model_calls: int = 0
+    tool_calls: int = 0
+    incomplete_usage_requests: int = 0
+    missing_cost_requests: int = 0
+    total_tokens: int | None = 0
+    estimated_cost_usd: float | None = 0.0
+    average_latency_ms: float | None = None

@@ -38,6 +38,12 @@ Append measurements for both chat formats through `src/core/metrics_store.py`. C
 
 **Acceptance** — Verify persistence across restarts, session grouping without raw identifiers, concurrent writes, error outcomes, unavailable cost and replay accounting. Verify that a locked file cannot trigger a second business operation or change the chat response. Exclude chat content, credentials and business records.
 
+## 2.6 Metrics REST API
+
+Expose `GET /api/v1/metrics/summary` via `src/api/metrics.py` and a read-only aggregate in `src/core/metrics_store.py`. Use the existing provider names for optional filtering.
+
+**Acceptance** — Verify the all-provider and filtered totals, replay counts, latency, HTTP errors, incomplete reporting and empty results. Keep the response free of identifiers and row details. Reads must preserve the database and return a generic error on storage failure.
+
 ## 4.1 Token-aware history
 
 **Change** — Add `src/core/context.py` for a deterministic history selector and `src/config/settings.py` settings for a model budget and reserves. Use `src/core/memory.py` for bounded storage, `src/api/routes.py` for the locked snapshot and `src/core/agent.py` for final prompt accounting before each model call. Keep ten exchanges as an upper bound. If importing a tokenizer directly, declare it in `requirements.txt` and `pyproject.toml` and synchronize `poetry.lock`.
