@@ -1,0 +1,37 @@
+# Decision log
+
+Status as of 2026-12-13. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D01 · One repository for the cohort
+
+**Adopted · 2026-12-13.** Continue in `ynvbalu/loan-user-chatbot` with short-lived branches, reviewed changes into `main` and a milestone release for each completed week. Use the [branch conventions](../AGENTS.md#branches-and-documentation), including `doc/` for documentation.
+
+Separate repositories would make demos easy to identify but would multiply maintenance and hide which fixes a later week inherited. Keep weekly snapshots in Git. An optional detached worktree can run a past version with its own dependencies, storage and ports.
+
+Fix defects on the active line. Historical tags stay fixed. Backport a fix only for a supported older release, using a new patch version. Preserve release notes with setup requirements, comparisons, tests, known gaps and public demo links.
+
+**Week 1 released · 2026-12-13.** [v1.0.0 — Agentic AI Foundation](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) points to [20104c8](https://github.com/ynvbalu/loan-user-chatbot/commit/20104c8349e00c9bedb04fb5ef5956e79e65dce5). The [Windows checks](../AGENTS.md#windows-verification) and [browser suite](TESTING.md) passed before publication. To inspect the release in a separate folder, run `git fetch --tags` and then `git worktree add --detach ..\loan-user-chatbot-week1 v1.0.0` from the repository root. Install dependencies in that folder and stop any services using the same ports before running it. A Git tag does not freeze external model behavior or recreate local databases.
+
+## D02 · Project knowledge stays beside the code
+
+**Adopted · 2026-12-13.** The [project guide](../README.md#project-guide) is the entry point. Keep hypotheses in [brainstorming](BRAINSTORMING.md), decisions here and observed results in progress. This lets a new contributor understand an earlier release without access to private chats or course accounts. Keep the original [Week 1 review](WEEK1_IMPLEMENTATION.md) intact.
+
+## D03 · Keep authority over business changes in application code
+
+**Adopted · Week 1, recorded 2026-12-13.** The model interprets language and proposes tool inputs. Validate original intent, session state and live eligibility before mutation. The chat transfer path retains both direct commands and single-use confirmations. A document, model-generated filter or retrieval result can never grant write permission. Keep the manual API for selected loans. See the [production gaps](PRODUCTION_READINESS.md) for the separate question of caller authorization.
+
+## D04 · Extend the existing chatbot with policy Q&A
+
+**Proposed · 2026-12-13.** Use the existing React surface, FastAPI and LangChain Classic to answer policy questions and cite evidence. The enterprise policy use case fits the operating workflow better than a new financial analysis app. Borrow the comparison of splitting and ranking methods from document analysis. Validate the proposed corpus and [Week 2 scope](WEEK2_IMPLEMENTATION_PLAN.md) before implementation. No agent framework migration is planned.
+
+## D05 · Choose retrieval technology by measurement
+
+**Proposed · 2026-12-13.** Trial Qdrant Server locally and compare against a simple baseline. Decide on embeddings, hybrid search and reranking separately. Revisit if Windows setup, search quality, latency, maintenance or cost misses the [evaluation goals](WEEK2_EVALUATION_PLAN.md). See [alternatives](TECHNOLOGY_STACK.md#retrieval-experiments).
+
+## D06 · Stage deployment work around cohort learning
+
+**Deferred · 2026-12-13.** The earlier suggestion of a full Week 1.5 production milestone would displace Week 2 retrieval practice. Keep Weeks 1–4 local. Consider staging in Week 5 and a release review in Week 6. Move deployment beyond the cohort if [readiness checks](PRODUCTION_READINESS.md) remain open.
+
+## Recording the next decision
+
+Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.

@@ -1,0 +1,36 @@
+# Brainstorming and open questions
+
+Use this page for ideas worth revisiting. An idea here carries no approval to build it. Move decisions to the [decision log](DECISION_LOG.md) and results to [progress](IMPLEMENTATION_PROGRESS.md).
+
+## 2026-12-13 · What Week 1 taught us
+
+| Observation | Design question for Week 2 |
+| --- | --- |
+| The model could select a transfer tool yet the original wording failed validation. We added regression cases for “since Alex is OOO” and “then make Linda out of office.” | Can we recognize a policy question containing the verb “transfer” and keep the whole turn read-only? |
+| “Move funds” was a misleading example for a loan ownership tool. We removed it and clarified the boundary. | Does a document mention a related topic without actually answering the question? |
+| A healthy service could still have a rejected provider key. A read-only user count checked the live path. | Can a known question verify indexing, retrieval and answer generation separately? |
+| Missing usage reports produced incomplete cost totals. The dashboard now distinguishes reported subtotals from complete totals. | What do embedding, search and generation cost separately? How do we mark an unpriced step? |
+| Pending approvals survive history trimming but expire after an unrelated turn. | What happens if someone asks about policy between a transfer proposal and “Yes”? Test that the old transfer cannot run. |
+
+## 2026-12-13 · Ideas to test
+
+| Idea | Smallest useful experiment | When to decide |
+| --- | --- | --- |
+| Ground answers in the project's own operating guide | Choose a rule about reassignment, its exception and a question the guide cannot answer. Label evidence before building retrieval. | First Week 2 discussion |
+| Compare embedding options | Index the same sanitized text locally and, if approved, with Mistral. Compare recall, setup effort, response time and charges. | After a baseline works |
+| Compare OpenRouter with the existing providers | Reuse a fixed set of lookup, refusal and tool-selection cases. Inspect structured output and pricing coverage. | Only if provider differences affect the demo |
+| Trace an agent turn with Langfuse | Sketch a trace of routing, retrieval, tool time and generation using synthetic identifiers. Check redaction before any external export. | After local measurements expose a gap |
+| Show why the agent answered | Start with clickable section citations. Add a side-by-side search playground only if it clarifies measured failures. | After the first cited answer |
+| Inspect the knowledge base | Show version, document count, chunk count and last successful refresh. | After index lifecycle tests pass |
+| Improve multi-document answers | Try query decomposition or one bounded follow-up retrieval when the first search misses a required condition. | Only after repeated measured misses |
+
+### Questions to resolve before implementation
+
+1. Which materials may we publish and use as evidence? Prefer the project's own verified documentation. Clearly label fictional supplements and confirm that the chosen corpus fits the submission.
+2. Should questions about past policy versions require an explicit date or version? How should the chatbot explain a conflict between a document and the live system?
+3. Is a local Docker service acceptable for Windows users? Which minimum memory, setup time and startup behavior should we test?
+4. Can mixed policy and live-data questions fit the existing three-iteration default and token budget? If they cannot, test a narrower read-only workflow before increasing limits.
+
+### Ideas with a recorded direction
+
+Separate weekly repositories, early production rollout and a new agent framework were considered. See [D01, D04 and D06](DECISION_LOG.md) for the reasoning. New cohort materials may change the sequence. Record the reason if that happens.
