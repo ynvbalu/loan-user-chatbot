@@ -13,6 +13,7 @@ import tiktoken
 from .ingestion import LIBRARY, SNAPSHOT, IngestionError, ingest, publish_snapshot
 
 OUTPUT = SNAPSHOT.with_name("chunks.json")
+CHUNKING_VERSION = 1
 STRATEGIES = ("fixed", "section_aware")
 REFERENCE_ENCODING = "o200k_base"
 
@@ -150,7 +151,7 @@ def build_chunks(snapshot: dict, budget: Budget, encoder: tiktoken.Encoding) -> 
     result = {
         "status": "ready",
         "as_of": snapshot["as_of"],
-        "chunking_version": 1,
+        "chunking_version": CHUNKING_VERSION,
         "encoding": encoder.name,
         "budget": asdict(budget),
         "strategies": {},

@@ -1,6 +1,6 @@
 # Week 2 implementation plan
 
-**2026-12-13 · W2.4.1 implemented locally.** W2.3 is merged. [Check Mistral embeddings](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) with one synthetic passage. The full live corpus run remains optional. Retrieval and chatbot integration remain planned.
+**2026-12-13 · W2.4.2 implemented locally.** W2.4.1 is merged. [Verify the Qdrant Cloud collection](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows) before indexing. The full corpus has not been embedded. Retrieval and chatbot integration remain planned.
 
 ## Project brief
 
@@ -31,7 +31,7 @@ Start with the [chat guide](../README.md#the-five-custom-tools), [Python guide](
 - Record document ID, owner, version, effective interval, status, section or page, visibility, source location and content hash. Preserve headings, exceptions, lists and exact identifiers during cleaning.
 - Rebuild on an explicit local refresh after edits. A successful refresh must expose additions and retire deleted or superseded content from default answers before the next query. If refresh fails, report stale or unavailable evidence and withhold claims that depend on freshness.
 - Compare fixed windows with heading-aware paragraphs under the same token ceiling. Choose a ceiling within the selected embedding model's input length, including headings and special tokens. Record actual sizes, overlap and truncation checks.
-- Trial a persistent local Qdrant server with a replaceable embedding client. Compare local and hosted options only under the [technology constraints](TECHNOLOGY_STACK.md). Start with dense top five retrieval. Label source passages independently of chunk boundaries.
+- Use the Qdrant Cloud trial with a replaceable vector store adapter. Compare local and hosted options only under the [technology constraints](TECHNOLOGY_STACK.md). Start with dense top five retrieval. Label source passages independently of chunk boundaries.
 
 ## Two paths to test
 
@@ -63,7 +63,9 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.2 · Ingestion | `src/rag/manifest.py`, `src/rag/ingestion.py`, `tests/test_ingestion.py` | Validate metadata and hashes. Repeat import, edit, delete and reject malformed sources without duplicates. |
 | W2.3 · Chunking | `src/rag/chunking.py`, `tests/test_chunking.py`, `evaluation/compare_chunks.py` | Both splitters preserve source locations, fit the reference budget and expose split conditions. Verify the selected model limit again in W2.4. |
 | W2.4.1 · Embeddings | `src/rag/embeddings.py`, `src/rag/mistral_embeddings.py`, `tests/test_embeddings.py` | Validate reviewed input, vector alignment and dimensions, model identity, checkpoint reuse and usage. Compare a separately authorized probe with simulated batches. |
-| W2.4.2–4 · Local database, indexing and semantic search | Proposed `src/rag/vector_store.py`, `src/config/settings.py` | Test local restart and model compatibility, reject stale or incomplete bundles and check ranked results. Sync dependency manifests and lockfile if needed. |
+| W2.4.2 · Qdrant Cloud | `src/rag/vector_store.py`, `src/rag/qdrant.py`, `tests/test_vector_store.py` | Verify health, metadata, idempotent creation, schema mismatch handling and reconnection from Windows. |
+| W2.4.3 · Indexing | Proposed `src/rag/indexing.py` | Require a complete current bundle, check model revisions, prevent duplicate writes and verify stored points. |
+| W2.4.4 · Semantic search | Extend the vector store interface | Validate query embeddings and ranked results with trusted visibility and version constraints. |
 | W2.5 · Basic cited response | `src/rag/retriever.py`, `src/rag/citations.py`, `src/prompts/rag/v1/` | Apply mandatory scope and active-version filters before ranking. Return evidence IDs from retrieved passages only. Abstain on weak or missing evidence. |
 | W2.6 · Metadata filters | `src/rag/metadata_filters.py`, `tests/test_metadata_filters.py` | Compare explicit and model-proposed filters. Reject invalid values. A query cannot widen access. Test dated versus current policy. |
 | W2.7 · Hybrid comparison | `src/rag/hybrid_search.py` and optionally `src/rag/reranker.py` | Compare dense, BM25 and RRF using identical labels. Measure a reranker independently. Keep the simpler option if improvement is unclear. |

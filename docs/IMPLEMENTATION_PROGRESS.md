@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-13 · W2.4.2 Qdrant Cloud collection
+
+Started from the [W2.4.1 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/24) at `b6df6af`. Implemented a provider-independent collection interface and [Qdrant Cloud setup and checks](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows). Reused HTTPX and exposed the existing chunking version as a constant. No dependency or chat startup changes.
+
+**Live verification.** The initial read confirmed that `loan_policies` was absent. Created the collection and checked it again from a separate Windows Python process. Verified green status, 1,024 dimensions, cosine distance and matching Mistral and chunking metadata. Exact counts were zero policy points and three existing synthetic test points. No document uploads, embedding requests or cluster restarts.
+
+**Offline verification.** All 184 Python tests passed for each simulated provider with external connections blocked. Twelve new tests cover the interface, read-only defaults, repeated setup, concurrent creation, incompatible schemas, timeouts, unsafe endpoints and sanitized failures. Java, frontend, browser and live chat suites were skipped for this standalone Python increment.
+
+**Next review.** Inspect both collections in the dashboard. W2.4.3 must validate a complete, compatible embedding bundle before indexing. The single-passage checkpoint remains local.
+
 ## 2026-12-13 · W2.4.1 Mistral embeddings
 
 Started from the [W2.3 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/23) at `9c6facf`. Added an independent [embedding preview and opt-in commands](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows). The preview verified 157 current and eight archived passages against the reviewed corpus. No dependency or chatbot startup changes.

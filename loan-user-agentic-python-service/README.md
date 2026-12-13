@@ -4,6 +4,8 @@ Ask the [dashboard](../loan-user-frontend/README.md) a question in plain English
 
 For Week 2, [refresh the local policy library](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.ingestion` from this directory after setup. [Compare fixed and section-aware chunks](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-chunks-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.chunking`. Preview [Mistral embeddings](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.embeddings`. Only the explicit `--probe` or `--live` options can send policy text to Mistral. These commands run independently of chatbot startup and do not enable search.
 
+[Check Qdrant Cloud](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.qdrant` from this directory. The read-only check uses `QDRANT_URL` and `QDRANT_API_KEY` independently of the chat provider. Add `--create` only to provision the missing `loan_policies` collection.
+
 ## How one question becomes an answer
 
 1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.
@@ -318,6 +320,18 @@ Start the backend on port 8080. Install uv, then run these first-time setup comm
 uv venv --python 3.11
 uv pip install -r requirements.txt
 ```
+
+### Optional local settings
+
+From this service directory, copy [.env.example](.env.example) once in PowerShell. The command leaves an existing `.env` untouched.
+
+```powershell
+if (-not (Test-Path -LiteralPath .\.env)) {
+    Copy-Item -LiteralPath .\.env.example -Destination .\.env
+}
+```
+
+Edit only `.env`. Set `LLM_PROVIDER` and the matching key for chat, or use the launcher's hidden prompt. Live embeddings use `MISTRAL_API_KEY` even when chat uses OpenAI. Fill in `QDRANT_URL` and `QDRANT_API_KEY` only for the [Qdrant Cloud commands](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows). Offline unit tests and default browser tests need no credentials.
 
 ### Choose a provider
 
