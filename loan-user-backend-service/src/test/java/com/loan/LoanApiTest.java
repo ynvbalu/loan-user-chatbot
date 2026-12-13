@@ -1,5 +1,17 @@
 package com.loan;
 
+import com.loan.entity.WriteReceipt;
+import com.loan.repository.WriteReceiptRepository;
+import jakarta.persistence.EntityManager;
+import java.time.Instant;
+import org.springframework.transaction.annotation.Propagation;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,5 +85,95 @@ class LoanApiTest {
                 {"fromUsername":"LINDA","toUsername":"BRIAN","requireSourceOoo":true}
                 """)).andExpect(status().isConflict());
         api.perform(get(LOANS + "/3")).andExpect(jsonPath("$.username").value("LINDA"));
+    }
+
+    private static final String KEY = "Idempotency-Key";
+    private static final String STATUS = "/api/users/username/linda/ooo";
+    private static final String TRANSFER = LOANS + "/transfer";
+
+    @Test
+    void statusReplayReturnsOriginalResponseWithoutUndoingALaterChange() throws Exception {
+        String key = UUID.randomUUID().toString();
+        var first = api.perform(put(STATUS).header(KEY, key).contentType(APPLICATION_JSON)
+                        .content("{\"oooStatus\":true}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        api.perform(put(STATUS).header(KEY, UUID.randomUUID()).contentType(APPLICATION_JSON)
+                        .content("{\"oooStatus\":false}")).andExpect(status().isOk());
+        api.perform(put(STATUS).header(KEY, key).contentType(APPLICATION_JSON)
+                        .content("{\"oooStatus\":true}"))
+                .andExpect(status().isOk()).andExpect(content().string(first));
+        api.perform(get(STATUS)).andExpect(content().string("false"));
+        api.perform(put(STATUS).header(KEY, key).contentType(APPLICATION_JSON)
+                        .content("{\"oooStatus\":false}")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void selectedLoanKeyIgnoresOrderAndCaseButRejectsScopeChanges() throws Exception {
+        String key = UUID.randomUUID().toString();
+        String payload = """
+                {"fromUsername":"alex","toUsername":"linda","loanIds":%s}
+                """;
+        api.perform(post(TRANSFER).header(KEY, key).contentType(APPLICATION_JSON)
+                .content(payload.formatted("[1,2]"))).andExpect(status().isOk());
+        api.perform(post(TRANSFER).header(KEY, key).contentType(APPLICATION_JSON)
+                .content(payload.formatted("[2,1,1]").replace("alex", "ALEX"))).andExpect(status().isOk());
+        api.perform(post(TRANSFER).header(KEY, key).contentType(APPLICATION_JSON)
+                .content(payload.formatted("[]"))).andExpect(status().isConflict());
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentTransferCommitsOnceAndReplayLeavesNewAssignmentsAlone(
+            @Autowired WriteReceiptRepository receipts) throws Exception {
+        String key = UUID.randomUUID().toString();
+        String payload = """
+                {"fromUsername":"alex","toUsername":"linda","requireSourceOoo":true}
+                """;
+        long before = receipts.count();
+        var start = new CyclicBarrier(2);
+        Callable<Integer> submit = () -> {
+            start.await(10, TimeUnit.SECONDS);
+            return api.perform(post(TRANSFER).header(KEY, key).contentType(APPLICATION_JSON)
+                    .content(payload)).andReturn().getResponse().getStatus();
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(submit);
+            var second = pool.submit(submit);
+            assertEquals(200, first.get(20, TimeUnit.SECONDS));
+            assertEquals(200, second.get(20, TimeUnit.SECONDS));
+            assertEquals(before + 1, receipts.count());
+            api.perform(get(LOANS + "/1")).andExpect(jsonPath("$.username").value("LINDA"));
+        } finally {
+            api.perform(post(TRANSFER).contentType(APPLICATION_JSON).content("""
+                    {"fromUsername":"linda","toUsername":"alex","loanIds":[1,2]}
+                    """)).andExpect(status().isOk());
+        }
+        api.perform(post(TRANSFER).header(KEY, key).contentType(APPLICATION_JSON)
+                .content(payload)).andExpect(status().isOk());
+        api.perform(get(LOANS + "/1")).andExpect(jsonPath("$.username").value("ALEX"));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void failedWriteDoesNotReserveKey(@Autowired WriteReceiptRepository receipts) throws Exception {
+        String key = UUID.randomUUID().toString();
+        long before = receipts.count();
+        api.perform(post(TRANSFER).header(KEY, key).contentType(APPLICATION_JSON).content("""
+                {"fromUsername":"alex","toUsername":"linda","loanIds":[1,99999]}
+                """)).andExpect(status().isNotFound());
+        assertEquals(before, receipts.count());
+        api.perform(get(LOANS + "/1")).andExpect(jsonPath("$.username").value("ALEX"));
+        api.perform(put(STATUS).header(KEY, key).contentType(APPLICATION_JSON)
+                .content("{\"oooStatus\":false}")).andExpect(status().isOk());
+    }
+
+    @Test
+    void expiredReceiptIsRemovedOnNextKeyedWrite(@Autowired WriteReceiptRepository receipts,
+                                                  @Autowired EntityManager entityManager) throws Exception {
+        receipts.saveAndFlush(new WriteReceipt("expired", "test", null, Instant.EPOCH));
+        entityManager.clear();
+        api.perform(put(STATUS).header(KEY, UUID.randomUUID()).contentType(APPLICATION_JSON)
+                .content("{\"oooStatus\":true}")).andExpect(status().isOk());
+        assertFalse(receipts.existsById("expired"));
     }
 }

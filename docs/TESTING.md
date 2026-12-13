@@ -46,6 +46,10 @@ Run `.\Run-E2E-Tests.cmd -g "verified user"`. This scenario verifies ALEX throug
 
 Run `.\Run-E2E-Tests.cmd -g "history supplies"` to exercise a short availability follow-up and a switch to loan analysis. Run `.\Run-E2E-Tests.cmd -g "selected loan"` to simulate a model broadening a single-loan request to all loans. The test checks the warning, rejects subsequent confirmation and compares the original owner's loan IDs before and after.
 
+### Testing a lost update reply
+
+From the repository root, run `.\Run-E2E-Tests.cmd --headed -g "retry recovers"`. Playwright lets the status update finish and drops the browser reply. It then changes the status through Spring and clicks **Retry last message**. The test verifies that the request ID stays the same and the newer status survives. Sending the same command as a fresh message must create a new ID and update the record. The test restores the original status.
+
 ## Optional live smoke check
 
 The [live test](../e2e/tests/live.spec.ts) sends three read-only questions about synthetic data. It can incur charges. Supply only the chosen provider's key through a private process environment (`OPENAI_API_KEY` or `MISTRAL_API_KEY`). The E2E runner skips the service's `.env` file and disables live traces and screenshots.

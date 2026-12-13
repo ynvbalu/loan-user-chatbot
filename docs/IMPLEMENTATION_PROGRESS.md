@@ -1,6 +1,6 @@
 # Implementation progress
 
-**2026-12-12 · Phase 4.5** — Reliability improvements implemented on the Phase 4.4 baseline. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 4.6** — Duplicate write prevention implemented on the Phase 4.5 baseline. Week 1 baseline `057e584` on `main`.
 
 ## Phase 4 tracker
 
@@ -15,13 +15,14 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | 4.3 | Five external prompts and a shared versioned loader | Optional live model comparison | Automated checks passed |
 | 4.4 | Three local skills with per-message tool selection | Optional live provider smoke check | Automated checks passed |
 | 4.5 | Turn deadlines, bounded reads, single-attempt writes and controlled failures | Optional live provider smoke check | Automated checks passed |
-| 4.6 | Single-use confirmation and transactional transfers | Repeated tool and request protection for both write paths | Planned |
+| 4.6 | Per-turn write guard, chat replay and transactional Spring receipts | Optional live provider smoke check | Automated checks passed |
 
 ## Existing automated coverage
 
 | Suite | Cases identified by inspection |
 | --- | --- |
 | [test_chat.py](../loan-user-agentic-python-service/tests/test_chat.py) | Streamed tool responses and empty answer handling without replay |
+| [test_idempotency.py](../loan-user-agentic-python-service/tests/test_idempotency.py) | Concurrent submissions, conflict checks, approval identity, timeouts, cache limits and legacy tools |
 | [test_reliability.py](../loan-user-agentic-python-service/tests/test_reliability.py) | Retry limits, deadlines, malformed data, uncertain writes, model failures, log and response redaction |
 | [test_skills.py](../loan-user-agentic-python-service/tests/test_skills.py) | Discovery, metadata validation, tool restrictions, follow-ups, token budget and write safeguards |
 | [test_memory.py](../loan-user-agentic-python-service/tests/test_memory.py) | History window, session isolation, reset, sessionless calls, resolved follow-ups and next-turn confirmation |
@@ -30,6 +31,15 @@ Use the [roadmap](COHORT_ROADMAP.md) for target files and acceptance criteria. E
 | [LoanApiTest.java](../loan-user-backend-service/src/test/java/com/loan/LoanApiTest.java) | Dates, existence and counts, ownership validation and OOO recheck |
 | [Frontend scripts](../loan-user-frontend/package.json) | Lint and TypeScript/Vite build |
 | [Playwright](../e2e/tests/chatbot.spec.ts) | Dashboard, chat, context, approvals, OOO, ownership and failed requests |
+
+## Phase 4.6 duplicate write verification
+
+[Retry last message](TESTING.md#testing-a-lost-update-reply) reuses the original submission ID. A fresh Send gets a different one. Python checks the ID before consuming an approval and prevents a second write tool from running in the same turn. [Spring receipts](../loan-user-backend-service/README.md#duplicate-write-protection) protect successful keyed updates and transfers for one hour in the local H2 process. An H2 restart loses receipts. Python reply storage is limited to 128 replies per conversation and can be cleared earlier by session eviction, restart or reset.
+
+- All 83 Python tests passed in each provider configuration with external connections blocked.
+- All nine Spring tests passed, including independent concurrent transactions, rollback, replay after reassignment, selected loan IDs, conflicts and cleanup.
+- Frontend lint and TypeScript/Vite production build passed. Vite reported a large bundle warning.
+- The first Mistral test build stopped before the browser launched. Both final Playwright runs passed all 19 scenarios per simulated provider, including losing the reply after a real local update. No live model calls were made.
 
 ## Phase 4.5 reliability verification
 

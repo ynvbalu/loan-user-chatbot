@@ -3,6 +3,7 @@ package com.loan.controller;
 import com.loan.dto.UserDTO;
 import com.loan.dto.OooStatusRequest;
 import com.loan.service.UserService;
+import com.loan.service.IdempotencyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -18,6 +19,7 @@ import java.util.List;
 @Tag(name = "User Management", description = "APIs for managing users")
 public class UserController {
     private final UserService userService;
+    private final IdempotencyService idempotency;
 
     @PostMapping
     @Operation(summary = "Create a new user")
@@ -90,8 +92,9 @@ public class UserController {
     @Operation(summary = "Update user's OOO status")
     public ResponseEntity<UserDTO> updateOooStatus(
             @PathVariable String username,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key,
             @Valid @RequestBody OooStatusRequest request) {
-        UserDTO updatedUser = userService.updateOooStatus(username, request);
+        UserDTO updatedUser = idempotency.updateStatus(key, username, request);
         return ResponseEntity.ok(updatedUser);
     }
 } 

@@ -3,10 +3,11 @@ package com.loan.controller;
 import com.loan.dto.LoanDTO;
 import com.loan.dto.LoanTransferDTO;
 import com.loan.service.LoanService;
+import com.loan.service.IdempotencyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,12 +17,13 @@ import java.util.Map;
 import com.loan.entity.Loan.LoanStatus;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/loans")
 @Tag(name = "Loan Management", description = "APIs for managing loans")
 public class LoanController {
 
-    @Autowired
-    private LoanService loanService;
+    private final LoanService loanService;
+    private final IdempotencyService idempotency;
 
     @PostMapping
     @Operation(summary = "Create a new loan")
@@ -104,8 +106,10 @@ public class LoanController {
 
     @PostMapping("/transfer")
     @Operation(summary = "Transfer loans from one user to another. If loanIds is not provided, transfers all loans from the source user.")
-    public ResponseEntity<Void> transferLoans(@Valid @RequestBody LoanTransferDTO transferDTO) {
-        loanService.transferLoans(transferDTO);
+    public ResponseEntity<Void> transferLoans(
+            @RequestHeader(value = "Idempotency-Key", required = false) String key,
+            @Valid @RequestBody LoanTransferDTO transferDTO) {
+        idempotency.transfer(key, transferDTO);
         return ResponseEntity.ok().build();
     }
 } 

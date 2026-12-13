@@ -49,6 +49,12 @@ If you say **"Transfer his loans to Linda"** after discussing Alex, the chatbot 
 
 Chat requests have a 60-second deadline by default. Temporary lookup failures can retry automatically. If confirmation of a change is lost, check the current assignments or availability before submitting again. See [timeouts and retries](loan-user-agentic-python-service/README.md#timeouts-and-retries) for configuration.
 
+## Recovering a lost chat reply
+
+If the browser loses a reply, check current records and use **Retry last message** to recover the result. The widget reuses the original request ID. Sending the same words again with **Send** creates a new request. Each transfer proposal and its approval share one operation ID.
+
+The [chat service](loan-user-agentic-python-service/README.md#duplicate-requests) keeps recent replies in memory. The [Spring backend](loan-user-backend-service/README.md#duplicate-write-protection) protects successful keyed changes for one hour while its local H2 database is running. Restarting the backend loses this protection.
+
 ## Running the project
 
 The [Python chatbot](loan-user-agentic-python-service/README.md) exposes the LangChain agent through FastAPI. The [React dashboard](loan-user-frontend/README.md) provides the chat window, and the [Spring Boot API](loan-user-backend-service/README.md) stores users and loans in H2.

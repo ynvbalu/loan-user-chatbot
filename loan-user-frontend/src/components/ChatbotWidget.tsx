@@ -55,6 +55,12 @@ declare global {
   }
 }
 
+interface Submission {
+  id: string;
+  text: string;
+  created: number;
+}
+
 interface ChatMessage {
   sender: 'user' | 'bot';
   text: string;
@@ -78,6 +84,8 @@ const ChatbotWidget: React.FC = () => {
   const [initial] = useState(initialChat);
   const [sessionId, setSessionId] = useState<string>(initial.id);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>(initial.messages);
+  const [retry, setRetry] = useState<Submission | null>(null);
+  const sending = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
@@ -130,6 +138,7 @@ const ChatbotWidget: React.FC = () => {
   }, [sessionId, chatHistory]);
 
   const handleNewChat = async () => {
+    setRetry(null);
     setSessionId(crypto.randomUUID());
     setChatHistory([]);
     setInputText('');
@@ -148,9 +157,20 @@ const ChatbotWidget: React.FC = () => {
     setInputText(e.target.value);
   };
 
-  const handleSend = async () => {
-    if (!inputText.trim()) return;
-    setChatHistory((prev) => [...prev, { sender: 'user', text: inputText }]);
+  const handleSend = async (previous?: Submission) => {
+    if (sending.current || (!previous && !inputText.trim())) return;
+    if (previous && Date.now() - previous.created >= 3600000) {
+      setRetry(null);
+      setError('Retry expired. Check current records before making a new request.');
+      return;
+    }
+    const submission = previous ?? { id: crypto.randomUUID(), text: inputText, created: Date.now() };
+    sending.current = true;
+    setRetry(null);
+    if (!previous) {
+      setChatHistory((prev) => [...prev, { sender: 'user', text: submission.text }]);
+      setInputText('');
+    }
     setLoading(true);
     setError(null);
     try {
@@ -160,26 +180,31 @@ const ChatbotWidget: React.FC = () => {
           'Content-Type': 'application/json',
           accept: '*/*',
         },
-        body: JSON.stringify({ text: inputText, session_id: sessionId }),
+        body: JSON.stringify({ text: submission.text, session_id: sessionId, request_id: submission.id }),
       });
+      if (response.status === 409) {
+        setError('This request ID is already in use. Check records before sending a new message.');
+        return;
+      }
       if (!response.ok) throw new Error('API error');
       const text = (await response.text()).trim();
       if (!text) throw new Error('Empty chatbot response');
       setChatHistory((prev) => [
         ...prev,
-        { sender: 'bot', text: text },
+        { sender: 'bot', text: previous ? 'Reply to your earlier request. Check the dashboard for current records.\n' + text : text },
       ]);
       dispatch(silentFetchLoans());
       dispatch(silentFetchUsers());
     } catch {
+      setRetry(submission);
       setError('Failed to get response.');
       setChatHistory((prev) => [
         ...prev,
         { sender: 'bot', text: 'No reply received. Check the current records before retrying any changes.' },
       ]);
     } finally {
+      sending.current = false;
       setLoading(false);
-      setInputText('');
     }
   };
 
@@ -364,12 +389,17 @@ const ChatbotWidget: React.FC = () => {
             <IconButton
               color="primary"
               aria-label="Send message"
-              onClick={handleSend}
+              onClick={() => handleSend()}
               disabled={loading || !inputText.trim()}
             >
               {loading ? <CircularProgress size={22} /> : <SendIcon />}
             </IconButton>
           </Box>
+          {retry && (
+            <Button size="small" onClick={() => handleSend(retry)} disabled={loading || isListening}>
+              Retry last message
+            </Button>
+          )}
           {error && (
             <Typography color="error" variant="caption" sx={{ px: 2, pb: 1 }}>
               {error}

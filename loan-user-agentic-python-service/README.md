@@ -127,6 +127,15 @@ The backend checks ALEX's status again before changing ownership. **The chatbot 
 - **Execution.** `_parse_reply` distinguishes a tool request from a final answer, including when a tool call arrives in streamed pieces. With `parallel_tool_calls=False`, the agent requests one tool at a time. `format_to_tool_messages` pairs each result with its call so the model can decide what to do next. The executor allows up to three iterations by default. Both write tools return their results directly.
 - **Empty replies.** If the model returns no final text, FastAPI uses the latest nonempty tool result without repeating the action. If neither is available, it returns HTTP 502.
 
+## Duplicate requests
+
+A client may send a UUID `request_id` with `POST /api/v1/process`. Reuse the same ID, session and text only to recover that submission. The widget offers **Retry last message** after a missing reply. Retry does not run automatically. The button expires after one hour and disappears on reload, New Chat or a new submission.
+
+- [The route](src/api/routes.py) checks the ID under the conversation lock before consuming an approval. Replays return the original reply without appending to history, refreshing an approval or re-running the agent. Different text with a cached ID returns HTTP 409. Leading and trailing whitespace are ignored.
+- [Conversation memory](src/core/memory.py) keeps up to 128 replies per conversation for up to one hour. Session eviction, reset or Python restart can remove them earlier. A sessionless ID has an isolated entry and shares no context with other messages. Clients omitting the ID retain independent submissions.
+- Within a turn, both write tools share one guard. Repeated identical tool calls reuse the answer, including an uncertain outcome. A different write in the same turn is refused.
+- For keyed requests, the service derives a stable Spring operation key from the session and submission. A confirmed transfer uses the proposal's key. A replay after Python loses its cache can re-run lookups or need a new confirmation. [Spring receipts](../loan-user-backend-service/README.md#duplicate-write-protection) protect the actual keyed mutation while retained. Always check current records if a change was uncertain.
+
 ## Timeouts and retries
 
 One deadline covers waiting for the session, model decisions, field extraction, Spring requests and direct transfer confirmations. The [Spring client](src/core/backend_client.py) checks the time before each request. Set these optional values in the service's local `.env` and restart Python. Durations must be finite and positive. Counts must be positive integers.
