@@ -142,14 +142,22 @@ $body = @{
 Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8000/api/v1/process/structured' -ContentType 'application/json' -Body $body | ConvertTo-Json
 ```
 
-With the initial sample data, a successful loan lookup returns the following.
+With the initial sample data, a successful lookup can return the following. Token counts here come from the simulated test provider. Live values will vary.
 
 ```json
 {
   "message": "User alex has 2 loan(s)",
   "status": "SUCCESS",
   "tool_used": "check_user_loans",
-  "data": {"username": "alex", "loan_count": 2}
+  "data": {"username": "alex", "loan_count": 2},
+  "metadata": {
+    "model_calls": 3,
+    "reported_calls": 3,
+    "usage_status": "complete",
+    "input_tokens": 47,
+    "output_tokens": 13,
+    "total_tokens": 60
+  }
 }
 ```
 
@@ -164,6 +172,21 @@ With the initial sample data, a successful loan lookup returns the following.
 | `ERROR`, `TIMEOUT`, `UNCERTAIN` | The operation failed, timed out or may have completed. Check current records before repeating a change. |
 
 Only `SUCCESS` and `PENDING_APPROVAL` carry data. Check the HTTP status first. Existing HTTP errors, including 409 for conflicting request IDs and 422 for invalid input, retain their error responses.
+
+## Token usage
+
+The [LangChain callback](src/core/token_usage.py) counts each model run once, including streamed decisions, field extraction and follow-up calls. Input tokens cover the whole model input, including context and tool definitions. Output tokens cover generated content, including tool calls. These counts are separate from the local prompt budget.
+
+The structured endpoint returns per-request counts in `metadata`. The text endpoint keeps its original body and sends the same fields as HTTP headers, including `X-AI-Model-Calls`, `X-AI-Reported-Calls`, `X-AI-Usage-Status`, `X-AI-Input-Tokens`, `X-AI-Output-Tokens` and `X-AI-Total-Tokens`. The service logs a numeric summary and usage status without prompts, responses or session identifiers.
+
+| Usage status | Meaning |
+| --- | --- |
+| `complete` | All model calls reported valid counts. |
+| `partial` | Only some calls reported counts. The totals cover those calls only. |
+| `unavailable` | No valid usage was returned for the attempted calls. Token fields are null in JSON and omitted in headers. |
+| `no_calls` | No model ran. All counts are zero, including on cached replies and direct confirmations. |
+
+To check a replay, run the last PowerShell command above again with the same `$body`. The answer should be unchanged and usage should show `no_calls`. After an interrupted call the summary reflects only reports received before the request ended. These counts are not a billing record.
 
 ## Duplicate requests
 

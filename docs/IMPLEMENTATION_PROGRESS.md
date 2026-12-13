@@ -1,6 +1,14 @@
 # Implementation progress
 
-**2026-12-12 · Phase 2.1** — Structured responses implemented on the merged Phase 4.6 baseline. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 2.2** — Token usage tracking implemented on the merged Phase 2.1 baseline. Week 1 baseline `057e584` on `main`.
+
+## Phase 2.2 token usage verification
+
+[Token usage](../loan-user-agentic-python-service/README.md#token-usage) is measured per HTTP request and stays separate from cached business results. Structured replies include usage metadata. Plain replies retain their text body and add usage headers. Missing provider reports are flagged and no token estimates are substituted.
+
+- [Token tests](../loan-user-agentic-python-service/tests/test_token_usage.py) cover extraction, streaming, duplicate notifications, concurrent workers, missing or invalid reports, errors, privacy and cache replay.
+- On Windows, all 101 Python tests passed per provider with external connections blocked. All 20 Playwright scenarios passed for each simulated provider. One scripted lookup reported 47 input and 13 output tokens across three calls. Replaying it reported zero calls.
+- Live provider reporting was not tested. Latency, cost and persistence remain separate steps.
 
 ## Phase 2.1 structured response verification
 

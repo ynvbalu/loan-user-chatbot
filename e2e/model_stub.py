@@ -61,7 +61,8 @@ def install(provider):
         if not body.get("stream"):
             fields = extract(messages[-1]["content"])
             message = {"role": "assistant", "content": json.dumps(fields)}
-            return httpx2.Response(200, json={"choices": [
+            usage = {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10}
+            return httpx2.Response(200, json={"usage": usage, "choices": [
                 {"index": 0, "finish_reason": "stop", "message": message}
             ]})
 
@@ -79,8 +80,16 @@ def install(provider):
             }]
             finish = "tool_calls"
         chunk = {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+        usage = {"prompt_tokens": 20, "completion_tokens": 5, "total_tokens": 25}
+        if provider == "openai":
+            assert body["stream_options"]["include_usage"]
+            chunks = [chunk, {"choices": [], "usage": usage}]
+        else:
+            assert "stream_options" not in body
+            chunks = [{**chunk, "usage": usage}]
+        stream = "".join("data: " + json.dumps(item) + "\n\n" for item in chunks)
         return httpx2.Response(200, headers={"Content-Type": "text/event-stream"},
-                               content="data: " + json.dumps(chunk) + "\n\ndata: [DONE]\n\n")
+                               content=stream + "data: [DONE]\n\n")
 
     # Intercept both agent streaming and synchronous extraction without mocking Spring.
     patch.object(httpx2.HTTPTransport, "handle_request", side_effect=respond).start()

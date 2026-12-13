@@ -54,7 +54,10 @@ class StructuredTest(unittest.TestCase):
         body = {"text": text, "session_id": self.session, **fields}
         result = self.client.post(JSON, json=body)
         self.assertEqual(result.status_code, 200, result.text)
-        return result.json()
+        payload = result.json()
+        self.assertIn("metadata", payload)
+        payload.pop("metadata")  # This suite replaces the SDK methods and bypasses callbacks.
+        return payload
 
     def test_loan_count_uses_spring_even_when_model_disagrees(self):
         self.tool = "check_user_loans"

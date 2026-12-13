@@ -49,6 +49,10 @@ If you say **"Transfer his loans to Linda"** after discussing Alex, the chatbot 
 
 The widget still uses plain text. API clients can send the same request body to `POST /api/v1/process/structured` to receive a validated message, status, tool name and data. See the [PowerShell example and response contract](loan-user-agentic-python-service/README.md#structured-chat-responses).
 
+## Token usage per request
+
+Open the [local API docs](http://localhost:8000/docs) and submit a loan lookup to `POST /api/v1/process/structured`. The `metadata` field shows how many times the model ran and how many input and output tokens it reported. Check [usage status](loan-user-agentic-python-service/README.md#token-usage) before interpreting incomplete counts. The existing widget still receives plain text.
+
 ## Handling slow requests
 
 Chat requests have a 60-second deadline by default. Temporary lookup failures can retry automatically. If confirmation of a change is lost, check the current assignments or availability before submitting again. See [timeouts and retries](loan-user-agentic-python-service/README.md#timeouts-and-retries) for configuration.

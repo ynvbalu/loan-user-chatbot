@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 import logging
 import asyncio
 from time import monotonic
@@ -7,7 +7,8 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from src.config.settings import TURN_TIMEOUT_SECONDS
 from src.core import backend_client as backend
-from src.core.models import ChatResponse, ChatStatus, UserInput
+from src.core.models import ChatResponse, ChatStatus, StructuredChatResponse, TokenUsage, UserInput
+from src.core.token_usage import track_usage
 from src.core.context import ContextLimitExceeded
 from src.core.memory import (
     CONFIRM_SECONDS, Conversation, Reply, Turn, clear_conversation, conversation, current_turn,
@@ -71,15 +72,31 @@ agent_executor = create_agent()
         }
     }
 )
-async def process_input(user_input: UserInput) -> str:
-    return (await _process(user_input)).answer
+async def process_input(user_input: UserInput, response: Response = None) -> str:
+    reply, usage = await _measured_request(user_input)
+    if response is not None:
+        for name, value in usage.model_dump(exclude_none=True).items():
+            response.headers["X-AI-" + name.replace("_", "-")] = str(value)
+    return reply.answer
 
 
-@router.post("/process/structured", response_model=ChatResponse, tags=["process"])
-async def process_structured(user_input: UserInput) -> ChatResponse:
-    """Return the last validated tool outcome or an unverified conversational message."""
-    reply = await _process(user_input)
-    return reply.structured or ChatResponse(message=reply.answer, status="MESSAGE")
+@router.post("/process/structured", response_model=StructuredChatResponse, tags=["process"])
+async def process_structured(user_input: UserInput) -> StructuredChatResponse:
+    """Return the last tool outcome or conversational message, with usage for this request."""
+    reply, usage = await _measured_request(user_input)
+    outcome = reply.structured or ChatResponse(message=reply.answer, status="MESSAGE")
+    return StructuredChatResponse(**outcome.model_dump(), metadata=usage)
+
+
+async def _measured_request(user_input: UserInput) -> tuple[Reply, TokenUsage]:
+    # Keep usage outside cached replies so a replay never reports the original spend.
+    with track_usage() as tracker:
+        try:
+            reply = await _process(user_input)
+        finally:
+            usage = tracker.snapshot()
+            logger.info("Chat token usage %s", usage.model_dump_json())
+    return reply, usage
 
 
 def _notice(fingerprint: bytes, message: str, status: ChatStatus) -> Reply:

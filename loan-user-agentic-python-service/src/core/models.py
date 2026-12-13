@@ -157,3 +157,17 @@ class ChatResponse(ResponseModel):
         elif self.data is not None:
             raise ValueError("Only successful actions and pending approvals have data")
         return self
+
+
+class TokenUsage(ResponseModel):
+    """Totals cover only calls with a complete provider report."""
+    model_calls: int = Field(ge=0)
+    reported_calls: int = Field(ge=0)
+    usage_status: Literal["complete", "partial", "unavailable", "no_calls"]
+    input_tokens: int | None = Field(ge=0)
+    output_tokens: int | None = Field(ge=0)
+    total_tokens: int | None = Field(ge=0)
+
+
+class StructuredChatResponse(ChatResponse):
+    metadata: TokenUsage
