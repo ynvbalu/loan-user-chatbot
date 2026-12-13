@@ -4,6 +4,8 @@ Ask the [dashboard](../loan-user-frontend/README.md) a question in plain English
 
 For Week 2, [refresh the local policy library](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.ingestion` from this directory after setup. [Compare fixed and section-aware chunks](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-chunks-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.chunking`. Preview [Mistral embeddings](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.embeddings`. Only the explicit `--probe` or `--live` options can send policy text to Mistral. These commands run independently of chatbot startup and do not enable search.
 
+[Check Qdrant Cloud](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.qdrant` from this directory. The read-only check uses `QDRANT_URL` and `QDRANT_API_KEY` independently of the chat provider. Add `--create` only to provision the missing `loan_policies` collection.
+
 ## How one question becomes an answer
 
 1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.

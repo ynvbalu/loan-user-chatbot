@@ -50,6 +50,12 @@ Use the existing `tiktoken` dependency with `o200k_base` as a local reference. T
 
 The [one-passage probe](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) demonstrates a 1,024-dimensional result. Sending documents to a hosted API requires review of data permissions and cost. Revisit the model before indexing if private data, tokenizer compatibility, an unavailable model revision, retrieval quality or offline use changes the requirements.
 
+## D10 · Use Qdrant Cloud for the first collection
+
+**Adopted for W2.4.2 · 2026-12-13.** This replaces D05's proposed local server trial for this increment. Use the existing cluster so the cohort can focus on retrieval without installing Docker. The Python service keeps chat startup independent of Qdrant credentials. A small provider interface separates inspection and creation from HTTPX requests. Switching to Pinecone would require its own adapter and a data migration.
+
+The [Windows checks](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows) validate a dedicated collection with Mistral embedding metadata. Preserve the test collection for demonstrations. Revisit hosted storage when privacy, cost or availability requirements change. Production suitability remains open.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.

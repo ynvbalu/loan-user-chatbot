@@ -166,3 +166,35 @@ Expect `AUTH-007`, page 2, and 1,024 values for the current training set. Find t
 - Run one command at a time. Successful batches are saved locally. A failed request stops the run. Check provider usage before explicitly resuming because a lost response could still have incurred a charge. A changed source or configuration requires a new build. Do not treat an old complete file as current after a failed refresh.
 - The report counts only the current invocation's new requests. Missing usage stays unknown. A provisional W2.3 count cannot predict exact provider usage. The same first passage measured 147 reference tokens and 188 Mistral prompt tokens in the one-passage trial.
 - Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_embeddings.py -v` for mocked checks. No vector database or chat search is involved.
+
+## Check Qdrant Cloud on Windows
+
+W2.4.2 adds a [Python adapter](../loan-user-agentic-python-service/src/rag/qdrant.py) for the policy collection. It runs separately from FastAPI. It sends collection configuration only during setup. It never reads the partial vector file, uploads policy text, calls an embedding API or changes `loan_policies_test`.
+
+1. Copy the HTTPS cluster endpoint and a database API key from your Qdrant Cloud cluster. Store them as `QDRANT_URL` and `QDRANT_API_KEY` in the ignored `loan-user-agentic-python-service/.env` file or the process environment. Environment variables take precedence. Use the cluster endpoint without a dashboard path. The adapter accepts the default HTTPS port or 6333.
+2. From the Python service directory, run the read-only check. Use a database key with read access to the policy collection.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.qdrant
+```
+
+3. Only if the collection is missing and the cluster is correct, use a key with collection creation permission to provision it. Repeat the read-only check from a fresh terminal.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.qdrant --create
+```
+
+A successful check reports `loan_policies`, `healthy` set to true, 1,024 dimensions, cosine distance, `mistral-embed` and the reported point count. In **Qdrant Cloud → Cluster Dashboard → Collections**, an empty policy collection is expected until indexing. Keep the three handcrafted vectors in `loan_policies_test` separate from document vectors.
+
+The [collection checks](../loan-user-agentic-python-service/src/rag/vector_store.py) compare the live configuration against the expected dimensions, distance, schema version, provider, model, chunking version and strategy. The setup command reads before creating and verifies the server's settings afterward. It never deletes or rebuilds an existing collection.
+
+| Check result | Action |
+| --- | --- |
+| Missing collection | Verify the cluster and access before using `--create`. |
+| Access denied | Verify the database key and permissions. Never share the key in an issue. |
+| Timeout or interrupted setup | Check the cluster and run the read-only command first. The server may already have accepted the request. |
+| Schema mismatch or unhealthy collection | Stop. Review the collection in the dashboard before considering a separate migration. |
+
+Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_vector_store.py -v` to check the adapter without cloud access. See Qdrant's [create collection](https://api.qdrant.tech/api-reference/collections/create-collection) and [collection details](https://api.qdrant.tech/api-reference/collections/get-collection) references for the REST contract.
+
+W2.4.3 will address complete embedding bundles, model revision checks and indexing. A successful health check alone does not establish that the collection contains current evidence.

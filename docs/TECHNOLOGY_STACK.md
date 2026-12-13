@@ -15,11 +15,12 @@ The first table describes Week 1 at `20104c8`. Later sections describe experimen
 
 ## Retrieval experiments
 
-**Decision pending.** Establish a reproducible local baseline and run the [same evaluation cases](WEEK2_EVALUATION_PLAN.md) before committing to a dependency. The default Week 1 path should work with retrieval disabled.
+**Cohort trial.** [Qdrant Cloud](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows) is the first hosted vector store. Use the [same evaluation cases](WEEK2_EVALUATION_PLAN.md) before selecting a production service. The default Week 1 path should work with retrieval disabled.
 
 | Candidate | Why consider it | What would change the choice |
 | --- | --- | --- |
-| Qdrant Server on loopback with a persistent Docker volume | Preferred trial for metadata filters and a server API shared across environments | Test Windows installation, restart persistence, cleanup, backup and recovery. Embedded local mode is an alternative for small experiments. |
+| Qdrant Cloud | Exercise the managed REST API through the existing HTTPX dependency without a local database server | Verify availability, retention, backup and cost for the intended environment. |
+| Qdrant Server on loopback with a persistent Docker volume | Alternative if documents must remain local | Test Windows installation, restart persistence, cleanup, backup and recovery. Embedded local mode is an alternative for small experiments. |
 | PostgreSQL with pgvector | Could consolidate operations if the business database later moves to PostgreSQL | Compare filtered search performance and administrative effort at realistic volume. |
 | FAISS or Chroma | Useful local alternatives for a small collection | Account for source tracking, metadata filtering, persistence and service operations in the comparison. |
 | Managed service such as Pinecone | Could reduce infrastructure work | Requires a cost, privacy, data location and portability review before sending content. |

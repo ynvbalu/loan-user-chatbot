@@ -28,7 +28,7 @@ Use this page for ideas worth revisiting. An idea here carries no approval to bu
 
 1. Which materials may we publish and use as evidence? Prefer the project's own verified documentation. Clearly label fictional supplements and confirm that the chosen corpus fits the submission.
 2. Should questions about past policy versions require an explicit date or version? How should the chatbot explain a conflict between a document and the live system?
-3. Is a local Docker service acceptable for Windows users? Which minimum memory, setup time and startup behavior should we test?
+3. [D10](DECISION_LOG.md#d10--use-qdrant-cloud-for-the-first-collection) selects Qdrant Cloud for the trial. If an offline database becomes necessary, what memory, setup time and restart behavior should we test on Windows?
 4. Can mixed policy and live-data questions fit the existing three-iteration default and token budget? If they cannot, test a narrower read-only workflow before increasing limits.
 
 ### Ideas with a recorded direction
