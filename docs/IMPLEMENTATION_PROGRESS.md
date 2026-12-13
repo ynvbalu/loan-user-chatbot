@@ -1,5 +1,19 @@
 # Implementation progress
 
+## 2026-12-13 · W2.1 sample documents and reference answers
+
+The [Riverglass library](WEEK2_KNOWLEDGE_BASE_PLAN.md) expands the original six-guide plan to nine active PDFs, three Markdown guides and two archived PDFs. The manifest separates fictional guidance from demo behavior. The 30 questions and reference answers include 57 source references. Case 11 now asks for missing role information. Cases 29 and 30 test unsupported questions.
+
+**Windows verification.** All five dataset tests passed with an isolated PDF reader. Checks covered inventory, file hashes, dates, scenarios, negative fixtures and passage extraction. The initial layout check caught a heading capitalization mismatch in the manifest, which was corrected. Inspected the approval matrix visually and checked text bounds across all 11 PDFs. All 136 Python tests passed per simulated provider with external connections blocked. No app dependencies changed. Java, frontend, browser and live provider tests were skipped for this dataset-only change.
+
+**Next review.** Compare current and historical passages with the [three manual examples](WEEK2_KNOWLEDGE_BASE_PLAN.md#try-three-questions-by-hand). Review the answer key before W2.2. No indexing, model calls or retrieval scores are part of W2.1.
+
+## 2026-12-13 · W2.1 planning (superseded)
+
+[Drafted a source inventory and evidence map](WEEK2_KNOWLEDGE_BASE_PLAN.md) for six operating guides and 15 evaluation cases. Checked the chat rules against the Python tool and route logic and the selected-loan rules against the Spring transaction. The manual API makes the absence check conditional. Chat requires it. Cases 03 and 09 are the proposed first review.
+
+The subsequent W2.1 implementation expanded this proposal to include PDFs, archived revisions and 30 questions.
+
 ## 2026-12-13 · Project documentation and Week 2 planning
 
 **Week 1 release.** Published [v1.0.0 — Agentic AI Foundation](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) on 2026-12-13. The annotated tag at [20104c8](https://github.com/ynvbalu/loan-user-chatbot/commit/20104c8349e00c9bedb04fb5ef5956e79e65dce5) includes [PR #19](https://github.com/ynvbalu/loan-user-chatbot/pull/19). Its tree matched the tested feature branch at `a8d401e`. [WEEK1_IMPLEMENTATION.md](WEEK1_IMPLEMENTATION.md) remains the original snapshot at `057e584`.

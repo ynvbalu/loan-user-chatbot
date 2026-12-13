@@ -1,0 +1,302 @@
+{
+  "schema_version": 1,
+  "collection": "Riverglass training library",
+  "as_of": "2026-12-13",
+  "documents": [
+    {
+      "document_id": "AUTH-007",
+      "version": "1.0",
+      "title": "Loan approval matrix",
+      "department": "Credit Training",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/approval-matrix-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "1071b848d100a74d8bce8e779f7fb55ed74665cd641b310d1d46410debdfbf65",
+      "sections": {
+        "1": "Standard review limits",
+        "2": "Overrides",
+        "3": "Missing information",
+        "4": "WORKED EXAMPLE"
+      }
+    },
+    {
+      "document_id": "CHAT-004",
+      "version": "1.0",
+      "title": "Chatbot user guide",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "demo",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "guides/chatbot-user-guide.md",
+      "format": "md",
+      "sha256": "2fbf32633d084e932e74bfa058c1f5169a4af3e9a4716ba155899090478b17ed",
+      "sections": {
+        "1": "Intent and scope",
+        "2": "Confirmation window",
+        "3": "Cancellation",
+        "4": "Lost reply",
+        "5": "Recovery limits"
+      }
+    },
+    {
+      "document_id": "CTRL-013",
+      "version": "1.0",
+      "title": "Handling training records",
+      "department": "Training Controls",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/compliance-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "9c5e0fa1ddc02175db78e078da1043a5399304aa0e20baab7a7b9e67c8eda590",
+      "sections": {
+        "1": "Evidence handling",
+        "2": "Unexpected sensitive material",
+        "3": "Review checklist",
+        "4": "WORKED EXAMPLE"
+      }
+    },
+    {
+      "document_id": "DOC-012",
+      "version": "1.0",
+      "title": "Loan file requirements",
+      "department": "Intake Training",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/file-requirements-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "5828c4cf1c8aee52d30f35621d5b806f89fef5289c9d68f8c751f19dd13e7506",
+      "sections": {
+        "1": "Intake checklist",
+        "2": "Missing items",
+        "3": "Corrections",
+        "4": "WORKED EXAMPLE"
+      }
+    },
+    {
+      "document_id": "ESC-011",
+      "version": "1.0",
+      "title": "Escalation procedures",
+      "department": "Service Quality",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/escalation-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "950c10735660f4409fec7a26a531ac5053005b8d37ab52513cbd71a24c50428a",
+      "sections": {
+        "1": "First notification",
+        "2": "Overlapping triggers",
+        "3": "No acknowledgment",
+        "4": "WORKED EXAMPLE"
+      }
+    },
+    {
+      "document_id": "LOAD-010",
+      "version": "1.0",
+      "title": "Employee workload limits",
+      "department": "Resource Planning",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/workload-capacity-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "66b4657dff6c7b0c5699506dfa900a79d75cb9c75175b0afd8afbe05010fd9fd",
+      "sections": {
+        "1": "Capacity by role",
+        "2": "Applying the limit",
+        "3": "What to verify",
+        "4": "WORKED EXAMPLE"
+      }
+    },
+    {
+      "document_id": "LOAN-API-002",
+      "version": "1.0",
+      "title": "Manual loan transfer guide",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "demo",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "guides/manual-transfer.md",
+      "format": "md",
+      "sha256": "961728b563def43a4dc1f1fd05595ac58cd90df1b9b16138cc9931613f333179",
+      "sections": {
+        "1": "Selected loans",
+        "2": "Ownership checks",
+        "3": "Source availability",
+        "4": "Recovery"
+      }
+    },
+    {
+      "document_id": "LOAN-POL-001",
+      "version": "1.0",
+      "title": "Loan reassignment",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "mixed",
+      "effective_from": "2026-09-01",
+      "effective_until": "2026-12-01",
+      "status": "archived",
+      "path": "historical/loan-reassignment-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "0cbf5902d41e84e522093fe2b2f45fa35c7805661b9afad8ad60f48388fcefb0",
+      "sections": {
+        "1": "Eligibility",
+        "2": "Direct commands and proposals",
+        "3": "Coverage questions",
+        "4": "WORKED EXAMPLE"
+      }
+    },
+    {
+      "document_id": "LOAN-POL-001",
+      "version": "2.0",
+      "title": "Loan reassignment",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "mixed",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/loan-reassignment-v2.0.pdf",
+      "format": "pdf",
+      "sha256": "6124f3d9c7e162a6203bc2b6d44b27ce43ac484cc226e61e1cfbfa9edbc84ea1",
+      "sections": {
+        "1": "Eligibility",
+        "2": "Direct commands and proposals",
+        "3": "Coverage questions",
+        "4": "WORKED EXAMPLE"
+      }
+    },
+    {
+      "document_id": "OOO-003",
+      "version": "1.0",
+      "title": "Out-of-office procedures",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "demo",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/employee-availability-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "9b64095fd27cd899f6864df3e07d7a17512c8817e1561e968cdbbdf55018c40c",
+      "sections": {
+        "1": "Current status",
+        "2": "Explicit changes",
+        "3": "Arranging coverage",
+        "4": "WORKED EXAMPLE"
+      }
+    },
+    {
+      "document_id": "OPS-006",
+      "version": "1.0",
+      "title": "Loan operations FAQ",
+      "department": "Loan Operations",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "demo",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "guides/loan-operations-faq.md",
+      "format": "md",
+      "sha256": "ac4468f0e05436c56451adab86e6ac390fc0bca77ac5e3be3c02b497e277e580",
+      "sections": {
+        "1": "What can the assistant do?",
+        "2": "Does marking someone away move their work?",
+        "3": "What can an employee name tell me?",
+        "4": "Where can I verify a change?"
+      }
+    },
+    {
+      "document_id": "RISK-008",
+      "version": "1.0",
+      "title": "File risk classification",
+      "department": "Credit Training",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/risk-classification-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "83ad9322c9e58608405d7144cdfe6e6a1313333e25f9fb8d908a1f5d7771dd83",
+      "sections": {
+        "1": "Tier selection",
+        "2": "Unknown or disputed flags",
+        "3": "Reassessment",
+        "4": "WORKED EXAMPLE"
+      }
+    },
+    {
+      "document_id": "SLA-009",
+      "version": "1.0",
+      "title": "Processing time targets",
+      "department": "Service Quality",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-09-01",
+      "effective_until": "2026-12-01",
+      "status": "archived",
+      "path": "historical/processing-targets-v1.0.pdf",
+      "format": "pdf",
+      "sha256": "52131804a9c34944a066ac0a26135e87371e1d4c015007374e959b4ff827cb99",
+      "sections": {
+        "1": "Review targets",
+        "2": "Business days and holds",
+        "3": "Late reviews",
+        "4": "WORKED EXAMPLE"
+      }
+    },
+    {
+      "document_id": "SLA-009",
+      "version": "2.0",
+      "title": "Processing time targets",
+      "department": "Service Quality",
+      "language": "en",
+      "classification": "public-training",
+      "basis": "fictional",
+      "effective_from": "2026-12-01",
+      "effective_until": null,
+      "status": "active",
+      "path": "policies/processing-targets-v2.0.pdf",
+      "format": "pdf",
+      "sha256": "d5860177f3fbf862680bc0944893752429bcb7c791ea90ef35f9de9d07bd6f6e",
+      "sections": {
+        "1": "Review targets",
+        "2": "Business days and holds",
+        "3": "Late reviews",
+        "4": "WORKED EXAMPLE"
+      }
+    }
+  ]
+}
