@@ -12,7 +12,13 @@ Python paths start at `loan-user-agentic-python-service/`. Java paths start at `
 
 This Week 1 enhancement follows Phase 4.6 in implementation order. Add a Pydantic response contract in `src/core/models.py`, record validated outcomes in `src/core/tools.py` and `src/core/memory.py`, and expose `POST /api/v1/process/structured` in `src/api/routes.py`.
 
-**Acceptance** ? Preserve the original text API. Use Spring data for each successful tool result, distinguish pending approval from completed transfer, and keep uncertain outcomes separate from success. Reject malformed structured data. Replaying the same keyed submission across formats must never repeat a write. Verify both provider configurations with offline tests and the local Playwright stack.
+**Acceptance** — Preserve the original text API. Use Spring data for each successful tool result, distinguish pending approval from completed transfer, and keep uncertain outcomes separate from success. Reject malformed structured data. Replaying the same keyed submission across formats must never repeat a write. Verify both provider configurations with offline tests and the local Playwright stack.
+
+## 2.2 Token usage tracking
+
+Capture provider usage once per model run through `src/core/token_usage.py` and the shared client in `src/core/llm_factory.py`. Report request totals through `src/api/routes.py` and typed metadata in `src/core/models.py`.
+
+**Acceptance** — Test both simulated providers with streamed decisions and synchronous extraction. Isolate simultaneous requests, distinguish incomplete reports from zero calls and avoid double counting cached replies. Keep the plain response body and log only aggregate usage. Cost, latency and storage remain separate increments.
 
 ## 4.1 Token-aware history
 
