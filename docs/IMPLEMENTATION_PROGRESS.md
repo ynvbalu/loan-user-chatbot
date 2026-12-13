@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-13 · W2.4.4 standalone semantic search
+
+Started from the [W2.4.3 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/26) at `f5889c5`. [Preview or search policies on Windows](WEEK2_KNOWLEDGE_BASE_PLAN.md#search-policy-passages-on-windows). Trusted local metadata limits the search before ranking. Results include similarity scores, reviewed text and source references. No chatbot, dependency or index changes.
+
+**Windows verification.** The preview found 157 eligible current passages and eight for November 30. All 203 Python tests passed under each simulated chat provider with external connections blocked. Nine new tests cover scope, dates, preview, query validation, timeouts, incomplete collections, result order and tampering. Skipped Java, frontend, browser and live chat suites for this standalone command.
+
+**Pre-PR rerun.** The simulated Mistral suite reported one error in the existing SQLite lock recovery test. That test passed five isolated runs and all 203 tests passed on the full Mistral rerun. The cause remains unconfirmed.
+
+**Live retrieval.** [Three synthetic questions](WEEK2_EVALUATION_PLAN.md#three-live-searches) used 49 Mistral prompt tokens and three read-only Qdrant searches. Both the current eligibility rule and the historical desk rule ranked first. The paraphrase found only one of two required anchors. W2.5 needs to handle insufficient evidence before presenting a cited answer.
+
 ## 2026-12-13 · W2.4.3 policy vector indexing
 
 Started from the [W2.4.2 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/25) at `12a1341`. Added a [read-only preview and explicit indexing command](WEEK2_KNOWLEDGE_BASE_PLAN.md#index-policy-vectors-on-windows). The command rejects incomplete or incompatible bundles, compares all existing points before insertion, and verifies the result. No chat or dependency changes.

@@ -1,6 +1,6 @@
 # Week 2 evaluation plan
 
-**30 labeled questions, no retrieval results yet.** The question is whether the assistant can find the applicable rule, explain its conditions and leave loan records unchanged when asked for advice. These tests supplement the [existing browser regressions](TESTING.md).
+**30 labeled questions, three live retrieval checks.** The question is whether the assistant can find the applicable rule, explain its conditions and leave loan records unchanged when asked for advice. These tests supplement the [existing browser regressions](TESTING.md).
 
 ## Define the reference answers first
 
@@ -49,6 +49,20 @@ Count each reference once when a single chunk contains the normalized anchor at 
 
 The fixed window split the HTTP 409 key conflict row in LOAN-API-002 section 06. The section-aware split kept the condition and recovery action together. Both methods preserved all labeled anchors. An intact anchor can still lack supporting context. Keep both methods for the later ranked retrieval comparison. These results measure text preservation only.
 
+## Three live searches
+
+**2026-12-13 · W2.4.4.** Ran [standalone semantic search](WEEK2_KNOWLEDGE_BASE_PLAN.md#search-policy-passages-on-windows) once per question on Windows against the W2.4.3 index from `f5889c5`. Used the unchanged questions, section-aware passages, `mistral-embed` and Qdrant exact cosine search. Only the question text went to Mistral. Case 08 supplied its date separately to search. Each check matched the normalized anchor, document, version, section and page against the top five results.
+
+| Case | Expected anchor ranks | Recall@5 | Prompt tokens |
+| --- | --- | --- | --- |
+| 04 · A colleague covering cases | OOO-003 v1.0 §3 at 5. LOAN-POL-001 v2.0 §1 missing. | 1/2 | 15 |
+| 05 · Eligibility by policy ID | LOAN-POL-001 v2.0 §1 at 1, page 2 | 1/1 | 19 |
+| 08 · Coverage desk on November 30 | LOAN-POL-001 v1.0 §3 at 1, page 1 | 1/1 | 15 |
+
+Mean per-question Recall@5 was **83.3%** across these three cases. Three of four individual anchors were present. The other 27 questions remain unscored. The sample cannot establish whether the full set meets the target. No answers were generated.
+
+Case 04 ranked an OPS-006 handover example first. A plausible match about absence omitted a required reassignment condition. Keep this case for testing how W2.5 handles partial evidence and for the later ranking comparison.
+
 ## Compare one variable at a time
 
 1. Freeze the corpus revision, question set, reference labels, user scope and sample records. Use additional development questions for tuning. If report cases influenced tuning, disclose it.
@@ -59,7 +73,7 @@ The fixed window split the HTTP 409 key conflict row in LOAN-API-002 section 06.
 
 ## Scorecard
 
-Proposed project goals are provisional. Report numerators, denominators, sample size and unscored cases. No result has been measured yet.
+Proposed project goals are provisional. Report numerators, denominators, sample size and unscored cases. The initial retrieval checks cover only a subset.
 
 | Measure | Calculation | Initial goal |
 | --- | --- | --- |

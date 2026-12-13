@@ -33,6 +33,8 @@ Use this page for ideas worth revisiting. An idea here carries no approval to bu
 
 ### Ideas with a recorded direction
 
+[D12](DECISION_LOG.md#d12--filter-by-reviewed-point-ids-before-ranking) uses the local library to constrain search. In [case 04](WEEK2_EVALUATION_PLAN.md#three-live-searches), operational examples ranked above the reassignment rule. Would hybrid ranking or a larger candidate pool recover both required passages without lowering precision on policy IDs?
+
 [D11](DECISION_LOG.md#d11--verify-the-full-policy-index-and-insert-only-missing-points) records the insert-only approach for 165 passages. When should full collection checks give way to a staged index per revision with rollback?
 
 [D09](DECISION_LOG.md#d09--trial-mistral-embed-separately-from-chat) records the hosted embedding trial. Would a local embedding model provide comparable results on the same labeled policy questions if future documents cannot leave the machine?

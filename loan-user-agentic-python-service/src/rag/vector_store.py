@@ -47,6 +47,20 @@ class VectorPoint:
     payload: dict
 
 
+@dataclass(frozen=True)
+class ScoredPoint:
+    id: str
+    score: float
+    payload: dict
+
+
+class SearchStore(VectorStore, Protocol):
+    """Rank only the point IDs selected by trusted policy metadata."""
+
+    def search(self, vector: list[float], allowed_ids: Sequence[str], limit: int) -> list[ScoredPoint]:
+        ...
+
+
 class PointStore(VectorStore, Protocol):
     """Additional operations needed to reconcile a small policy index."""
 

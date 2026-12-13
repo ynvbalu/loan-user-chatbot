@@ -226,4 +226,23 @@ For the reviewed library, the final preview should show 157 active and eight arc
 - A stale bundle, incompatible model, conflicting payload, changed vector or unexpected point stops indexing. The tool never deletes or replaces existing points. Revised corpora need a separate migration before use. Do not treat a partial or stale collection as a source for answers.
 - For offline checks, run `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_indexing.py -v` from the service directory. The tests use temporary files and mocked network responses.
 
-The next step is semantic search. Current answers must exclude archived passages unless the question calls for a historical comparison.
+## Search policy passages on Windows
+
+From `loan-user-agentic-python-service`, run the [search command](../loan-user-agentic-python-service/src/rag/search.py) after [verifying the index](#index-policy-vectors-on-windows). The default preview rebuilds the reviewed passages in memory, validates the saved chunks and complete embeddings, and counts eligible passages. It skips both providers and returns an empty results list.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.search "Where is the eligibility rule in LOAN-POL-001?"
+```
+
+Use **only synthetic questions**. Each `--live` command with eligible passages checks Qdrant, sends one question to Mistral for embedding and sends the resulting vector and permitted point IDs to Qdrant. This can consume credits. Use the same local settings as indexing and embedding. No chatbot or Spring Boot process is needed.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.search "Where is the eligibility rule in LOAN-POL-001?" --live
+.\.venv\Scripts\python.exe -m src.rag.search "Which desk handled coverage the day before the December 1 revision?" --as-of 2026-11-30 --live
+```
+
+The default date is the library reference date, 2026-12-13. Expect 157 eligible current passages. The second query selects eight passages effective on November 30. Start dates are inclusive and end dates exclusive. Dates beyond the reviewed snapshot are rejected. Asking for archived rules in the question cannot change the date. Run a separate dated query to compare revisions.
+
+Read the first five matches in descending cosine similarity. Each includes the original local text, document ID, version, path, section, heading and PDF page where applicable. A score measures similarity and cannot establish that a passage answers the question. Compare the [three live examples](WEEK2_EVALUATION_PLAN.md#three-live-searches). There is no answer generation or chat integration in this step.
+
+If a query fails, check the local build and run the read-only index preview before retrying. A failure after embedding may already have consumed credits. Search checks the returned matches and does not rescan the entire remote collection.

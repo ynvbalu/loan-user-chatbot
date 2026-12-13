@@ -15,7 +15,7 @@ from .qdrant import connect
 from .vector_store import PointStore, VectorPoint, VectorStoreError, check_collection
 
 
-def _points(bundle: dict) -> dict[str, VectorPoint]:
+def policy_points(bundle: dict) -> dict[str, VectorPoint]:
     """Use the same point identity across retries. Keep passage text on the machine."""
     manifest = bundle["manifest"]
     points = {}
@@ -37,7 +37,7 @@ def _points(bundle: dict) -> dict[str, VectorPoint]:
     return points
 
 
-def _direction(vector: list[float]) -> list[float]:
+def unit_direction(vector: list[float]) -> list[float]:
     # Cosine stores can return normalized float32 values rather than the original doubles.
     try:
         if not all(type(x) in (float, int) for x in vector):
@@ -59,7 +59,7 @@ def _verified_ids(store: PointStore, expected: dict[str, VectorPoint]) -> set[st
         if actual.payload != wanted.payload:
             raise VectorStoreError("Stored policy metadata or model differs from the current bundle")
         if (len(actual.vector) != store.spec.dimensions
-                or math.dist(_direction(actual.vector), _direction(wanted.vector)) > 1e-5):
+                or math.dist(unit_direction(actual.vector), unit_direction(wanted.vector)) > 1e-5):
             raise VectorStoreError("Stored vector differs from the current embedding")
         found.add(actual.id)
     return found
@@ -77,7 +77,7 @@ def reconcile(store: PointStore, bundle: dict, *, apply: bool = False) -> dict:
             or manifest["strategy"] != spec.metadata.get("strategy")
             or str(manifest["chunking_version"]) != spec.metadata.get("chunking_version")):
         raise VectorStoreError("Embedding bundle and collection configuration are incompatible")
-    expected = _points(bundle)
+    expected = policy_points(bundle)
     check_collection(store)
     found = _verified_ids(store, expected)
     missing = [point for key, point in expected.items() if key not in found]

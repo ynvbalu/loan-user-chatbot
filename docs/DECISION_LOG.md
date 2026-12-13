@@ -62,6 +62,12 @@ The [Windows checks](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows)
 
 [Verification](WEEK2_KNOWLEDGE_BASE_PLAN.md#recovery-and-verification) costs a full read of the collection. For a larger corpus or concurrent readers, evaluate a new collection per revision and a controlled cutover. Until then, stop on unexpected data and require a separate migration for changed sources.
 
+## D12 · Filter by reviewed point IDs before ranking
+
+**Adopted for W2.4.4 · 2026-12-13.** For this 165-passage library, derive eligible IDs locally using the verified classification and effective intervals. Apply a [Qdrant ID filter](https://qdrant.tech/documentation/search/filtering/#has-id) before exact cosine ranking. Filtering only after retrieval could let an obsolete revision displace a valid result. Verify returned IDs, metadata and similarity scores before joining the local text.
+
+This keeps the search read-only and requires no new payload indexes. Revisit the ID list and local bundle validation when the corpus grows or before serving concurrent chat requests. The training classification is specific to this synthetic library. Real access rules would need an authenticated source.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.
