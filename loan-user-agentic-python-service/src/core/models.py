@@ -1,6 +1,6 @@
 from uuid import UUID
-from pydantic import BaseModel, Field
-from typing import Dict, Any, Optional, Union
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Dict, Any, Literal, Optional
 
 class UserInput(BaseModel):
     """Input model for processing natural language requests."""
@@ -102,3 +102,58 @@ class UserCountResponse(BaseModel):
             }
         }
     }
+
+class ResponseModel(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+
+
+class UserCountData(ResponseModel):
+    user_count: int = Field(ge=0)
+
+
+class LoanCountData(ResponseModel):
+    username: str = Field(min_length=1)
+    loan_count: int = Field(ge=0)
+
+
+class AvailabilityData(ResponseModel):
+    username: str = Field(min_length=1)
+    ooo_status: bool
+
+
+class TransferData(ResponseModel):
+    from_username: str = Field(min_length=1)
+    to_username: str = Field(min_length=1)
+
+
+ToolName = Literal["get_user_count", "check_user_loans", "check_user_ooo", "set_user_ooo", "transfer_loan"]
+ChatStatus = Literal["SUCCESS", "MESSAGE", "NEEDS_INPUT", "PENDING_APPROVAL", "CANCELLED",
+                     "REJECTED", "ERROR", "UNCERTAIN", "TIMEOUT"]
+ChatData = UserCountData | LoanCountData | AvailabilityData | TransferData
+
+
+class ChatResponse(ResponseModel):
+    """Only trusted tool results can carry successful business data."""
+    message: str = Field(min_length=1, pattern=r"\S")
+    status: ChatStatus
+    tool_used: ToolName | None = None
+    data: ChatData | None = None
+
+    @model_validator(mode="after")
+    def validate_outcome(self):
+        if self.status == "SUCCESS":
+            expected = {
+                "get_user_count": UserCountData,
+                "check_user_loans": LoanCountData,
+                "check_user_ooo": AvailabilityData,
+                "set_user_ooo": AvailabilityData,
+                "transfer_loan": TransferData,
+            }
+            if not self.tool_used or not isinstance(self.data, expected[self.tool_used]):
+                raise ValueError("Success requires matching tool data")
+        elif self.status == "PENDING_APPROVAL":
+            if self.tool_used != "transfer_loan" or not isinstance(self.data, TransferData):
+                raise ValueError("A pending approval requires both transfer participants")
+        elif self.data is not None:
+            raise ValueError("Only successful actions and pending approvals have data")
+        return self

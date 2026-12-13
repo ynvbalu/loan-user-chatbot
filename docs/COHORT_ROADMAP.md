@@ -8,6 +8,12 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 Python paths start at `loan-user-agentic-python-service/`. Java paths start at `loan-user-backend-service/src/main/java/com/loan/`. Frontend paths start at `loan-user-frontend/`. New files below are proposals. Preserve existing endpoints and allow legacy clients to omit new optional fields.
 
+## 2.1 Structured chat responses
+
+This Week 1 enhancement follows Phase 4.6 in implementation order. Add a Pydantic response contract in `src/core/models.py`, record validated outcomes in `src/core/tools.py` and `src/core/memory.py`, and expose `POST /api/v1/process/structured` in `src/api/routes.py`.
+
+**Acceptance** ? Preserve the original text API. Use Spring data for each successful tool result, distinguish pending approval from completed transfer, and keep uncertain outcomes separate from success. Reject malformed structured data. Replaying the same keyed submission across formats must never repeat a write. Verify both provider configurations with offline tests and the local Playwright stack.
+
 ## 4.1 Token-aware history
 
 **Change** — Add `src/core/context.py` for a deterministic history selector and `src/config/settings.py` settings for a model budget and reserves. Use `src/core/memory.py` for bounded storage, `src/api/routes.py` for the locked snapshot and `src/core/agent.py` for final prompt accounting before each model call. Keep ten exchanges as an upper bound. If importing a tokenizer directly, declare it in `requirements.txt` and `pyproject.toml` and synchronize `poetry.lock`.

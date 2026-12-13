@@ -1,6 +1,14 @@
 # Implementation progress
 
-**2026-12-12 · Phase 4.6** — Duplicate write prevention implemented on the Phase 4.5 baseline. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 2.1** — Structured responses implemented on the merged Phase 4.6 baseline. Week 1 baseline `057e584` on `main`.
+
+## Phase 2.1 structured response verification
+
+The [JSON endpoint](../loan-user-agentic-python-service/README.md#structured-chat-responses) shares the existing chat execution and replay cache. The widget still uses plain text. The new endpoint exposes the last validated tool outcome. Transfer proposals and uncertain operations have distinct statuses.
+
+- [Structured response tests](../loan-user-agentic-python-service/tests/test_structured_responses.py) cover all five tools, model disagreement with Spring, invalid payloads, approvals, cancellation, uncertain updates and replay across formats.
+- On Windows, 93 Python tests passed in each provider configuration with external connections blocked. All 20 Playwright scenarios passed per simulated provider against isolated local services. The new API scenario compares the structured count with Spring and replays the response as plain text.
+- No live model calls were made. Token usage, cost and latency tracking and React result cards remain separate enhancements.
 
 ## Phase 4 tracker
 
