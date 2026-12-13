@@ -36,4 +36,7 @@ env/
 *.log
 
 # Local development
-.DS_Store 
+.DS_Store
+
+# Local metrics database and SQLite journal files
+*.sqlite3*

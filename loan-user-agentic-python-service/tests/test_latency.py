@@ -11,7 +11,7 @@ from langchain_core.outputs import LLMResult
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY": "offline-test"}):
     from src.core import backend_client, memory
     from src.core.token_usage import TokenCallback, measure_tool, track_usage
-    from src.main import app
+    from src.main import create_app
 
 
 class LatencyTest(unittest.TestCase):
@@ -102,7 +102,7 @@ class LatencyTest(unittest.TestCase):
             self.advance(21)
             return Mock(status_code=200)
 
-        with patch.object(backend_client, "requests") as http, TestClient(app) as client:
+        with patch.object(backend_client, "requests") as http, TestClient(create_app(metrics_path=None)) as client:
             http.get.side_effect = [
                 Mock(status_code=200, **{"json.return_value": True}),
                 Mock(status_code=200, **{"json.return_value": {"hasLoans": True, "loanCount": 1}}),

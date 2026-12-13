@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langchain_openai import ChatOpenAI
 
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY": "offline-test"}):
-    from src.main import app
+    from src.main import create_app
     from src.core import memory
     from src.core.context import budget
     from src.api import routes
@@ -19,7 +19,7 @@ with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY"
 class ConversationTest(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(memory._sessions, clear=True))
-        self.client = self.enterContext(TestClient(app))
+        self.client = self.enterContext(TestClient(create_app(metrics_path=None)))
         self.session = str(uuid4())
 
     def send(self, text, session=None):

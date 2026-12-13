@@ -12,7 +12,7 @@ with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY"
     from src.config.pricing import RATES
     from src.config.provider import Provider
     from src.core.token_usage import TokenCallback, UsageTracker
-    from src.main import app
+    from src.main import create_app
 
 
 def usage(inputs, outputs, **details):
@@ -102,7 +102,7 @@ class CostTest(unittest.TestCase):
             return {"output": "Hello"}
 
         with (
-            TestClient(app) as client,
+            TestClient(create_app(metrics_path=None)) as client,
             patch.object(routes, "LLM_PROVIDER", Provider.MISTRAL),
             patch.object(routes, "LLM_MODEL", Provider.MISTRAL.default_model),
             patch.object(type(routes.agent_executor), "ainvoke", side_effect=answer) as invoke,
