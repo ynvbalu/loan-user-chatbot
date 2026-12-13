@@ -57,6 +57,10 @@ Open the [local API docs](http://localhost:8000/docs) and submit a loan lookup t
 
 Check `metadata.estimated_cost_usd` and `metadata.cost_status` in the structured API, or inspect the `X-AI-Cost-Status` and `X-AI-Estimated-Cost-Usd` response headers in the browser. [Pricing and examples](loan-user-agentic-python-service/README.md#estimated-cost-per-request) explain which models are covered and when a price is unavailable.
 
+## Local AI metrics
+
+The Python service saves request measurements in `loan-user-agentic-python-service/var/metrics.sqlite3`. They survive restarts and **New Chat**. The file is separate from the Spring H2 database. See [how to inspect recent requests in PowerShell](loan-user-agentic-python-service/README.md#local-sqlite-metrics).
+
 ## Chat request timing
 
 The structured response includes `latency_ms`, `model_latency_ms`, `tool_latency_ms` and `tool_calls`. In the browser, inspect the `process` response headers under **Network**. Use [request timing](loan-user-agentic-python-service/README.md#request-timing) to interpret overlapping model and tool work.

@@ -13,7 +13,7 @@ import requests
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY": "offline-test"}):
     from src.core import backend_client
     from src.core.models import ChatResponse
-    from src.main import app
+    from src.main import create_app
 
 
 PLAIN = "/api/v1/process"
@@ -28,7 +28,7 @@ def response(body):
 
 class StructuredTest(unittest.TestCase):
     def setUp(self):
-        self.client = self.enterContext(TestClient(app))
+        self.client = self.enterContext(TestClient(create_app(metrics_path=None)))
         self.session = str(uuid4())
         self.addCleanup(self.client.delete, "/api/v1/sessions/" + self.session)
         self.http = self.enterContext(patch.object(backend_client, "requests"))

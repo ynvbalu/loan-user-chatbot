@@ -95,6 +95,7 @@ class Reply:
     fingerprint: bytes
     answer: str
     structured: ChatResponse | None = None
+    replayed: bool = False
     created: float = field(default_factory=monotonic)
 
 

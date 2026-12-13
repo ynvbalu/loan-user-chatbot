@@ -32,6 +32,12 @@ Use a local price table in `src/config/pricing.py` and the existing request metr
 
 **Acceptance** — Verify default provider rates, small costs, cache pricing, per-call context thresholds and replay. Verify that missing usage, unknown models and unsupported pricing details cannot display a misleading zero cost. Keep the calculation offline and preserve business behavior.
 
+## 2.5 SQLite metrics persistence
+
+Append measurements for both chat formats through `src/core/metrics_store.py`. Configure the local file in `src/config/settings.py` and isolate test databases from the normal service. Keep reporting endpoints and the dashboard for later phases.
+
+**Acceptance** — Verify persistence across restarts, session grouping without raw identifiers, concurrent writes, error outcomes, unavailable cost and replay accounting. Verify that a locked file cannot trigger a second business operation or change the chat response. Exclude chat content, credentials and business records.
+
 ## 4.1 Token-aware history
 
 **Change** — Add `src/core/context.py` for a deterministic history selector and `src/config/settings.py` settings for a model budget and reserves. Use `src/core/memory.py` for bounded storage, `src/api/routes.py` for the locked snapshot and `src/core/agent.py` for final prompt accounting before each model call. Keep ten exchanges as an upper bound. If importing a tokenizer directly, declare it in `requirements.txt` and `pyproject.toml` and synchronize `poetry.lock`.

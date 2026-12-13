@@ -1,6 +1,14 @@
 # Implementation progress
 
-**2026-12-12 · Phase 2.4** — Per-request cost estimates implemented on the merged Phase 2.3 baseline. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 2.5** — Local SQLite request metrics implemented on the merged Phase 2.4 baseline. Week 1 baseline `057e584` on `main`.
+
+## Phase 2.5 SQLite verification
+
+[Local SQLite metrics](../loan-user-agentic-python-service/README.md#local-sqlite-metrics) preserve request measurements across service restarts. Access is currently through SQLite. The reporting API and dashboard remain separate work.
+
+- [Persistence tests](../loan-user-agentic-python-service/tests/test_metrics_store.py) cover both response formats, replays, conflicts, private data exclusion, session reset, missing usage, concurrent inserts and recovery from lock contention. The lock test holds the lock until the background write ends, including when the request returns first.
+- On Windows, 120 Python tests passed with external connections blocked and 20 Playwright scenarios passed per simulated provider. Each isolated browser run recorded 79 requests including two replays. No live provider calls were required.
+- Two independent Python processes used one temporary database. The first left one record and the second increased the total to two.
 
 ## Phase 2.4 cost verification
 

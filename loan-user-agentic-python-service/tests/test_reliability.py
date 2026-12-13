@@ -12,7 +12,7 @@ from langchain_core.messages import AIMessageChunk
 from langchain_openai import ChatOpenAI
 
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY": "offline-test"}):
-    from src.main import app
+    from src.main import create_app
     from src.api import routes
     from src.config import settings
     from src.core import agent, backend_client as backend, memory, tools
@@ -144,7 +144,7 @@ class BackendTest(unittest.TestCase):
                 settings._seconds("TEST_SECONDS", 1)
 
     def test_validation_does_not_echo_input(self):
-        with TestClient(app) as client:
+        with TestClient(create_app(metrics_path=None)) as client:
             result = client.post("/api/v1/process", json={"session_id": "private-marker", "text": "test"})
         self.assertEqual(result.status_code, 422)
         self.assertNotIn("private-marker", result.text)

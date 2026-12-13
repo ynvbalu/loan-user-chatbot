@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langchain_openai import ChatOpenAI
 
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY": "offline-test"}):
-    from src.main import app
+    from src.main import create_app
 
 
 class ChatTest(unittest.TestCase):
@@ -32,7 +32,7 @@ class ChatTest(unittest.TestCase):
             patch.object(ChatOpenAI, "astream", stream),
             patch.object(ChatOpenAI, "invoke", return_value=AIMessage(content='{"username":"Alex"}')),
             patch("src.core.backend_client.requests.get") as lookup,
-            TestClient(app) as client,
+            TestClient(create_app(metrics_path=None)) as client,
         ):
             lookup.return_value.json.return_value = {"oooStatus": True}
             lookup.return_value.status_code = 200
@@ -43,7 +43,7 @@ class ChatTest(unittest.TestCase):
             self.assertTrue(lookup.call_args.args[0].endswith("/api/users/username/alex"))
 
     def test_blank_output_never_returns_empty_success_or_repeats_a_tool(self):
-        with patch("langchain_classic.agents.AgentExecutor.ainvoke") as invoke, TestClient(app) as client:
+        with patch("langchain_classic.agents.AgentExecutor.ainvoke") as invoke, TestClient(create_app(metrics_path=None)) as client:
             invoke.return_value = {"output": " ", "intermediate_steps": []}
             response = client.post("/api/v1/process", json={"text": "Hello"})
             self.assertEqual(response.status_code, 502)

@@ -13,7 +13,7 @@ with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY"
     from src.api import routes
     from src.config.settings import LLM_PROVIDER
     from src.core.token_usage import UsageTracker, TokenCallback, track_usage
-    from src.main import app
+    from src.main import create_app
 
 
 ENDPOINT = "/api/v1/process"
@@ -72,7 +72,7 @@ class UsageTest(unittest.TestCase):
 
 class TokenApiTest(unittest.TestCase):
     def setUp(self):
-        self.client = self.enterContext(TestClient(app))
+        self.client = self.enterContext(TestClient(create_app(metrics_path=None)))
         self.stream = self.enterContext(patch.object(httpx.AsyncHTTPTransport, "handle_async_request"))
         self.extract = self.enterContext(patch.object(httpx.HTTPTransport, "handle_request"))
         self.lookup = self.enterContext(patch("src.core.backend_client.requests.get"))

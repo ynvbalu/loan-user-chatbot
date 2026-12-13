@@ -9,7 +9,7 @@ from langchain_openai import ChatOpenAI
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "MISTRAL_API_KEY": "offline-test"}):
     from src.core.context import ContextLimitExceeded, PromptBudget, budget, token_counter
     from src.core.tools import check_user_ooo
-    from src.main import app
+    from src.main import create_app
 
 
 def pair(text):
@@ -57,7 +57,7 @@ class ContextTest(unittest.TestCase):
         with (
             patch("src.core.agent.budget", PromptBudget(1, len)),
             patch.object(ChatOpenAI, "astream") as stream,
-            TestClient(app) as client,
+            TestClient(create_app(metrics_path=None)) as client,
         ):
             response = client.post("/api/v1/process", json={"text": "Count users"})
             self.assertEqual(response.status_code, 200)
@@ -88,7 +88,7 @@ class ContextTest(unittest.TestCase):
             patch.object(ChatOpenAI, "astream", stream),
             patch("src.core.tools.GetUserCountTool._run",
                   return_value=" abc" * (budget.input_limit + 1)) as lookup,
-            TestClient(app) as client,
+            TestClient(create_app(metrics_path=None)) as client,
         ):
             response = client.post("/api/v1/process", json={"text": "Count users"})
             self.assertIn("token budget", response.text)

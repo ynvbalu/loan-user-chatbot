@@ -1,11 +1,16 @@
 import math
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 import logging
 from .provider import Provider
 
 # Load environment variables
 load_dotenv()
+
+# Relative paths are resolved from the service, independent of the launcher directory.
+SERVICE_ROOT = Path(__file__).resolve().parents[2]
+METRICS_DB_PATH = SERVICE_ROOT / os.getenv("METRICS_DB_PATH", "var/metrics.sqlite3")
 
 # API Settings
 API_HOST = os.getenv("API_HOST", "0.0.0.0")

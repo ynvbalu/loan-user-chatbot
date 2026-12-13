@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException, Response
+from dataclasses import replace
+from fastapi import APIRouter, HTTPException, Request, Response
 import logging
 import asyncio
 from time import monotonic
@@ -6,7 +7,7 @@ from hashlib import sha256
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from src.config.pricing import RATES
-from src.config.settings import LLM_MODEL, LLM_PROVIDER, TURN_TIMEOUT_SECONDS
+from src.config.settings import LLM_MODEL, LLM_PROVIDER, PROMPT_VERSION, TURN_TIMEOUT_SECONDS
 from src.core import backend_client as backend
 from src.core.models import ChatResponse, ChatStatus, RequestMetrics, StructuredChatResponse, UserInput
 from src.core.token_usage import measure_tool, track_usage
@@ -73,8 +74,8 @@ agent_executor = create_agent()
         }
     }
 )
-async def process_input(user_input: UserInput, response: Response = None) -> str:
-    reply, usage = await _measured_request(user_input)
+async def process_input(user_input: UserInput, response: Response = None, request: Request = None) -> str:
+    reply, usage = await _measured_request(user_input, request)
     if response is not None:
         for name, value in usage.model_dump(exclude_none=True).items():
             response.headers["X-AI-" + name.replace("_", "-")] = str(value)
@@ -82,21 +83,44 @@ async def process_input(user_input: UserInput, response: Response = None) -> str
 
 
 @router.post("/process/structured", response_model=StructuredChatResponse, tags=["process"])
-async def process_structured(user_input: UserInput) -> StructuredChatResponse:
+async def process_structured(user_input: UserInput, request: Request = None) -> StructuredChatResponse:
     """Return the last tool outcome or conversational message, with usage for this request."""
-    reply, usage = await _measured_request(user_input)
+    reply, usage = await _measured_request(user_input, request)
     outcome = reply.structured or ChatResponse(message=reply.answer, status="MESSAGE")
     return StructuredChatResponse(**outcome.model_dump(), metadata=usage)
 
 
-async def _measured_request(user_input: UserInput) -> tuple[Reply, RequestMetrics]:
+async def _measured_request(user_input: UserInput, request: Request | None) -> tuple[Reply, RequestMetrics]:
     # Keep usage outside cached replies so a replay never reports the original spend.
+    store = request.app.state.metrics if request is not None else None
+    reply = None
+    http_status = 500
     with track_usage(RATES.get((LLM_PROVIDER, LLM_MODEL))) as tracker:
         try:
             reply = await _process(user_input)
+            http_status = 200
+        except HTTPException as exc:
+            http_status = exc.status_code
+            raise
         finally:
             usage = tracker.snapshot()
             logger.info("Chat request metrics %s", usage.model_dump_json())
+            if store is not None:
+                result = reply.structured if reply else None
+                replayed = reply.replayed if reply else False
+                outcome = result.status if result else ("MESSAGE" if reply else "ERROR")
+                # Bound the wait even if the worker pool or local disk is busy.
+                try:
+                    async with asyncio.timeout(0.5):
+                        await asyncio.to_thread(
+                            store.record, usage, provider=LLM_PROVIDER.value, model=LLM_MODEL,
+                            prompt_version=PROMPT_VERSION, session_id=user_input.session_id,
+                            outcome=outcome, http_status=http_status, replayed=replayed,
+                            tool_used=result.tool_used if result and not replayed else None,
+                        )
+                except Exception as exc:
+                    # Never retry a business action or disclose storage details.
+                    logger.warning("Metrics unavailable (%s)", type(exc).__name__)
     return reply, usage
 
 
@@ -141,7 +165,7 @@ async def _process_turn(user_input: UserInput, text: str, chat: Conversation, fi
         if previous:
             if previous.fingerprint != fingerprint:
                 raise HTTPException(status_code=409, detail="Request ID already used for another message.")
-            return previous
+            return replace(previous, replayed=True)
 
         operation_id = uuid5(NAMESPACE_URL, f"loan-chat/{user_input.session_id}/{key}")
         try:

@@ -217,6 +217,23 @@ Each call is priced separately and summed using decimal arithmetic. For the simu
 
 Estimates exclude credits, negotiated pricing, taxes and other provider charges. No additional provider request is made. Compare the result with the provider's usage dashboard for actual charges.
 
+## Local SQLite metrics
+
+After a chat request reaches either process handler, FastAPI attempts to append one row to `request_metrics` in `var/metrics.sqlite3`. The first write creates the directory, file and table. Set `METRICS_DB_PATH` before startup to change the location. Relative paths resolve from the Python service folder. Python includes SQLite.
+
+After sending a message, run this read-only query from `loan-user-agentic-python-service` in PowerShell. Adjust the file URI if you changed the path.
+
+```powershell
+.\.venv\Scripts\python.exe -c "import sqlite3; db = sqlite3.connect('file:var/metrics.sqlite3?mode=ro', uri=True); print(db.execute('SELECT recorded_at_utc, provider, outcome, replayed, total_tokens, estimated_cost_usd, latency_ms FROM request_metrics ORDER BY id DESC LIMIT 5').fetchall())"
+```
+
+- Each row includes a UTC timestamp, provider, model, prompt version, outcome, HTTP status, final tool name when available, and the same usage, cost and timing fields as structured metadata. Timing excludes persistence. Missing estimates remain SQL `NULL`.
+- A cached retry adds a row with `replayed = 1`, zero new model cost and no executed tool. Filter on `replayed = 0` to exclude cached retries. Health checks, session resets and validation failures before the handler produce no row.
+- `session_hash` groups requests by a SHA-256 hash of the session UUID bytes. It is null for sessionless requests. The table excludes raw session and request IDs, messages, tool arguments, business data, credentials and exception text.
+- **New Chat** and restarts retain measurements. There is no automatic deletion. Keep this linkable local file private. Chat memory and pending approvals remain in memory.
+- The handler waits up to 500 ms for storage. A worker can finish later. A failed write can leave a gap, and the service logs a warning without repeating the chat operation. Treat this as operational reporting, not an audit log.
+- Browser tests use `e2e/test-results/metrics.sqlite3` under the repository root. Python persistence tests use temporary files.
+
 ## Request timing
 
 The structured API reports elapsed milliseconds in `metadata`. The plain-text API exposes the same measurements in response headers. The tracker uses a monotonic clock and records the current request independently of cached answers.
