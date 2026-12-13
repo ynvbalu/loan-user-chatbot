@@ -1,6 +1,6 @@
 # Week 2 implementation plan
 
-**2026-12-13 · W2.3 implemented locally.** W2.2 is merged. [Compare both splitters](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-chunks-on-windows) before selecting the W2.4 embedding model. Retrieval and chatbot integration remain planned.
+**2026-12-13 · W2.4.1 implemented locally.** W2.3 is merged. [Check Mistral embeddings](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) with one synthetic passage. The full live corpus run remains optional. Retrieval and chatbot integration remain planned.
 
 ## Project brief
 
@@ -62,7 +62,8 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.1 · Corpus and labels | `knowledge_base/`, `evaluation/questions.json`, `evaluation/expected_evidence.json` | Review a rule, an exception, two versions and a missing answer. Freeze the 30 labeled cases before tuning. |
 | W2.2 · Ingestion | `src/rag/manifest.py`, `src/rag/ingestion.py`, `tests/test_ingestion.py` | Validate metadata and hashes. Repeat import, edit, delete and reject malformed sources without duplicates. |
 | W2.3 · Chunking | `src/rag/chunking.py`, `tests/test_chunking.py`, `evaluation/compare_chunks.py` | Both splitters preserve source locations, fit the reference budget and expose split conditions. Verify the selected model limit again in W2.4. |
-| W2.4 · Embeddings and index | `src/rag/embeddings.py`, `src/rag/vector_store.py`, `src/config/settings.py` | Test fake embeddings offline, then a local index restart. Reject incompatible model or index revisions. Sync dependency manifests and lockfile if needed. |
+| W2.4.1 · Embeddings | `src/rag/embeddings.py`, `src/rag/mistral_embeddings.py`, `tests/test_embeddings.py` | Validate reviewed input, vector alignment and dimensions, model identity, checkpoint reuse and usage. Compare a separately authorized probe with simulated batches. |
+| W2.4.2–4 · Local database, indexing and semantic search | Proposed `src/rag/vector_store.py`, `src/config/settings.py` | Test local restart and model compatibility, reject stale or incomplete bundles and check ranked results. Sync dependency manifests and lockfile if needed. |
 | W2.5 · Basic cited response | `src/rag/retriever.py`, `src/rag/citations.py`, `src/prompts/rag/v1/` | Apply mandatory scope and active-version filters before ranking. Return evidence IDs from retrieved passages only. Abstain on weak or missing evidence. |
 | W2.6 · Metadata filters | `src/rag/metadata_filters.py`, `tests/test_metadata_filters.py` | Compare explicit and model-proposed filters. Reject invalid values. A query cannot widen access. Test dated versus current policy. |
 | W2.7 · Hybrid comparison | `src/rag/hybrid_search.py` and optionally `src/rag/reranker.py` | Compare dense, BM25 and RRF using identical labels. Measure a reranker independently. Keep the simpler option if improvement is unclear. |

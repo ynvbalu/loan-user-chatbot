@@ -130,6 +130,39 @@ The [splitter](../loan-user-agentic-python-service/src/rag/chunking.py) reuses W
 
 The [comparison](../loan-user-agentic-python-service/evaluation/compare_chunks.py) reads the answer key only after chunking. Check the [baseline results](WEEK2_EVALUATION_PLAN.md#passage-preservation) and run `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_chunking.py -v` from the service directory. The tests use an in-memory byte vocabulary so they work without a tokenizer download.
 
-## Before W2.4
+## Check Mistral embeddings on Windows
 
-Choose an embedding model and rerun the comparison with its tokenizer, actual special tokens and input limit. Reject truncation before indexing. The current reference counts do not certify compatibility with an embedding model. The chatbot still has no policy search tool.
+W2.4.1 adds a standalone [embedding command](../loan-user-agentic-python-service/src/rag/embeddings.py). From the service directory, first build the default chunks. Run the following preview to check the input inventory and the number of reusable vectors. The preview makes zero Mistral requests and requires no key.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.embeddings
+```
+
+The command compares `var/knowledge/chunks.json` with a fresh default W2.3 build and rejects changes before submitting text. It selects only the section-aware passages from the reviewed public training collection. Each input contains the document and section heading followed by the text. Current and archived vectors remain in separate groups. The fixed strategy remains available for comparison.
+
+### Optional live runs
+
+The [Mistral adapter](../loan-user-agentic-python-service/src/rag/mistral_embeddings.py) uses `MISTRAL_API_KEY` from the process or the ignored service `.env`. Keep the key out of command lines, screenshots and Git. The optional settings `EMBEDDING_PROVIDER=mistral` and `EMBEDDING_MODEL=mistral-embed` are independent of `LLM_PROVIDER`. Confirm the account's available credits and permission to send the selected text before a live run. Requests may incur charges.
+
+| Command from the service directory | Effect |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m src.rag.embeddings --probe` | Embed just the first passage if absent. A matching checkpoint makes subsequent probes local. |
+| `.\.venv\Scripts\python.exe -m src.rag.embeddings --live` | Opt in to the full set, including historical passages. Resume from the last validated batch for the same inputs and model. |
+
+A probe writes `var/knowledge/embeddings.partial.json`. Inspect its first vector without a network request.
+
+```powershell
+$sample = Get-Content -Raw -Encoding UTF8 .\var\knowledge\embeddings.partial.json | ConvertFrom-Json
+$sample.active[0] | Select-Object document_id, version, page, heading, chunk_id
+$sample.active[0].embedding.Count
+```
+
+Expect `AUTH-007`, page 2, and 1,024 values for the current training set. Find the original text using `chunk_id` in `chunks.json`. After a complete run use `embeddings.json` instead. Only a complete, current bundle can be considered for future indexing. All three generated files are ignored by Git.
+
+### Limits and recovery
+
+- The [model card](https://docs.mistral.ai/models/mistral-embed-23-12) lists an 8K context. Local checks reject inputs above 2,048 UTF-8 bytes and limit batches to 16 passages and 7,600 bytes. These conservative application limits are separate from Mistral token counts. The client sends the full input and never shortens it. Verify model-specific limits again before indexing.
+- The [embeddings endpoint](https://docs.mistral.ai/api/endpoint/embeddings) returns indexed vectors. The adapter matches each result to its input and rejects missing, duplicate, nonfinite, zero or incorrectly sized vectors. It checks the returned model across batches.
+- Run one command at a time. Successful batches are saved locally. A failed request stops the run. Check provider usage before explicitly resuming because a lost response could still have incurred a charge. A changed source or configuration requires a new build. Do not treat an old complete file as current after a failed refresh.
+- The report counts only the current invocation's new requests. Missing usage stays unknown. A provisional W2.3 count cannot predict exact provider usage. The same first passage measured 147 reference tokens and 188 Mistral prompt tokens in the one-passage trial.
+- Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_embeddings.py -v` for mocked checks. No vector database or chat search is involved.

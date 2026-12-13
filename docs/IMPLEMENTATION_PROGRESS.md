@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-13 · W2.4.1 Mistral embeddings
+
+Started from the [W2.3 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/23) at `9c6facf`. Added an independent [embedding preview and opt-in commands](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows). The preview verified 157 current and eight archived passages against the reviewed corpus. No dependency or chatbot startup changes.
+
+**Live verification.** Exactly one synthetic passage from AUTH-007 v1.0 section 01 on page 2 produced one validated 1,024-dimensional vector. The local reference count was 147 and the provider reported 188 prompt tokens. Verified the saved checkpoint against its chunk ID. No other policy passages were sent. The partial result stays outside Git.
+
+**Offline Windows verification.** All 172 Python tests passed for each simulated chat provider with external connections blocked. Twelve new tests cover input limits, malformed responses, timeouts, ordering, checkpoint reuse and model changes. A separate mocked run in a temporary directory processed all 165 passages in 12 batches and repeated with zero requests. Java, frontend, browser and live chat runs were skipped for this standalone increment.
+
+**Limits.** The local byte guard is conservative. Exact Mistral usage across the corpus and provider-side truncation behavior remain unverified. Keep the partial file out of future indexes. Next review the local vector database plan independently of a full paid run.
+
 ## 2026-12-13 · W2.3 local chunking comparison
 
 Started from [PR #22](https://github.com/ynvbalu/loan-user-chatbot/pull/22) at `3f8361c`. The [chunking command](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-chunks-on-windows) revalidates source documents and writes two sets of passages to the ignored `var/knowledge/chunks.json`. Each includes source locations, character offsets, a stable ID, heading, measured token count, overlap and boundary type. The separate evaluation command keeps answer labels outside the chunking path.
