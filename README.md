@@ -116,6 +116,8 @@ Pop-Location
 
 To start with Mistral, use `.\Start-Chatbot.cmd --provider mistral` in place of the last command. Use `--provider openai` to switch back. Stop any running Python chatbot first because the launcher reuses healthy services. The launcher prompts privately for the selected provider's key unless configured in the environment or the Python service's ignored `.env` file. Never commit credentials.
 
+To save settings between runs, follow the [Python service setup](loan-user-agentic-python-service/README.md#optional-local-settings) and copy the [environment template](loan-user-agentic-python-service/.env.example) to a private `.env`. The template covers both chat providers, Mistral embeddings and Qdrant Cloud.
+
 ### Browser tests on Windows
 
 Run `.\Run-E2E-Tests.cmd` from the repository root after installing the application dependencies. Playwright opens headless Microsoft Edge, starts isolated test services and uses scripted Mistral responses by default. No API key is required. Add `--headed` to watch the browser. See [E2E testing](docs/TESTING.md) for OpenAI mode, reports and the optional live check.

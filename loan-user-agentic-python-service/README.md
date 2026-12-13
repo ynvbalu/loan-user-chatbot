@@ -321,6 +321,18 @@ uv venv --python 3.11
 uv pip install -r requirements.txt
 ```
 
+### Optional local settings
+
+From this service directory, copy [.env.example](.env.example) once in PowerShell. The command leaves an existing `.env` untouched.
+
+```powershell
+if (-not (Test-Path -LiteralPath .\.env)) {
+    Copy-Item -LiteralPath .\.env.example -Destination .\.env
+}
+```
+
+Edit only `.env`. Set `LLM_PROVIDER` and the matching key for chat, or use the launcher's hidden prompt. Live embeddings use `MISTRAL_API_KEY` even when chat uses OpenAI. Fill in `QDRANT_URL` and `QDRANT_API_KEY` only for the [Qdrant Cloud commands](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows). Offline unit tests and default browser tests need no credentials.
+
 ### Choose a provider
 
 From the repository root, run `.\Start-Chatbot.cmd --provider mistral` or `.\Start-Chatbot.cmd --provider openai`. Stop an existing chatbot first. Enter the selected key at the hidden prompt. No key for the other provider is required. To make Mistral the default for double-click startup, set `LLM_PROVIDER=mistral` in the private `.env` beside `requirements.txt`. The launcher flag takes precedence over the process environment, then the local file.
