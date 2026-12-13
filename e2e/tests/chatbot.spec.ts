@@ -253,19 +253,28 @@ test('structured loan counts match Spring and keep the plain chat contract', asy
   const expected = await loans(request, 'alex');
   const reply = await request.post(endpoint + '/structured', { data });
   expect(reply.ok()).toBeTruthy();
-  expect(await reply.json()).toEqual({
+  const result = await reply.json();
+  expect(result).toEqual({
     message: expect.stringContaining('alex'),
     status: 'SUCCESS',
     tool_used: 'check_user_loans',
     data: { username: 'alex', loan_count: expected.length },
     metadata: {
+      latency_ms: expect.any(Number), model_latency_ms: expect.any(Number),
+      tool_latency_ms: expect.any(Number), tool_calls: 1,
       model_calls: 3, reported_calls: 3, usage_status: 'complete',
       input_tokens: 47, output_tokens: 13, total_tokens: 60,
     },
   });
+  expect(result.metadata.model_latency_ms).toBeGreaterThan(0);
+  expect(result.metadata.tool_latency_ms).toBeGreaterThan(0);
+  expect(result.metadata.latency_ms).toBeGreaterThanOrEqual(result.metadata.tool_latency_ms);
   const replay = await request.post(endpoint, { data });
   expect(replay.headers()['content-type']).toContain('text/plain');
   expect(await replay.text()).toContain('alex has ' + expected.length);
+  expect(Number(replay.headers()['x-ai-latency-ms'])).toBeGreaterThanOrEqual(0);
+  expect(Number(replay.headers()['x-ai-tool-latency-ms'])).toBe(0);
+  expect(Number(replay.headers()['x-ai-model-latency-ms'])).toBe(0);
   expect(replay.headers()['x-ai-total-tokens']).toBe('0');
   expect(replay.headers()['x-ai-usage-status']).toBe('no_calls');
 });

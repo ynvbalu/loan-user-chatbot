@@ -1,6 +1,14 @@
 # Implementation progress
 
-**2026-12-12 · Phase 2.2** — Token usage tracking implemented on the merged Phase 2.1 baseline. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 2.3** — Latency tracking implemented on the merged Phase 2.2 baseline. Week 1 baseline `057e584` on `main`.
+
+## Phase 2.3 latency verification
+
+[Request timing](../loan-user-agentic-python-service/README.md#request-timing) includes elapsed chat service time, aggregate model and tool durations and tool call count. Nested model work can appear in both component durations. Cached responses have their own request time and zero model and tool work.
+
+- [Timing tests](../loan-user-agentic-python-service/tests/test_latency.py) use a controlled monotonic clock to check nested extraction, error paths, repeated callbacks, work in progress at timeout, thread isolation and direct approval followed by replay.
+- On Windows, 106 Python tests passed per provider with external connections blocked. Both simulated providers passed all 20 Playwright scenarios on the isolated local stack. The loan lookup scenario verifies timing metadata and plain-text replay headers.
+- Live provider performance was not measured. The regular services were left running on their previous configuration.
 
 ## Phase 2.2 token usage verification
 

@@ -1,40 +1,77 @@
-"""Per-request counts from completed LangChain model runs, independent of prompt estimates."""
+"""Request-local token counts and elapsed times for model and tool calls."""
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass, field
 from threading import Lock
+from time import perf_counter_ns
 from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.outputs import LLMResult
 
-from src.core.models import TokenUsage
+from src.core.models import RequestMetrics
+
+
+def _ms(ns: int) -> float:
+    return round(ns / 1_000_000, 3)
+
+
+@dataclass
+class _Run:
+    started: int = field(default_factory=lambda: perf_counter_ns())
+    ended: int | None = None
+    tokens: tuple[int, int, int] | None = None
+
+    def elapsed(self, now: int) -> int:
+        # A worker may still be running when the request times out.
+        return (now if self.ended is None else self.ended) - self.started
 
 
 class UsageTracker:
     def __init__(self):
         self._lock = Lock()
-        self._calls: dict[UUID, tuple[int, int, int] | None] = {}
+        self._started = perf_counter_ns()
+        self._calls: dict[UUID, _Run] = {}
+        self._tools: list[_Run] = []
 
     def start(self, run_id: UUID) -> None:
         with self._lock:
-            self._calls.setdefault(run_id, None)
+            if run_id not in self._calls:
+                self._calls[run_id] = _Run()
 
     def report(self, run_id: UUID, usage: dict | None) -> None:
-        if not isinstance(usage, dict):
-            return
-        counts = tuple(usage.get(key) for key in ("input_tokens", "output_tokens", "total_tokens"))
-        if any(type(n) is not int or n < 0 for n in counts):
-            return
-        if counts[0] + counts[1] != counts[2]:
-            return
         with self._lock:
-            if run_id in self._calls and self._calls[run_id] is None:
-                self._calls[run_id] = counts
+            run = self._calls.get(run_id)
+            if run is None or run.ended is not None:
+                return
+            run.ended = perf_counter_ns()
+            if not isinstance(usage, dict):
+                return
+            counts = (usage.get("input_tokens"), usage.get("output_tokens"), usage.get("total_tokens"))
+            if any(type(n) is not int or n < 0 for n in counts):
+                return
+            if counts[0] + counts[1] == counts[2]:
+                run.tokens = counts
 
-    def snapshot(self) -> TokenUsage:
+    @contextmanager
+    def tool(self):
         with self._lock:
+            run = _Run()
+            self._tools.append(run)
+        try:
+            yield
+        finally:
+            with self._lock:
+                run.ended = perf_counter_ns()
+
+    def snapshot(self) -> RequestMetrics:
+        with self._lock:
+            now = perf_counter_ns()
             calls = len(self._calls)
-            reports = [counts for counts in self._calls.values() if counts is not None]
+            reports = [run.tokens for run in self._calls.values() if run.tokens is not None]
+            model_ns = sum(run.elapsed(now) for run in self._calls.values())
+            tool_ns = sum(run.elapsed(now) for run in self._tools)
+            tool_calls = len(self._tools)
         if not calls:
             status = "no_calls"
         elif not reports:
@@ -42,8 +79,12 @@ class UsageTracker:
         else:
             status = "complete" if len(reports) == calls else "partial"
         totals = [sum(r[i] for r in reports) for i in range(3)] if reports or not calls else [None] * 3
-        return TokenUsage(model_calls=calls, reported_calls=len(reports), usage_status=status,
-                          input_tokens=totals[0], output_tokens=totals[1], total_tokens=totals[2])
+        return RequestMetrics(
+            model_calls=calls, reported_calls=len(reports), usage_status=status,
+            input_tokens=totals[0], output_tokens=totals[1], total_tokens=totals[2],
+            latency_ms=_ms(now - self._started), model_latency_ms=_ms(model_ns),
+            tool_latency_ms=_ms(tool_ns), tool_calls=tool_calls,
+        )
 
 
 _current: ContextVar[UsageTracker | None] = ContextVar("usage_tracker", default=None)
@@ -59,6 +100,16 @@ def track_usage():
         _current.reset(token)
 
 
+@contextmanager
+def measure_tool():
+    tracker = _current.get()
+    if tracker is None:
+        yield
+    else:
+        with tracker.tool():
+            yield
+
+
 class TokenCallback(BaseCallbackHandler):
     """Shared client callback. Never retain prompts, completions or raw provider metadata."""
     run_inline = True
@@ -70,8 +121,14 @@ class TokenCallback(BaseCallbackHandler):
 
     def on_llm_end(self, response: LLMResult, *, run_id, **kwargs):
         tracker = _current.get()
-        if tracker is None or not response.generations or not response.generations[0]:
+        if tracker is None:
             return
         # The client requests one completion. LangChain merges streaming chunks here.
-        message = getattr(response.generations[0][0], "message", None)
+        choices = response.generations[0] if response.generations else []
+        message = getattr(choices[0], "message", None) if choices else None
         tracker.report(run_id, getattr(message, "usage_metadata", None))
+
+    def on_llm_error(self, error, *, run_id, **kwargs):
+        tracker = _current.get()
+        if tracker is not None:
+            tracker.report(run_id, None)
