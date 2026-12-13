@@ -1,6 +1,13 @@
 # Implementation progress
 
-**2026-12-12 · Phase 2.6** — Read-only metrics summary implemented on the merged Phase 2.5 baseline. Week 1 baseline `057e584` on `main`.
+**2026-12-12 · Phase 2.7** — React AI Metrics dashboard implemented on the local Phase 2.6 API commit `8ebfaea`. Week 1 baseline `057e584` on `main`.
+
+## Phase 2.7 dashboard verification
+
+The [AI Metrics page](../loan-user-frontend/src/pages/Metrics/index.tsx) shows stored totals, provider filters and manual refresh. Chat submissions refresh the active summary. The Python process needs the Phase 2.6 endpoint.
+
+- Frontend lint, TypeScript and Vite production build passed on Windows. Vite reported a JavaScript chunk above 500 kB.
+- All 22 Edge scenarios passed per simulated provider. The dashboard check compared totals against the isolated SQLite-backed API before and after chat, then selected a provider without data. A mobile test simulated a failed read and verified recovery, missing totals and page width. Live models were skipped.
 
 ## Phase 2.6 metrics API verification
 

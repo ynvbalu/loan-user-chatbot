@@ -16,6 +16,7 @@ import {
 import {
   Menu as MenuIcon,
   Dashboard as DashboardIcon,
+  QueryStats as MetricsIcon,
   People as PeopleIcon,
   AccountBalance as AccountBalanceIcon,
 } from '@mui/icons-material';
@@ -40,6 +41,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
     { text: 'Users', icon: <PeopleIcon />, path: '/users' },
     { text: 'Loans', icon: <AccountBalanceIcon />, path: '/loans' },
+    { text: 'AI Metrics', icon: <MetricsIcon />, path: '/metrics' },
   ];
 
   const drawer = (
@@ -49,7 +51,10 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         {menuItems.map((item) => (
           <ListItemButton
             key={item.text}
-            onClick={() => navigate(item.path)}
+            onClick={() => {
+              setMobileOpen(false);
+              navigate(item.path);
+            }}
             selected={location.pathname === item.path}
           >
             <ListItemIcon>{item.icon}</ListItemIcon>
@@ -124,6 +129,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         component="main"
         sx={{
           flexGrow: 1,
+          minWidth: 0,
           p: 3,
           width: { sm: `calc(100% - ${drawerWidth}px)` },
         }}

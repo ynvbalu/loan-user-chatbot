@@ -282,3 +282,46 @@ test('structured loan counts match Spring and keep the plain chat contract', asy
   expect(replay.headers()['x-ai-total-tokens']).toBe('0');
   expect(replay.headers()['x-ai-usage-status']).toBe('no_calls');
 });
+
+test('AI Metrics reads SQLite and refreshes after a chat request', async ({ page, request }) => {
+  const summary = chatbot + '/api/v1/metrics/summary';
+  const before = await (await request.get(summary)).json();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'AI Metrics' }).click();
+  const count = page.getByText('Total requests', { exact: true }).locator('..').locator('p');
+  await expect(count).toHaveText(String(before.total_requests));
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await ask(page, 'Count users', /There are 4 users/);
+  await page.getByRole('button', { name: 'Close chatbot' }).click();
+  await expect(count).toHaveText(String(before.total_requests + 1));
+  const after = await (await request.get(summary)).json();
+  expect(after.total_requests).toBe(before.total_requests + 1);
+  await expect(page.getByText('Model calls').locator('..').locator('dd')).toHaveText(String(after.model_calls));
+  await page.getByRole('combobox', { name: 'Provider' }).click();
+  const other = process.env.E2E_PROVIDER === 'openai' ? 'Mistral' : 'OpenAI';
+  await page.getByRole('option', { name: other }).click();
+  await expect(page.getByText(/No requests recorded/)).toBeVisible();
+  await expect(count).toHaveCount(0);
+});
+
+test('mobile AI Metrics recovers from failure and distinguishes incomplete usage from zero', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  let unavailable = true;
+  await page.route('**/metrics/summary*', route => unavailable
+    ? route.fulfill({ status: 503, json: { detail: 'unavailable' } })
+    : route.fulfill({ json: {
+      total_requests: 5, replayed_requests: 1, http_errors: 1, model_calls: 4, tool_calls: 2,
+      incomplete_usage_requests: 1, missing_cost_requests: 1, total_tokens: null,
+      estimated_cost_usd: null, average_latency_ms: 12.5,
+    } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'open drawer' }).click();
+  await page.getByRole('button', { name: 'AI Metrics' }).click();
+  await expect(page.getByText(/Could not load AI metrics/)).toBeVisible();
+  unavailable = false;
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(page.getByText('Unavailable', { exact: true })).toHaveCount(2);
+  await expect(page.getByText(/Requests with missing token data/)).toBeVisible();
+  await expect(page.getByText('12.5 ms')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});

@@ -44,6 +44,12 @@ Expose `GET /api/v1/metrics/summary` via `src/api/metrics.py` and a read-only ag
 
 **Acceptance** — Verify the all-provider and filtered totals, replay counts, latency, HTTP errors, incomplete reporting and empty results. Keep the response free of identifiers and row details. Reads must preserve the database and return a generic error on storage failure.
 
+## 2.7 AI Metrics dashboard
+
+Use the summary endpoint in `src/services/metrics.ts` and `src/pages/Metrics/index.tsx`. Add navigation at `/metrics` and refresh after chat submissions. Keep loan and user records on Spring Boot.
+
+**Acceptance** — Compare the rendered totals to SQLite-backed API responses. Check provider filters, empty results, replay counts, missing estimates, mobile layout and recovery from a failed read.
+
 ## 4.1 Token-aware history
 
 **Change** — Add `src/core/context.py` for a deterministic history selector and `src/config/settings.py` settings for a model budget and reserves. Use `src/core/memory.py` for bounded storage, `src/api/routes.py` for the locked snapshot and `src/core/agent.py` for final prompt accounting before each model call. Keep ten exchanges as an upper bound. If importing a tokenizer directly, declare it in `requirements.txt` and `pyproject.toml` and synchronize `poetry.lock`.
