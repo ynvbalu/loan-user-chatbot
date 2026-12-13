@@ -1,6 +1,7 @@
 """Provider-independent checks for the policy vector collection."""
 
-from dataclasses import dataclass
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field
 from typing import Protocol
 
 
@@ -36,6 +37,25 @@ class VectorStore(Protocol):
 
     def create(self) -> None:
         """Create an absent collection without replacing an existing one."""
+        ...
+
+
+@dataclass(frozen=True)
+class VectorPoint:
+    id: str
+    vector: list[float] = field(repr=False)
+    payload: dict
+
+
+class PointStore(VectorStore, Protocol):
+    """Additional operations needed to reconcile a small policy index."""
+
+    def scan(self) -> Iterator[VectorPoint]:
+        """Read all point IDs, vectors and metadata including historical revisions."""
+        ...
+
+    def insert_missing(self, points: Sequence[VectorPoint]) -> None:
+        """Insert only absent IDs. Never replace existing points."""
         ...
 
 

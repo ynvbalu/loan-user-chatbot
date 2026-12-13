@@ -33,6 +33,8 @@ Use this page for ideas worth revisiting. An idea here carries no approval to bu
 
 ### Ideas with a recorded direction
 
+[D11](DECISION_LOG.md#d11--verify-the-full-policy-index-and-insert-only-missing-points) records the insert-only approach for 165 passages. When should full collection checks give way to a staged index per revision with rollback?
+
 [D09](DECISION_LOG.md#d09--trial-mistral-embed-separately-from-chat) records the hosted embedding trial. Would a local embedding model provide comparable results on the same labeled policy questions if future documents cannot leave the machine?
 
 For W2.2, [D07](DECISION_LOG.md#d07--rebuild-a-local-snapshot-for-w22) records the choice of an explicit full refresh over watching files or maintaining incremental state. The [W2.3 comparison](WEEK2_EVALUATION_PLAN.md#passage-preservation) found identical anchor coverage but different table row coverage. Does preserving a complete row improve the rank of the right answer when the user describes an exception in their own words?

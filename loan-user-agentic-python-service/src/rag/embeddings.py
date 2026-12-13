@@ -104,6 +104,17 @@ def _restore(path: Path, manifest: dict, chunks: list[dict]) -> dict | None:
         raise EmbeddingError("Invalid local embeddings. Inspect the cache before resuming") from None
 
 
+def load_complete(path: Path = OUTPUT) -> dict:
+    """Accept only a complete bundle matching the freshly validated source build."""
+    if not path.is_file() or path.name.endswith(".partial.json"):
+        raise EmbeddingError("Complete embeddings.json required before indexing")
+    manifest, chunks = prepare()
+    data = _restore(path, manifest, chunks)
+    if data is None or data["status"] != "ready":
+        raise EmbeddingError("Embedding bundle is incomplete or out of date")
+    return data
+
+
 def _batch(chunks, start):
     # Validate the first result before committing the rest of the corpus to the API.
     limit = MAX_BATCH_SIZE if start else 1
