@@ -57,6 +57,54 @@ class TransferTest(unittest.TestCase):
         self.assertIsNone(turn.next_business().username)
         self.http.post.assert_not_called()
 
+    def test_contextual_reassignment_requires_approval(self):
+        for text in (
+            "since alex is OOO, move all loans from ALEX to LINDA\\",
+            "Because Alex is out of the office, please move all his loans to Linda.",
+            "Alex is unavailable today. Can you transfer his loans to Linda?",
+            "Then, assign loans from Alex to Linda",
+        ):
+            with self.subTest(text=text):
+                turn = self.turn(text)
+                self.assertIn("Reply Yes", self.transfer())
+                self.assertEqual((turn.proposal.source, turn.proposal.destination), ("alex", "linda"))
+        self.http.post.assert_not_called()
+
+    def test_rewritten_tool_input_cannot_override_transfer_scope(self):
+        for text in (
+            "Since Brian is OOO, move all loans from Alex to Linda",
+            "If Alex is OOO, move all loans from Alex to Linda",
+            "Since Alex is OOO, do not move loans from Alex to Linda",
+            "Since Alex is OOO, move two loans from Alex to Linda",
+            "Move funds from Alex to Linda",
+            "Then move loans from Alex to Linda and mark Linda OOO",
+        ):
+            with self.subTest(text=text):
+                turn = self.turn(text)
+                self.transfer()
+                self.assertEqual(turn.outcome.status, "NEEDS_INPUT")
+                self.assertIsNone(turn.proposal)
+        self.http.post.assert_not_called()
+
+    def test_then_status_requires_one_matching_change(self):
+        tools.llm.invoke.return_value.content = '{"username":"linda","oooStatus":true}'
+        self.http.put.return_value.json.return_value = {"oooStatus": True}
+        for text in (
+            "Then don't make Linda out of office",
+            "Then make Linda available",
+            "Then make Linda out of office and move loans to Brian",
+            "Then make Alex out of office",
+        ):
+            with self.subTest(text=text):
+                turn = self.turn(text)
+                tools.set_user_ooo.invoke({"input_str": "Mark Linda OOO"})
+                self.assertEqual(turn.outcome.status, "NEEDS_INPUT")
+        self.http.put.assert_not_called()
+        turn = self.turn("then make LINDA out    of  office.\\")
+        tools.set_user_ooo.invoke({"input_str": "Mark Linda OOO"})
+        self.assertEqual(turn.outcome.status, "SUCCESS")
+        self.http.put.assert_called_once()
+
     def test_wrong_inferred_source_creates_no_proposal(self):
         turn = self.turn("Transfer his loans to Linda", "brian")
         self.assertIn("specify both", self.transfer())

@@ -18,8 +18,11 @@ For loan transfers, you MUST follow these rules:
 You can understand various ways of expressing transfer requests, such as:
 - "Transfer loans from user1 to user2"
 - "Move user1's loans to user2"
-- "Send funds from user1 to user2"
+- "Since user1 is OOO, move all loans from user1 to user2"
 - "Give user1's loans to user2"
+
+An OOO explanation is context only. Use transfer_loan for the reassignment and respect its confirmation request.
+Never treat a request to move money or funds as permission to reassign loans.
 
 For user information, you can handle questions like:
 - "How many users are there?"
