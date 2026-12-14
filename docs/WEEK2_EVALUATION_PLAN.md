@@ -1,6 +1,6 @@
 # Week 2 evaluation plan
 
-**30 labeled questions, 15 live hybrid retrieval cases and four distinct live answer cases.** The question is whether the assistant can find the applicable rule, explain its conditions and leave loan records unchanged when asked for advice. These tests supplement the [existing browser regressions](TESTING.md).
+**30 labeled questions, 15 live hybrid retrieval cases and 15 [fixed-passage answer checks](#answer-quality-with-fixed-passages).** The question is whether the assistant can find the applicable rule, explain its conditions and leave loan records unchanged when asked for advice. These tests supplement the [existing browser regressions](TESTING.md).
 
 ## Define the reference answers first
 
@@ -329,6 +329,87 @@ On the earlier passage set, reviewed links recovered the excluded eligibility an
 | 20 · Home loan review deadline | 0/1 | Revision history and examples displaced the operative review target table. |
 
 The fresh run used 15 Mistral embeddings, 344 reported tokens and 15 read-only Qdrant searches. No extra provider calls were needed for refinement. Median additional selection time was 0.279 ms in that run. [D21](DECISION_LOG.md#d21--retain-the-baseline-pending-independent-improvement) records the decision to keep this experimental.
+
+## Answer quality with fixed passages
+
+**2026-12-13 · W2.7.3 at `798570c`.** Five questions received complete answers, two received partial answers and eight received no usable answer. Of the 12 questions with every labeled passage in the top five, seven still went unanswered. Improving retrieval alone cannot resolve these failures.
+
+### Method
+
+Used the [15 validation questions](../loan-user-agentic-python-service/evaluation/accuracy_validation.json) and the five saved W2.7.3 passages per question in rank order. Verified all 75 selections against the local training corpus and the question dates. Case 08 used November 30. All others used December 13. No passage was truncated. The [reference answers](../loan-user-agentic-python-service/evaluation/expected_evidence.json) stayed out of the prompt.
+
+On Windows, a local evaluation script assembled the v2 messages directly from the verified passages. It used the service's LangChain client, prompt budget, completion checks, citation resolver and required-document checks. No dense similarity threshold applied to the saved ranks. This isolates answer generation and validation. Agent routing, live retrieval and browser behavior remain untested here.
+
+One request per question to `mistral-small-latest` at temperature 0, output limit 2,048, no retries. The provider returned the model alias only. The 15 requests reported 19,020 tokens. Median chat latency was 953 ms and p95 was 3,343 ms (the maximum). Cost was unavailable. No embeddings, searches, tools or business writes.
+
+### Manual review
+
+Count each required fact once, accept equivalent wording and count a withheld answer as zero. A complete answer covers every required fact without a material error. The fact counts below are a manual breakdown of the existing answer key. They are independent of retrieval labels. Ranks follow the order of the expected evidence, with a dash for a missing passage. Citation ranks refer to the five passages supplied for that case.
+
+| Case | Evidence ranks | Outcome | Facts | Cited ranks | Review | Chat ms | Tokens |
+| --- | --- | --- | ---: | --- | --- | ---: | ---: |
+| 01 | 1, 2, 4 | Invalid citation | 0/8 | — | Both users exist, differ, source away, owns loans, all loans, direct command, next turn, expiry | 2120 | 1391 |
+| 02 | 1 | Complete | 1/1 | 1 | The strict under-300-second rule excludes confirmation at five minutes. | 720 | 1173 |
+| 03 | —, 1 | Missing support | 0/4 | — | The API guide explains all-loan chat, manual selection, nonempty IDs and ownership. | 421 | 1153 |
+| 04 | 4, 1 | Invalid citation | 0/4 | — | Check availability and ownership. Status alone moves nothing. Request a separate transfer. | 2179 | 1483 |
+| 05 | 1 | Missing support | 0/1 | — | The eligibility heading and section were present at rank one. | 501 | 1158 |
+| 08 | 1 | Missing support | 0/1 | — | The historical edition named Desk A. | 456 | 998 |
+| 09 | —, 1, 2, 3, 5 | Partial | 2/7 | 1, 1, 5 | Covered all-loan chat and nonempty IDs for selection. Omitted ownership, chat absence check, manual flag, stopping on empty selection and the all-loans default. | 1677 | 1289 |
+| 10 | 1, 4, 3, 2 | Missing support | 0/5 | — | Check assignments, distinguish Retry from Send, explain receipt expiry and Spring restart. | 802 | 1030 |
+| 16 | 1 | Complete | 1/1 | 1, 5 | Senior loan officer at the inclusive limit. | 953 | 1298 |
+| 17 | 1, 4 | Complete | 1/1 | 1, 1, 4 | Credit manager just above the limit. | 1782 | 1476 |
+| 20 | — | Partial | 1/2 | 2, 2 | Correct five-business-day target. Omitted intake as day zero. The source was a worked example. | 853 | 1401 |
+| 23 | 2, 1, 4 | Complete | 5/5 | 2, 4, 1 | All four documents and the start of the review clock. | 1693 | 1335 |
+| 24 | 1, 2, 4, 5 | Invalid citation | 0/4 | — | Decline the extra load, explain 31 over 30, consult operations and distinguish planning from enforcement. | 3343 | 1369 |
+| 25 | 1, 2, 4 | Complete | 2/2 | 1, 5 | Two more fit exactly at the 20-loan ceiling. | 1128 | 1338 |
+| 28 | 1, 2, 3, 5 | Missing support | 0/5 | — | Stop, exclude the screenshot, notify the coordinator, replace with synthetic data and obtain review. | 411 | 1128 |
+
+**Coverage.** The seven released answers covered 13 of 51 required facts across all cases. No question was designed to require abstention, so correct abstention on unavailable facts is unscored. The five missing-support outcomes reflect the validator's result. A rejected citation invalidates the entire answer. We did not grade discarded drafts or infer which individual check failed.
+
+**Citation review.** All 16 released quotes matched their selected text. On a stricter manual review, 13 of 16 claim–citation pairs (81.3%) were fully supported by the individual cited passage. Each statement had one citation. In case 09, the first statement generalized a requirement for selecting individual loans to manual transfers overall. The third cited a checklist that did not establish the chat limitation. In case 20, the first used a worked timeline to state a general home-loan deadline. The target agrees with the revision history, but that passage was not cited. The 95% support goal remains unmet.
+
+**Next experiment.** Keep W2.8 on hold. Use offline examples to distinguish an empty draft, a missing required source and a rejected quote or number. Preserve the citation checks. Test the five refusals and three rejected answers before seeking another independent validation set.
+
+## W2.7.4 prompt comparison
+
+**2026-12-13 · Keep v2 as the default.** The [v3 prompt](../loan-user-agentic-python-service/src/prompts/rag/v3/answer.txt) produced more answers but misstated a transfer condition. The [prior run](#answer-quality-with-fixed-passages) informed this prompt, so this is a development comparison. Independent validation is still needed.
+
+Used the same Windows service environment, 15 questions, dates, ordered passages, model alias, temperature and output limit as v2. The one approved v3 run used 15 Mistral chat calls, no retries and no embedding or Qdrant calls. All five passages fit each request. The release checks stayed the same. A new diagnostic identifies the first failed citation check without recording the rejected text. The exact causes of the three earlier citation rejections cannot be recovered. Four earlier missing-support results had no required-document check and therefore came from empty claims. Case 05 could also have lacked a required citation.
+
+| Metric | v2 | v3 |
+| --- | ---: | ---: |
+| Complete answers | 5/15 | 6/15 |
+| Partial answers without a material error | 2/15 | 4/15 |
+| Answers with a material error | 0/15 | 1/15 |
+| No answer released | 8/15 | 4/15 |
+| Required facts covered | 13/51 | 22/51 |
+| Claims fully supported by the individual cited passage | 13/16 | 27/30 |
+| Chat tokens reported | 19,020 | 23,432 |
+| Chat median / p95 in ms | 953 / 3,343 | 1,718 / 2,689 |
+
+**Manual grading.** Used the same fact breakdown and evidence ranks as the v2 table. The location case credits the verified citation metadata. Credit for a correct fact does not erase a separate error. Each statement below had one citation. All 30 quotes matched their source text. Cost and exact provider revision were unavailable.
+
+| Case | v3 outcome | Facts | Cited ranks | Review | Chat ms | Tokens |
+| --- | --- | ---: | --- | --- | ---: | ---: |
+| 01 | Quote mismatch | 0/8 | — | Transfer checks withheld | 2196 | 1629 |
+| 02 | Complete | 1/1 | 1 | Expired at the boundary | 777 | 1407 |
+| 03 | Partial | 2/4 | 1, 2, 4, 5 | Nonempty IDs and ownership covered. Missing the chat restriction and manual channel. | 1862 | 1659 |
+| 04 | Partial | 2/4 | 1, 4, 4, 4, 3 | Verified status and ownership requirements. Did not explicitly distinguish status changes from a separate transfer. | 1718 | 1707 |
+| 05 | Complete | 1/1 | 1 | Citation identifies section 1, Eligibility | 996 | 1485 |
+| 08 | Complete | 1/1 | 1 | Desk A in the historical edition | 2646 | 1279 |
+| 09 | Incorrect | 3/7 | 1, 2, 3 | Chat scope, chat absence check and ownership covered. Misstated the optional flag and omitted empty-list handling. | 1438 | 1481 |
+| 10 | Partial | 1/5 | 1, 2, 3 | Check both owners. Missing retry identity and receipt limits. | 1870 | 1534 |
+| 16 | Complete | 1/1 | 1, 5 | Inclusive senior limit | 1260 | 1598 |
+| 17 | Complete | 1/1 | 1, 1, 4 | Credit manager above that limit | 1787 | 1694 |
+| 20 | Quote mismatch | 0/2 | — | Previously partial | 1285 | 1685 |
+| 23 | Complete | 5/5 | 2, 1, 4 | Required items and day zero | 1447 | 1530 |
+| 24 | Unsupported number | 0/4 | — | Overload answer withheld | 1034 | 1534 |
+| 25 | Unsupported number | 0/2 | — | Previously complete | 2689 | 1634 |
+| 28 | Partial | 4/5 | 1, 2, 4, 5 | Missing independent review of the replacement | 1740 | 1576 |
+
+Three statements lacked full support from their individual cited passages. Case 03 claim 4 generalized one narrower request into a mandatory rule. Case 09 claim 2 added preflight timing to a validation rule. Its third claim incorrectly said the manual path does not check absence. Spring checks absence when `requireSourceOoo` is true. The manual API makes that flag optional.
+
+**Decision.** Complete answers reached 40% against a 90% goal. Citation support reached 90% against 95%. Mean retrieval Recall@5 was fixed at 88.7% against 90%. No unsupported-question controls or live tools were tested. [D22](DECISION_LOG.md#d22--keep-the-v3-answer-prompt-experimental) keeps integration on hold.
 
 ## Compare one variable at a time
 

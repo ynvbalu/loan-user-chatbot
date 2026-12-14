@@ -8,6 +8,20 @@ From `main` at `06252b2`, added [opt-in policy chat](../loan-user-agentic-python
 
 **Approved live verification.** Sent two synthetic questions through the structured FastAPI endpoint with storage off and Spring calls blocked. Eligibility returned LOAN-POL-001 v2.0 section 1, page 2 in 1,461 ms. Coverage returned Desk B with section 3, page 3 in 1,935 ms. Two embeddings, two read-only Qdrant searches, one Mistral chat call with 1,240 reported chat tokens. No writes. Mixed questions used simulated Spring records in tests. These two checks do not establish general accuracy or production readiness.
 
+## 2026-12-13 · W2.7.4 answer quality
+
+Added an optional standalone v3 prompt, specific rejection codes and a [fixed-passage evaluation command](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-answer-prompts-on-windows). Kept the dense similarity threshold and all citation checks. [D22](DECISION_LOG.md#d22--keep-the-v3-answer-prompt-experimental) retains v2 as the default.
+
+**Live.** [The 15-case retest](WEEK2_EVALUATION_PLAN.md#w274-prompt-comparison) used 15 Mistral chat requests and 23,432 tokens on identical saved passages. Six complete, four partial, one incorrect and four withheld. Two rejected quotes and two unsupported numbers. No new embeddings, searches or business writes.
+
+**Offline.** All 302 Python tests passed under each simulated provider on Windows with external connections blocked. Checked both prompt previews on all 15 cases and verified all 30 released quotes. Skipped Spring, React and browser suites because this standalone experiment leaves chat unchanged. No independent wording or missing-evidence controls in this run.
+
+## 2026-12-13 · W2.7.3 answer validation
+
+Reviewed [15 answers with fixed passages](WEEK2_EVALUATION_PLAN.md#answer-quality-with-fixed-passages) from the retrieval experiment at `798570c`. The approved live run used 15 Mistral chat requests and 19,020 reported tokens. Five answers were complete, two were partial, five lacked support and three failed citation checks. Seven of the eight unanswered cases had complete retrieval recall.
+
+Checked all 75 selections against dated training sources and all 16 released quotes against the cited text. Manual review found 13 fully supported claim–citation pairs. Keep W2.8 on hold under [D21](DECISION_LOG.md#d21--retain-the-baseline-pending-independent-improvement). No changes to application code or retrieval. No new embedding, Qdrant, Spring or browser calls. This evaluation does not test the integrated chatbot.
+
 ## 2026-12-13 · W2.7.3 retrieval accuracy
 
 Started from merged [PR #31](https://github.com/ynvbalu/loan-user-chatbot/pull/31) at `7d326f5`. Added an optional comparison of reviewed links, workload context and ranking agreement. [Replay instructions](WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-retrieval-accuracy-on-windows) cover the separate wording cache and paired metrics.

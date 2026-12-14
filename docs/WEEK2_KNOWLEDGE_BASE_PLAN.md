@@ -412,3 +412,18 @@ $run.cases.'20'.refined
 ```
 
 Compare `mean_recall_at_5` and check `refined.added` and `refined.lost` for changes relative to W2.7.2. See the [accuracy results](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording).
+
+### Compare answer prompts on Windows
+
+From the Python service directory, save the local replay above and preview one case with each prompt. Use the same report for both. These commands require the verified local corpus and make no provider calls.
+
+```powershell
+$file = '.\var\rrf\accuracy-report-accuracy.json'
+$run | ConvertTo-Json -Depth 30 | Set-Content -Encoding UTF8 -LiteralPath $file
+.\.venv\Scripts\python.exe -m evaluation.answer_validation $file 08 --prompt-version v2
+.\.venv\Scripts\python.exe -m evaluation.answer_validation $file 08 --prompt-version v3
+```
+
+Verify the date and ordered chunk IDs match. Questions come from the checked-in wording set. The evaluator resolves five distinct IDs against the local dated training scope. After separate approval, adding `--live` to one preview can send that question and up to five passages to the configured chat provider once. Check usage before repeating. No embeddings or searches are requested. Grade the answer and each citation against the [comparison](WEEK2_EVALUATION_PLAN.md#w274-prompt-comparison).
+
+The standalone `src.rag.retriever` command also accepts `--prompt-version v3`. It defaults to v2 and uses normal dense retrieval when live. Both versions can report `failure_detail` for empty claims, an uncited required document, an unknown source, an inline reference, a mismatched quote or an unsupported number. Rejected statements stay out of the report.

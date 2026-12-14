@@ -124,6 +124,10 @@ The original 15 questions cleared 90% mean Recall@5. The first independent wordi
 
 **Evaluated · 2026-12-13.** The final [retrieval accuracy comparison](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) fixed six known misses but did not improve fresh-wording recall over the existing selector. Both reached 88.7%. Keep the experiment reproducible and leave the chatbot unchanged. Review question coverage and the missing-evidence behavior before any adoption decision. Avoid selecting a new default solely on inspected paraphrases.
 
+## D22 · Keep the v3 answer prompt experimental
+
+**Evaluated · 2026-12-13.** [W2.7.4](WEEK2_EVALUATION_PLAN.md#w274-prompt-comparison) improved complete answers from five to six but introduced a material error about the manual transfer flag. Keep v2 as the standalone default and allow explicit v3 comparisons. Preserve whole-answer rejection on invalid citations. Revisit after testing conditional rules, numeric claims and missing-evidence controls with independent wording. W2.8 remains on hold.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.
