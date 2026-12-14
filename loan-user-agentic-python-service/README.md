@@ -12,6 +12,8 @@ Preview [semantic search](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#search-policy-pas
 
 Preview [standalone cited answers](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#ask-a-policy-question-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.retriever "Where is the eligibility rule in LOAN-POL-001?"`. With `--live`, one search can be followed by one chat request using the configured provider. Use only synthetic training questions. Review the [live results and limitations](../docs/WEEK2_EVALUATION_PLAN.md#cited-answer-checks) before interpreting an abstention.
 
+For [metadata filtering](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#filter-policy-search-on-windows), add `--document-id LOAN-POL-001 --version 2.0 --department "Loan Operations"` to either command. Keep `--as-of` explicit for historical dates. The optional `--infer-filters --live` can make one extra chat call to extract named constraints. Preview the three-case comparison with `.\.venv\Scripts\python.exe -m evaluation.compare_filters`.
+
 ## How one question becomes an answer
 
 1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.

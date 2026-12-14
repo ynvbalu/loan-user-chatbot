@@ -80,6 +80,12 @@ The provisional cosine floor of 0.70 keeps both historical candidates observed a
 
 Lowering the score floor would add unrelated material. Retrying chat would add cost. Instead, allow a direct quotation after an empty draft for this limited lookup. Preserve explicit refusals, incomplete retrieval and citation failures. Test conditional rules, other phrasing and conflicting evidence before broadening this behavior.
 
+## D15 · Keep metadata filters optional
+
+**Adopted for W2.6 · 2026-12-13.** Intersect document ID, version and department with trusted visibility and date rules before ranking. Keep `--as-of` under caller control. The existing Qdrant ID filter handles the reduced set without an index migration. Validate optional model suggestions against the remaining values and literal mentions. Skip the model when no eligible field is named. A response cannot supply a database expression or widen the allowed scope.
+
+The [comparison](WEEK2_EVALUATION_PLAN.md#metadata-filter-comparison) showed smaller candidate pools with unchanged recall on three cases. Exact filters suit a named source lookup but can exclude supporting documents. Keep the unfiltered baseline available and measure soft ranking preferences in a later comparison before considering automatic use.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.

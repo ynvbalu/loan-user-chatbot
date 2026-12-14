@@ -10,6 +10,7 @@ import httpx
 
 from src.rag import search
 from src.rag.indexing import policy_points
+from src.rag.metadata_filters import FilterError, Filters
 from src.rag.mistral_embeddings import DIMENSIONS, MODEL, EmbeddingError
 from src.rag.qdrant import POLICIES
 from src.rag.vector_store import VectorStoreError
@@ -32,6 +33,7 @@ def corpus():
             "effective_from": "2026-09-01" if old else "2026-12-01",
             "effective_until": "2026-12-01" if old else None,
             "classification": "restricted" if i == 6 else "public-training",
+            "department": "Restricted" if i == 6 else ("Support" if i >= 3 else "Operations"),
         }
         chunks.append(dict(metadata, text=f"Local passage {i}"))
         # Restricted and historical passages both outrank all current candidates.
@@ -123,6 +125,52 @@ class PolicySearchTest(unittest.TestCase):
         self.assertEqual(hit["version"], "1.0")
         self.assertIsNone(hit["page"])
         self.assertEqual(self.execute("2026-12-01")["results"][0]["version"], "2.0")
+
+    def test_three_modes_share_one_embedding_and_constrain_qdrant_before_ranking(self):
+        self.question = "Which Support rules apply?"
+        with patch("src.rag.metadata_filters._propose", return_value=({"department": "Support"}, 20)):
+            report = search.run_variants(self.question, {
+                "baseline": Filters(), "explicit": Filters(department="Operations"),
+                "inferred": Filters(infer=True),
+            }, live=True, qdrant_transport=httpx.MockTransport(self.qdrant),
+               mistral_transport=httpx.MockTransport(self.mistral))
+        self.assertEqual(self.calls, ["inspect", "embed", "query", "query", "query"])
+        self.assertEqual(report["scope_size"], 6)
+        self.assertEqual(self.allowed, list(self.points)[3:6])
+        variants = report["variants"]
+        self.assertEqual(variants["baseline"]["eligible"], 6)
+        self.assertEqual([r["chunk_id"] for r in variants["explicit"]["results"]], list("210"))
+        self.assertEqual([r["chunk_id"] for r in variants["inferred"]["results"]], list("543"))
+
+    def test_filters_cannot_admit_hidden_or_wrong_date_points(self):
+        for filters in (Filters(version="1.0"), Filters(department="Restricted")):
+            with self.assertRaises(FilterError):
+                search.run(self.question, filters=filters, live=True,
+                           qdrant_transport=httpx.MockTransport(self.qdrant),
+                           mistral_transport=httpx.MockTransport(self.mistral))
+        self.assertEqual(self.calls, [])
+        result = search.run(self.question, as_of="2026-11-30", filters=Filters(version="1.0"), live=True,
+                            qdrant_transport=httpx.MockTransport(self.qdrant),
+                            mistral_transport=httpx.MockTransport(self.mistral))
+        self.assertEqual(result["eligible"], 1)
+        self.assertEqual(self.allowed, list(self.points)[-1:])
+
+    def test_rejected_proposal_stops_before_embedding_or_query(self):
+        self.question = "Which rules apply in Operations?"
+        with patch("src.rag.metadata_filters._propose", return_value=({"department": "Support"}, 20)):
+            with self.assertRaises(FilterError):
+                search.run(self.question, filters=Filters(infer=True), live=True,
+                           qdrant_transport=httpx.MockTransport(self.qdrant),
+                           mistral_transport=httpx.MockTransport(self.mistral))
+        self.assertFalse(self.calls)
+
+    def test_qdrant_cannot_return_a_point_outside_the_selected_department(self):
+        outside = list(self.points.values())[3]
+        self.edit = lambda rows: [dict(rows[0], id=outside.id, payload=outside.payload), *rows[1:]]
+        with self.assertRaises(VectorStoreError):
+            search.run(self.question, filters=Filters(department="Operations"), live=True,
+                       qdrant_transport=httpx.MockTransport(self.qdrant),
+                       mistral_transport=httpx.MockTransport(self.mistral))
 
     def test_preview_and_empty_scope_never_use_network(self):
         self.assertEqual(self.execute(live=False)["eligible"], 6)

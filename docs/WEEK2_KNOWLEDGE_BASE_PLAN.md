@@ -270,3 +270,27 @@ Run the [standalone answer command](../loan-user-agentic-python-service/src/rag/
 - **Answer method.** `generated` identifies a validated chat answer, `location` a heading lookup, and `routing_quote` a direct quotation after an empty claims array. The last method requires an unambiguous routing sentence and matching heading in the selected evidence. See the [live checks](WEEK2_EVALUATION_PLAN.md#historical-answer-recheck).
 - **Insufficient evidence.** An empty citation list and a reason such as `missing_policy`, `weak_or_missing_evidence`, `context_limit`, `missing_support`, `invalid_response` or `invalid_citation` signal that the answer was withheld. For case 04 the handoff guide was missing. Compare with `src.rag.search` if needed, bearing in mind that live search embeds the question again.
 - **Provider failures.** Check local settings and usage before retrying. There is no automatic replay. The CLI reports embedding prompt tokens and total chat tokens separately when available. A null count alone cannot establish whether a request was billed.
+
+## Filter policy search on Windows
+
+From `loan-user-agentic-python-service`, run these offline previews against the reviewed index. Both search and cited answers accept the same options. The default is the existing search across all permitted passages for the chosen date.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.search "Where is the eligibility rule?" --document-id LOAN-POL-001 --version 2.0 --department "Loan Operations"
+.\.venv\Scripts\python.exe -m src.rag.retriever "Which desk handled coverage?" --as-of 2026-11-30 --document-id LOAN-POL-001 --version 1.0
+.\.venv\Scripts\python.exe -m evaluation.compare_filters
+```
+
+Check `scope_size` before optional filters and `eligible` afterward. The first command narrows 157 passages to 15, the second eight to four. Exact matches ignore letter case and combine with AND. Unknown values cause a safe error. Individually valid constraints with no common passage yield zero results. An empty scope never falls back to a wider search.
+
+**Live commands can consume credits.** Use only synthetic questions. Add `--live` to run an explicit search. Add `--infer-filters` as well to ask the configured chat provider to identify named constraints before embedding. For example, try the following question and inspect `filters.inferred`.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.search "Where is the eligibility rule in LOAN-POL-001?" --infer-filters --live
+```
+
+The [filter logic](../loan-user-agentic-python-service/src/rag/metadata_filters.py) first applies the date, public training classification and manual constraints. Only the question and remaining metadata choices go to the [filter prompt](../loan-user-agentic-python-service/src/prompts/rag/v1/filters.txt). A proposed value must be in those choices and uniquely named in the question. Version mentions use `v2.0` or `version 2.0`. An invalid suggestion stops the request. No raw model query reaches Qdrant. Search sends the permitted IDs before ranking and checks the returned points against that same subset.
+
+The model cannot select a new policy date. Supply `--as-of YYYY-MM-DD` explicitly for historical queries, even if the question mentions a month. A preview skips inference. In live mode, `filters.skipped` is `no_named_filter` when there is no eligible literal mention. See `filters.requests` and `filters.tokens` for extraction usage separately from embedding and answer generation. A cited answer can use one extraction call and one answer call.
+
+The [comparison](../loan-user-agentic-python-service/evaluation/compare_filters.py) uses one embedding per question across three modes. Running it with `--live` can make up to three chat extractions, three embeddings and nine read-only searches. It never generates answers. See [measured results](WEEK2_EVALUATION_PLAN.md#metadata-filter-comparison).

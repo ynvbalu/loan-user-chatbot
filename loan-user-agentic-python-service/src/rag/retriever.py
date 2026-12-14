@@ -12,9 +12,11 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from src.core.prompt_loader import PromptConfigError, load_rag_prompt
 
 from . import search
+from .chat import AnswerError, client as _client, valid_completion
 from .chunking import ChunkingError
 from .citations import abstain, locate, resolve, routing_lookup
 from .ingestion import IngestionError
+from .metadata_filters import Filters, add_arguments, from_args
 from .mistral_embeddings import EmbeddingError
 from .vector_store import VectorStoreError
 
@@ -30,24 +32,6 @@ _BEFORE_REVISION = re.compile(
     r"\s+the day before (?:the )?([a-z]+) (\d{1,2})(?:,? (\d{4}))? revision[?.]?$",
     re.IGNORECASE,
 )
-
-
-class AnswerError(Exception):
-    """A safe diagnostic independent of provider exceptions and raw model replies."""
-
-
-def _client():
-    # The local preview and standalone search must work without chat credentials.
-    try:
-        from src.config import settings
-        from src.core.context import budget
-        from src.core.llm_factory import create_llm
-
-        model = create_llm(settings.LLM_PROVIDER, settings.LLM_MODEL, settings.LLM_API_KEY,
-                           settings.OUTPUT_TOKEN_RESERVE, timeout=settings.MODEL_TIMEOUT_SECONDS)
-        return model, budget
-    except (ValueError, RuntimeError, OSError):
-        raise AnswerError("Check the selected chat provider, credentials and token budget") from None
 
 
 def _generate(question: str, report: dict, system: str, model, budget) -> dict:
@@ -111,8 +95,7 @@ def _generate(question: str, report: dict, system: str, model, budget) -> dict:
     except Exception:
         raise AnswerError("Chat request failed. Check provider usage before retrying") from None
 
-    if (reply.tool_calls or reply.invalid_tool_calls or reply.additional_kwargs.get("refusal")
-            or reply.response_metadata.get("finish_reason") not in (None, "stop")):
+    if not valid_completion(reply):
         result = abstain("invalid_response")
     else:
         result = resolve(reply.content, evidence)
@@ -127,15 +110,16 @@ def _generate(question: str, report: dict, system: str, model, budget) -> dict:
     }
 
 
-def run(question: str, *, as_of: str | None = None, live: bool = False) -> dict:
-    """Keep previews offline and use at most one chat call after verified retrieval."""
+def run(question: str, *, as_of: str | None = None, live: bool = False, filters: Filters = Filters()) -> dict:
+    """Keep previews offline. Optional filter extraction precedes answer generation."""
     system = load_rag_prompt(PROMPT_VERSION)
     if live:
         model, budget = _client()
-    retrieved = search.run(question, as_of=as_of, live=live)
+    retrieved = search.run(question, as_of=as_of, live=live, filters=filters)
     # Keep the question, raw completions and full search payload out of the report.
     report = {
         "status": "preview", "as_of": retrieved["as_of"], "eligible": retrieved["eligible"],
+        "scope_size": retrieved["scope_size"], "filters": retrieved["filters"],
         "prompt_version": PROMPT_VERSION, "embedding_model": retrieved["model"],
         "embedding_prompt_tokens": retrieved["prompt_tokens"],
         "embedding_requests": retrieved["requests_to_mistral"],
@@ -150,11 +134,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("question", help="Use only synthetic policy questions")
     parser.add_argument("--as-of", help="Policy date YYYY-MM-DD, defaults to the library reference date")
+    add_arguments(parser)
     parser.add_argument("--live", action="store_true", help="Use embedding and chat credits for one question")
     args = parser.parse_args()
     logging.getLogger("pypdf").setLevel(logging.CRITICAL)
     try:
-        print(json.dumps(run(args.question, as_of=args.as_of, live=args.live), indent=2))
+        print(json.dumps(run(args.question, as_of=args.as_of, live=args.live, filters=from_args(args)), indent=2))
     except (IngestionError, ChunkingError, EmbeddingError, VectorStoreError, PromptConfigError, AnswerError) as exc:
         print(f"Policy answer unavailable. {exc}.", file=sys.stderr)
         return 1

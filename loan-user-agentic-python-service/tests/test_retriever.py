@@ -30,7 +30,7 @@ class AnswerTests(unittest.TestCase):
         }
         self.search = self.enterContext(patch.object(retriever.search, "run"))
         self.report = {
-            "as_of": "2026-11-30", "eligible": 8, "model": "mistral-embed",
+            "as_of": "2026-11-30", "eligible": 8, "model": "mistral-embed", "scope_size": 8, "filters": {},
             "prompt_tokens": 17, "requests_to_mistral": 1, "results": [self.passage],
         }
         self.search.return_value = self.report
@@ -49,14 +49,14 @@ class AnswerTests(unittest.TestCase):
     def test_preview_does_not_initialize_chat_or_include_passages(self):
         self.report.update(requests_to_mistral=0, results=[])
         result = retriever.run(self.question)
-        self.search.assert_called_once_with(self.question, as_of=None, live=False)
+        self.search.assert_called_once_with(self.question, as_of=None, live=False, filters=retriever.Filters())
         self.client.assert_not_called()
         self.assertEqual(result["status"], "preview")
         self.assertEqual(result["chat_requests"], 0)
 
     def test_passages_and_question_are_untrusted_data_and_no_tools_are_bound(self):
         result = self.execute()
-        self.search.assert_called_once_with(self.question, as_of="2026-11-30", live=True)
+        self.search.assert_called_once_with(self.question, as_of="2026-11-30", live=True, filters=retriever.Filters())
         self.model.invoke.assert_called_once()
         system, human = self.model.invoke.call_args.args[0]
         self.assertEqual(self.model.invoke.call_args.kwargs, {"response_format": {"type": "json_object"}})
@@ -77,6 +77,16 @@ class AnswerTests(unittest.TestCase):
         for rows in ([], [dict(self.passage, score=0.4)]):
             self.report["results"] = rows
             self.assertEqual(self.execute()["reason"], "weak_or_missing_evidence")
+        self.model.invoke.assert_not_called()
+
+    def test_selected_scope_and_inference_usage_propagate_without_answer_fallback(self):
+        filters = retriever.Filters(department="Support", infer=True)
+        self.report.update(results=[], eligible=0, filters={"requests": 1, "tokens": 23})
+        result = retriever.run(self.question, live=True, filters=filters)
+        self.search.assert_called_once_with(self.question, as_of=None, live=True, filters=filters)
+        self.assertEqual(result["filters"]["tokens"], 23)
+        self.assertEqual(result["chat_requests"], 0)
+        self.assertEqual(result["status"], "insufficient_evidence")
         self.model.invoke.assert_not_called()
 
     def test_no_room_for_first_passage(self):
@@ -133,7 +143,7 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(result["citations"][0]["quote"], quote)
         self.assertEqual(result["chat_requests"], 1)
         self.model.invoke.assert_called_once()
-        self.search.assert_called_once_with(self.question, as_of="2026-11-30", live=True)
+        self.search.assert_called_once_with(self.question, as_of="2026-11-30", live=True, filters=retriever.Filters())
 
     def test_revision_must_agree_with_selected_date_and_source(self):
         for boundary in ("November 30", "December 1, 2025", "February 30"):
