@@ -110,10 +110,13 @@ class SearchLoanPolicies(BaseTool):
                 report = lookup(input_str)
             else:
                 from src.rag import retriever
-                report = retriever.run(question, live=True)
+                report = retriever.run(question, live=True, prompt_version=settings.RAG_ANSWER_VERSION)
             if report["status"] == "answered":
                 message, data = _format_answer(report)
                 status = "SUCCESS"
+            elif report.get("reason") == "ambiguous_question":
+                message = "Could you specify which policy or situation you mean?"
+                status = "NEEDS_INPUT"
             else:
                 message = "I couldn't verify a complete answer from the available training policies."
                 status = "NEEDS_INPUT"

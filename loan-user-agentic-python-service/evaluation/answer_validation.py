@@ -25,7 +25,7 @@ def evaluate(report: dict, case_id: str, version: str, *, live: bool = False) ->
     if (case["as_of"] != dates[case_id] or not isinstance(ids, list)
             or len(ids) != search.TOP_K or len(set(ids)) != search.TOP_K):
         raise ValueError("Invalid ranking")
-    system = load_rag_prompt(version)
+    load_rag_prompt(version)  # Validate previews as well as live requests.
     scope = search.prepare_scope(question, dates[case_id])
     passages = [search.passage(scope.chunks[key]) for key in ids]
     result = {
@@ -34,7 +34,7 @@ def evaluate(report: dict, case_id: str, version: str, *, live: bool = False) ->
     }
     if live:
         model, budget = chat.client()
-        result.update(retriever._answer_from_passages(question, scope.when, passages, system, model, budget))
+        result.update(retriever._answer_from_passages(question, scope.when, passages, version, model, budget))
     return result
 
 
@@ -42,7 +42,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("report", type=Path)
     parser.add_argument("case", choices=CASES)
-    parser.add_argument("--prompt-version", choices=("v2", "v3"), required=True)
+    parser.add_argument("--prompt-version", choices=retriever.ANSWER_VERSIONS, required=True)
     parser.add_argument("--live", action="store_true", help="Send this synthetic case to the selected chat provider")
     args = parser.parse_args()
     logging.getLogger("pypdf").setLevel(logging.CRITICAL)

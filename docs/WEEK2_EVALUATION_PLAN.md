@@ -411,6 +411,75 @@ Three statements lacked full support from their individual cited passages. Case 
 
 **Decision.** Complete answers reached 40% against a 90% goal. Citation support reached 90% against 95%. Mean retrieval Recall@5 was fixed at 88.7% against 90%. No unsupported-question controls or live tools were tested. [D22](DECISION_LOG.md#d22--keep-the-v3-answer-prompt-experimental) keeps integration on hold.
 
+## W2.10.1 comparison protocol
+
+**Baseline inspection · 2026-12-14.** Rejoined the saved rankings to the local dated training corpus at `4625b1f`. Of 75 selected passages, 62 contained line breaks. The longest line had 403 characters and the largest passage had 15 lines. Single-line passages need to work too.
+
+**Scripted comparison · 2026-12-14.** With the Mistral byte-count estimate, each prompt fit all five passages on all 15 questions. The smallest remaining input budget was 8,592 for v2, 7,469 for v3 and 6,793 for v4. These are local estimates. The two additional API replays used original rankings and scripted v4 selections of lines 3–5. Both released the table header and senior row with the applicable page. No provider calls were made. Model selection accuracy, actual tokens, latency and cost remain unmeasured for v4.
+
+| Set | What to hold fixed | What to check |
+| --- | --- | --- |
+| 15 [development cases](#w274-prompt-comparison) | Same question, policy date and five ordered passage IDs per case. Record dropped passages if the input budget changes. | Compare completeness, unsupported claims, lost conditions, false refusals and per-claim support with v2. Treat v3 as a secondary reference. |
+| Two short role questions | Replay the original rankings with the applicable table at ranks 2 and 3. | Compare the maximum against the example workload. Check that the cited range includes the governing column heading and row. Score both separately from the 15 cases. |
+| Controls | Include an ambiguous request, missing facts, a missing required policy and a malformed citation. | Distinguish a clarification from an unsupported answer. Neither releases a claim or initiates a write. |
+| Fresh questions | Freeze the prompt and validator before preparing new wording. Keep reference answers out of the prompt. | Report unseen results separately. Count a number from the wrong row or column as an error even if it appears in the quote. |
+
+Record whether the reply came from generation, direct quotation or a location lookup. For a rejected draft, record only a safe reason code. Replaying a scripted response checks the contract. Determining whether the model selected the right evidence requires a separately approved live comparison and a review of its released claims.
+
+### Live check of the two short workload questions
+
+**2026-12-14 · Partial pass.** Ran the structured FastAPI endpoint with the local W2.10.1 changes based on `4625b1f`, v4 and `mistral-small-latest` at temperature 0. Reused the two saved dense rankings for 2026-12-13 and resolved all five passages per question against the dated local corpus. Only answer generation was live. The earlier v2 replies had both failed the numeric citation check.
+
+| Synthetic question | Table rank | Answer | Cited lines in LOAD-010 v1.0, section 1, page 2 | Chat ms | Reported chat tokens |
+| --- | ---: | --- | --- | ---: | ---: |
+| Workload for a senior loan officer? | 2 | 30 active loans | 5 and 12–13 | 1,877 | 1,725 |
+| Senior loan officer work load? | 3 | 30 active loans | 5 and 12–13 | 1,010 | 1,725 |
+
+Both answers gave the correct maximum and described remaining capacity. All four displayed excerpts matched the local source. Both limit citations showed the applicable row with 30 loans, 24 active and 6 free slots. Neither included line 3, which identifies the maximum column. Score the main fact as correct on 2/2 and the header-plus-row check as 0/2. The scripted comparison supplied the header explicitly. The live model chose its own ranges.
+
+Two chat calls used 3,450 reported tokens in total. No retries, embeddings, new Qdrant searches, Spring calls or database writes. Wall times measure model invocation only. These are known failure cases. General accuracy and performance on unseen questions remain unmeasured.
+
+### Fresh questions for v4
+
+**2026-12-14 · Offline checks.** The [12 synthetic cases](../loan-user-agentic-python-service/evaluation/answer_holdout.json) use new wording and familiar manuals. None matched the 90 earlier questions after removing punctuation and spaces and ignoring case. Freeze the v4 prompt and validation code before testing. There are ten answerable questions, one ambiguous question (F04) and one missing fact (F05). Expected answers and section labels are for scoring only.
+
+**Answer generation in isolation.** For each case, use `fixed_case` to identify the five ordered `refined.chunk_ids` in the [saved accuracy report](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-answer-prompts-on-windows). Check the policy date and resolve the IDs to local passages. Supply only the new question and its dated evidence to v4. The `answer_validation` command still uses the original wording for those IDs. A scripted run of the new wording verified 12/12 request and response contracts, including both controls. All 60 passages fit. This tests neither model selection nor fresh retrieval.
+
+**Routing in isolation.** Sent each question as an independent structured FastAPI request with policy chat enabled, v4 selected, scripted business responses and policy lookups intercepted before retrieval. No records were read or written. The historical case tests route selection only at this stage.
+
+| Behavior | Cases | Count |
+| --- | --- | ---: |
+| Reached policy retrieval | F02, F03, F09, F10, F11 | 5/12 |
+| Answerable but sent to the business agent | F01, F06, F07, F08, F12 | 5/10 answerable |
+| Controls sent to the business agent | F04, F05 | 2/2 controls |
+
+The operations lead limit and the question about a lost reply both missed policy retrieval. Correct answers on supplied evidence cannot establish how often the chatbot finds that evidence. Keep v4 opt-in and track these routing cases separately. Avoid extending the keyword list to fit this set.
+
+### Live v4 results on fresh questions
+
+**2026-12-14 · Keep v4 opt-in.** Tested [F01–F12](../loan-user-agentic-python-service/evaluation/answer_holdout.json) once each on Windows with the local W2.10.1 changes based on `4625b1f`. Used `mistral-small-latest` at temperature 0 with a 2,048-token output limit. The prompt, resolver and questions stayed fixed. Each call to the answer generator received the new question and five passages from its saved case in their original order. Verified that no expected answers or scoring labels were sent. F09 used the 2026-11-30 edition. The others used 2026-12-13.
+
+**Answer quality.** Six of ten answerable questions had complete factual answers, two were partial, one was misleading and one was withheld despite sufficient evidence. F01 gave the correct number but missed the explicit header requirement. Five of ten met all case-specific expectations. One of the two controls passed. The 90% complete-answer goal was missed even with relevant passages supplied.
+
+| ID | Factual outcome | Review against the expected evidence | Chat ms | Tokens |
+| --- | --- | --- | ---: | ---: |
+| F01 | Complete | Correct 12-loan maximum. The row was quoted without the requested maximum heading. | 1,064 | 1,718 |
+| F02 | False refusal | The third passage explicitly says chat sets the flag, the manual API makes it optional and Spring checks absence when true. | 623 | 1,300 |
+| F03 | Complete | Both business documents and the four-business-day target were correct. Both product rows lacked the headings. | 1,362 | 1,674 |
+| F04 | Failed control | Listed review ceilings for an unspecified limit. A clarification was needed. | 1,745 | 1,797 |
+| F05 | Passed control | Withheld the undocumented screenshot retention period. | 542 | 1,567 |
+| F06 | Complete | Explained that the intervening question discards the proposal and only the next message can confirm it. This rules out a later yes. | 1,368 | 1,496 |
+| F07 | Complete | Distinguished reusing the request ID on retry from sending a new request. | 701 | 1,326 |
+| F08 | Partial | Correctly separated status and reassignment and covered absence and ownership. Omitted source existence. | 1,258 | 1,880 |
+| F09 | Complete | Identified the historical Desk A and its inability to waive transfer checks. | 841 | 1,320 |
+| F10 | Complete | Required committee review for high risk regardless of amount. | 2,285 | 1,741 |
+| F11 | Misleading | Correctly said an empty array selects all loans, then implied the transfer would stop. The instruction to stop applies to a reviewer before submission. It does not describe API behavior. | 1,040 | 1,470 |
+| F12 | Partial | Correctly explained confirmation for a resolved reference. Omitted the contrast with an eligible explicit command. | 1,052 | 1,541 |
+
+**Citation review.** All 24 excerpts matched their local source exactly. On manual review, 19/24 (79.2%) supported the claim on their own with the required context. Four table excerpts omitted the column headings (F01 claim 1, F03 claims 2 and 3, F04 claim 1). F11 claim 2 applied a human preflight instruction to submitted requests. This is below the 95% citation target. Score the factual answer separately from the excerpt quality.
+
+**Usage and scope.** Twelve chat calls used 18,830 reported tokens. Median model time was 1,058 ms and nearest-rank p95 was 2,285 ms. Exact model revision and cost were unavailable. No retries, embeddings, Qdrant calls, Spring calls or database writes. Results exclude routing and retrieval. These are now regression cases. Use new questions for any future independent evaluation.
+
 ## Compare one variable at a time
 
 1. Freeze the corpus revision, question set, reference labels, user scope and sample records. Use additional development questions for tuning. If report cases influenced tuning, disclose it.

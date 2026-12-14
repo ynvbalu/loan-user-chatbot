@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from src.rag.citations import resolve
+from src.rag.citations import numbered_lines, resolve
 
 
 class CitationTests(unittest.TestCase):
@@ -22,6 +22,76 @@ class CitationTests(unittest.TestCase):
 
     def check_claims(self, *claims):
         return resolve(json.dumps({"claims": claims}), self.evidence)
+
+    def check_lines(self, *claims, outcome="answer"):
+        return resolve(json.dumps({"outcome": outcome, "claims": claims}), self.evidence, use_lines=True)
+
+    def test_v4_resolves_contiguous_source_lines_in_claim_order(self):
+        table = "Team | Limit | Example\r\n\r\nArchive | 17 | 8"
+        self.evidence["E2"]["text"] = f"Read the table.\r\n{table}\r\nOther text."
+        self.assertEqual(numbered_lines(table), [
+            {"line": 1, "text": "Team | Limit | Example"}, {"line": 2, "text": ""},
+            {"line": 3, "text": "Archive | 17 | 8"},
+        ])
+        result = self.check_lines(
+            {"source": "E2", "first_line": 2, "last_line": 4, "statement": "Archive has a limit of 17."},
+            {"source": "E1", "first_line": 1, "last_line": 2, "statement": "Requests expire after 5 minutes."},
+        )
+        self.assertEqual(result["answer"], "Archive has a limit of 17. [1] Requests expire after 5 minutes. [2]")
+        md, pdf = result["citations"]
+        self.assertEqual((md["quote"], md["chunk_id"], md["page"]), (table, "def", None))
+        self.assertEqual((pdf["quote"], pdf["page"]), (self.evidence["E1"]["text"], 4))
+
+    def test_v4_never_uses_line_numbers_other_lines_or_other_claims_as_support(self):
+        self.evidence["E2"]["text"] = "One review takes 14 days.\nAllow 8 hours for notice."
+        valid = {"source": "E1", "first_line": 1, "last_line": 2, "statement": "Expires after 5 minutes."}
+        for n in (1, 8, 5, 140):
+            with self.subTest(n=n):
+                result = self.check_lines(valid, {
+                    "source": "E2", "first_line": 1, "last_line": 1, "statement": f"A review takes {n} days."
+                })
+                self.assertEqual(result["failure_detail"], "unsupported_number")
+                self.assertEqual(result["citations"], [])
+                self.assertNotIn(valid["statement"], result["answer"])
+
+    def test_v4_rejects_forged_fields_invalid_ranges_and_legacy_quotes(self):
+        claim = {"source": "E2", "first_line": 1, "last_line": 1, "statement": "Check the record first."}
+        for change in ({"source": "E4"}, {"source": "E6"}, {"quote": "Check the record first."},
+                       {"page": 1}, {"statement": "See [2]."}, {"statement": "See https://example.invalid"},
+                       {"first_line": False}, {"last_line": 1.0}, {"last_line": "1"}, {"first_line": 0},
+                       {"first_line": -1}, {"first_line": 2}, {"last_line": 2}):
+            with self.subTest(change=change):
+                result = self.check_lines(claim, dict(claim, **change))
+                self.assertEqual(result["status"], "insufficient_evidence")
+                self.assertEqual(result["citations"], [])
+        self.assertEqual(self.check_lines(self.claim)["reason"], "invalid_response")
+        self.assertEqual(self.check_lines(*([claim] * 6))["reason"], "invalid_response")
+        self.assertEqual(self.check_claims(claim)["reason"], "invalid_response")
+
+    def test_v4_quote_length_bounds_apply_after_resolving_lines(self):
+        claim = {"source": "E2", "first_line": 1, "last_line": 1, "statement": "Check the record."}
+        for size in (11, 12, 900, 901):
+            self.evidence["E2"]["text"] = "x" * size
+            result = self.check_lines(claim)
+            if 12 <= size <= 900:
+                self.assertEqual(result["citations"][0]["quote"], "x" * size)
+            else:
+                self.assertEqual(result["failure_detail"], "invalid_line_range")
+
+    def test_v4_outcome_and_claim_count_must_agree(self):
+        self.assertEqual(self.check_lines(outcome="clarify")["reason"], "ambiguous_question")
+        self.assertEqual(self.check_lines(outcome="insufficient")["reason"], "missing_support")
+        self.assertEqual(self.check_lines()["reason"], "invalid_response")
+        claim = {"source": "E2", "first_line": 1, "last_line": 1, "statement": "Check the record."}
+        for outcome in ("clarify", "insufficient", "unverified"):
+            self.assertEqual(self.check_lines(claim, outcome=outcome)["reason"], "invalid_response")
+        for raw in ('{"outcome":"clarify","claims":[],"claims":[]}',
+                    '{"outcome":"clarify","claims":[],"message":"untrusted"}',
+                    '{"outcome":"answer","claims":[{"source":"E1","first_line":1,"last_line":1,'
+                    '"first_line":2,"statement":"untrusted"}]}'):
+            result = resolve(raw, self.evidence, use_lines=True)
+            self.assertEqual(result["reason"], "invalid_response")
+            self.assertNotIn("untrusted", json.dumps(result))
 
     def test_numbered_claims_resolve_to_local_pdf_and_markdown(self):
         first = {"statement": "Check first.", "source": "E2", "quote": "Check the record first."}

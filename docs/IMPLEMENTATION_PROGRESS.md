@@ -1,5 +1,19 @@
 # Implementation progress
 
+## 2026-12-14 · W2.10.1 evidence-grounded answers
+
+**Live answer evaluation.** [All 12 fresh questions](WEEK2_EVALUATION_PLAN.md#live-v4-results-on-fresh-questions) ran against the saved passages with Mistral. Six of ten answerable questions had complete facts, five met all case-specific expectations and one of two controls passed. All 24 excerpts matched their source, but only 19 provided full support on their own. The main risk was confusing a manual preflight instruction with how the API handles an empty array. Used 18,830 reported tokens across 12 chat calls without retries or new searches. Keep v4 opt-in. No application logic changed during this run.
+
+**Fresh offline checks.** Added [12 synthetic questions and scoring references](../loan-user-agentic-python-service/evaluation/answer_holdout.json) after freezing v4. All 12 scripted responses passed on fixed passages. A separate [FastAPI routing check](WEEK2_EVALUATION_PLAN.md#fresh-questions-for-v4) reached policy search for only five of ten answerable questions. Both controls reached the business agent. This test used simulated clients and made no external calls. The routing code and default version are unchanged.
+
+Starting from merged PR #35 at `4625b1f`, added [optional v4 answers](../loan-user-agentic-python-service/README.md#read-only-policy-chat) for the chatbot and both standalone commands. The model selects a continuous line range per claim. The service resolves quotes from the passages actually sent, checks numbers within each excerpt and withholds the full draft if any citation fails. Ambiguous questions prompt clarification. [D26](DECISION_LOG.md#d26--resolve-cited-lines-from-supplied-evidence) keeps v2 as the default. Routing, indexing and the business agent are unchanged.
+
+**Windows verification.** The Python suite passed 318 tests before the change and 330 afterward under each simulated provider with external connections blocked. Verified v4 previews for `src.rag.retriever` and `evaluation.answer_validation`, the default and opt-in settings, and rejection of unsupported versions for enabled chat. All 27 offline Playwright tests passed with scripted Mistral responses. The browser harness disables live retrieval and supplies synthetic citations. Separate Java unit, frontend lint and production build checks were skipped for this Python change.
+
+**Scripted evidence.** All 15 [fixed cases](WEEK2_EVALUATION_PLAN.md#w2101-comparison-protocol) retained five passages per prompt version. The two original workload rankings both returned LOAD-010 section 1, page 2 and the expected table excerpt through the structured API with scripted selections. This phase used no live provider calls.
+
+**Approved live follow-up.** [Two Mistral answers](WEEK2_EVALUATION_PLAN.md#live-check-of-the-two-short-workload-questions) on the saved rankings correctly reported 30 active loans. Both cited the senior row and omitted the maximum column heading. Two chat calls used 3,450 reported tokens. No new retrieval calls, app restarts or changes to local credentials. Keep v4 opt-in pending further citation review and independent questions.
+
 ## 2026-12-13 · Copied policy phrases
 
 Both reported phrases bypassed retrieval. Added a [fallback for unique fragments](DECISION_LOG.md#d25--recognize-copied-policy-fragments) when no other skill matches. It rechecks the active source and returns a cited excerpt from the verified search results. Ambiguous, stale or weak evidence cannot produce a direct quote.
