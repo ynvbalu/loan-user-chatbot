@@ -2,6 +2,10 @@
 
 Use this page for ideas worth revisiting. An idea here carries no approval to build it. Move decisions to the [decision log](DECISION_LOG.md) and results to [progress](IMPLEMENTATION_PROGRESS.md).
 
+## 2026-12-14 · How should the model point to evidence?
+
+Copying a quote can fail on punctuation or whitespace. Citing the entire passage can hide a mismatch between a rule and a worked example. [W2.10.1](WEEK2_IMPLEMENTATION_PLAN.md#w2101-evidence-grounded-answers) proposes short line ranges that the application can look up directly. Check whether the added line numbers reduce available context or confuse the model on wide tables. If correct quotes still accompany incorrect summaries, compare direct excerpts before considering a second model call.
+
 ## 2026-12-13 · How can answers preserve conditions?
 
 [W2.7.4](WEEK2_EVALUATION_PLAN.md#w274-prompt-comparison) found an exact quote paired with a wrong interpretation of an optional check. Could selecting a whole rule with its conditions before summarizing reduce errors? Compare that approach with quoting the rule directly. Include optional flags, empty lists, limits and cases where no rule is available.

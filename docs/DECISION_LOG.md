@@ -1,6 +1,10 @@
 # Decision log
 
-Status as of 2026-12-13. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-14. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D26 · Resolve cited lines from supplied evidence
+
+**Adopted for opt-in evaluation · 2026-12-14.** [W2.10.1](WEEK2_IMPLEMENTATION_PLAN.md#w2101-evidence-grounded-answers) gives the model a way to identify the exact source lines behind a claim. The application assembles quotations and references locally. This removes transcription errors without relaxing numeric checks. Line choices and interpretations can still be wrong. Keep [D23](#d23--allow-opt-in-policy-chat-for-learning) in effect during evaluation and compare on the same authorized passages before changing the default.
 
 ## D25 · Recognize copied policy fragments
 

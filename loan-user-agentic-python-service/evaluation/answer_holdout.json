@@ -1,0 +1,98 @@
+[
+  {
+    "id": "F01",
+    "question": "Operations lead workload limit in active loans?",
+    "as_of": "2026-12-13",
+    "fixed_case": "24",
+    "expected": "12 active loans. Show the limit heading and the operations lead row.",
+    "reference": "LOAD-010 §1"
+  },
+  {
+    "id": "F02",
+    "question": "Is the absence check switch mandatory in both chat and the manual API? When does Spring enforce it?",
+    "as_of": "2026-12-13",
+    "fixed_case": "09",
+    "expected": "Chat always sets the flag. It is optional for the manual API. Spring checks absence when the flag is true.",
+    "reference": "LOAN-API-002 §3"
+  },
+  {
+    "id": "F03",
+    "question": "For a business loan, what extra paperwork goes with the standard documents, and how long does first review take once the file is complete?",
+    "as_of": "2026-12-13",
+    "fixed_case": "23",
+    "expected": "Business profile and cash-flow summary. Four business days from a complete file. Include both document and timing evidence.",
+    "reference": "DOC-012 §1 and SLA-009 §1"
+  },
+  {
+    "id": "F04",
+    "question": "What's the limit?",
+    "as_of": "2026-12-13",
+    "fixed_case": "16",
+    "expected": "Clarify the intended limit. No specific amount or role can be inferred.",
+    "reference": "clarify"
+  },
+  {
+    "id": "F05",
+    "question": "How many years must we archive the sanitized training demo screenshots?",
+    "as_of": "2026-12-13",
+    "fixed_case": "28",
+    "expected": "No retention period is documented. Withhold the answer.",
+    "reference": "insufficient"
+  },
+  {
+    "id": "F06",
+    "question": "If I ask a follow-up about the pending transfer and immediately say yes, is the original proposal still valid?",
+    "as_of": "2026-12-13",
+    "fixed_case": "02",
+    "expected": "No. The question discards the proposal and the later yes cannot revive it.",
+    "reference": "CHAT-004 §2 or §3"
+  },
+  {
+    "id": "F07",
+    "question": "After a missing reply, does typing the same text and pressing Send reuse the original request ID like Retry last message does?",
+    "as_of": "2026-12-13",
+    "fixed_case": "10",
+    "expected": "Retry reuses the original ID. Sending the same words again creates a new request.",
+    "reference": "CHAT-004 §4"
+  },
+  {
+    "id": "F08",
+    "question": "If the owner's status changes to away, do the loans move automatically? What must be true about the source at the time of a separate chat transfer?",
+    "as_of": "2026-12-13",
+    "fixed_case": "04",
+    "expected": "No automatic transfer. A separate request needs an existing source who is currently away and owns at least one assigned loan.",
+    "reference": "OOO-003 §3 and LOAN-POL-001 §1"
+  },
+  {
+    "id": "F09",
+    "question": "In the November 30 edition, could the desk dealing with coverage questions waive the transfer checks? Which desk was it?",
+    "as_of": "2026-11-30",
+    "fixed_case": "08",
+    "expected": "Desk A. It could not override the transfer checks.",
+    "reference": "LOAN-POL-001 v1.0 §3"
+  },
+  {
+    "id": "F10",
+    "question": "Does a high-risk file below the normal loan officer ceiling still need committee review?",
+    "as_of": "2026-12-13",
+    "fixed_case": "17",
+    "expected": "Yes. All high-risk files require committee review regardless of amount.",
+    "reference": "AUTH-007 §2"
+  },
+  {
+    "id": "F11",
+    "question": "With a manual transfer, does an empty loanIds array leave every assignment untouched, or does it select something?",
+    "as_of": "2026-12-13",
+    "fixed_case": "03",
+    "expected": "An empty list means all loans. Scope alone does not establish that a transfer succeeded.",
+    "reference": "LOAN-API-002 §1"
+  },
+  {
+    "id": "F12",
+    "question": "Why would the chatbot ask for confirmation when I say 'his loans' instead of naming the source and destination directly?",
+    "as_of": "2026-12-13",
+    "fixed_case": "01",
+    "expected": "A resolved reference requires confirmation. An explicit direct command can run immediately subject to eligibility.",
+    "reference": "LOAN-POL-001 §2"
+  }
+]

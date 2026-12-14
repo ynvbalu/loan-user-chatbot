@@ -1,5 +1,7 @@
 # Week 2 implementation plan
 
+**2026-12-14 · W2.10.1 evidence-grounded answers.** [Try v4 locally](../loan-user-agentic-python-service/README.md#read-only-policy-chat) or review the [design and acceptance checks](#w2101-evidence-grounded-answers). Dense retrieval and the v2 default remain unchanged. W2.10 still includes the evaluation report.
+
 **2026-12-13 · W2.9 evidence display.** The widget uses one structured request. [Expandable source rows](../loan-user-frontend/src/components/PolicySources.tsx) show the document, version, section, optional page and supporting passage. [D24](DECISION_LOG.md#d24--use-one-structured-request-for-chat-and-evidence) records the API choice. W2.10 covers the evaluation report.
 
 **2026-12-13 · W2.8 local integration.** [Read-only policy chat](../loan-user-agentic-python-service/README.md#read-only-policy-chat) is available behind `RAG_ENABLED`. The owner approved learning with dense retrieval and the default v2 prompt while quality work continues. Both experimental selectors reached [88.7% mean Recall@5](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) on fresh wording and stay outside chat. Default enablement and production deployment remain deferred.
@@ -82,6 +84,52 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.8 · Agent integration | `src/skills/policy-intelligence/SKILL.md`, `src/core/agent.py`, `src/core/policy_tool.py`, `src/core/models.py`, `src/api/routes.py` | Expose `search_loan_policies` for read-only questions. Test tool routing, mixed facts, approvals, timeouts and disabled retrieval. |
 | W2.9 · Evidence display | `loan-user-frontend/src/components/ChatbotWidget.tsx`, `e2e/tests/chatbot.spec.ts` from repository root | Show document, version, section and supporting text. Preserve plain-text clients and request IDs. Render safely and submit each turn once. |
 | W2.10 · Report | `evaluation/`, proposed `docs/WEEK2_EVALUATION_REPORT.md` and existing metrics | Record evidence quality, failures, latency and cost. Run [Windows checks](../AGENTS.md#windows-verification) and the [browser suite](TESTING.md). |
+| W2.10.1 · Evidence-grounded answers | [Generation and citation changes](#w2101-evidence-grounded-answers) | Compare line selection with the existing quote-copying prompt on identical passages. Review meaning as well as citation validity. |
+
+## W2.10.1 Evidence-grounded answers
+
+**Problem.** A question can reach the right document and still fail. On two short workload questions the applicable table ranked second and third. Both generated replies contained a number absent from the accompanying quote. Withholding those replies was correct. This tells us where verification failed, but it does not establish which number the model meant. The [earlier comparison](WEEK2_EVALUATION_PLAN.md#w274-prompt-comparison) also found a correctly copied quote paired with a wrong interpretation of a condition.
+
+**Design.** Keep the current question, search, authorized editions, ordering and score threshold. The LLM already sees passage IDs. In v4, give each source line a local number as well. Ask the model for each claim and the smallest continuous range supporting it. Python takes the corresponding text directly from the passage sent in that request. The model cannot supply a replacement quote, page, document name or URL.
+
+For example, suppose passage E2 contains the following three lines.
+
+```text
+1  Team          Maximum active   Example in progress
+2  Review team   18 items         12 items
+3  Audit team    26 items         20 items
+```
+
+For “Review team capacity?”, the model could return the following draft.
+
+```json
+{"outcome":"answer","claims":[{"source":"E2","first_line":1,"last_line":2,"statement":"The review team can have up to 18 active items."}]}
+```
+
+Python resolves E2 and lines 1–2, assigns reference [1] and shows the original header and row. The example count of 12 also appears there. A number check alone cannot establish which column answers the question. Include column choice, units, negation and exceptions in the manual review. Avoid adding role lists, table parsers, document IDs or question patterns to the answer path.
+
+### Files and boundaries
+
+Paths below are relative to `loan-user-agentic-python-service/`.
+
+| File | Responsibility |
+| --- | --- |
+| `src/prompts/rag/v4/answer.txt` | Ask for one of answer, clarify or insufficient evidence. Preserve conditions, quote ranges, units and distinctions between examples and rules. Use the existing prompt loader. |
+| `src/rag/retriever.py` | Number lines before checking the serialized prompt budget. Send only whole passages. Carry the chosen version through generation and validation. Keep one model request at most. |
+| `src/rag/citations.py` | Validate strict JSON, bind each range to one supplied passage and build citations from the original text. Retain all-or-nothing rejection, numeric checks and application-owned reference numbering. |
+| `src/core/policy_tool.py` | Map ambiguity to a safe request for clarification and missing evidence to the current refusal. Retain the existing plain-text and structured responses. |
+| `src/config/settings.py` | Allow a local opt-in for policy chat independently of the agent prompt and the existing `RAG_ENABLED` switch. Keep v2 as the default. |
+| `evaluation/answer_validation.py` | Run v4 through the same fixed-passage path as v2 and v3. Keep preview offline. |
+| `tests/test_citations.py`, `tests/test_retriever.py`, `tests/test_answer_validation.py`, `tests/test_policy_chat.py` | Cover source binding, model failures, budgets, command selection and API behavior under both simulated providers. |
+
+### Acceptance checks
+
+1. Resolve up to five claims. Each cites a valid one-based range in one passage actually supplied. Extract 12–900 characters from that passage. Preserve original line breaks. Check each statement's numbers against its own excerpt. Reject the whole answer on a malformed claim, forged metadata, duplicate JSON keys, invalid range, unsupported number or missing required citation. Never fall back to a rejected draft.
+2. Treat unclear intent and missing evidence separately. Both return `NEEDS_INPUT` with no claims, no source cards and no unverified model text. A malformed response, a refusal or a tool call cannot cause a retry or business action.
+3. Change synthetic names, quantities, ranks, dates and layouts without changing Python. Test overlapping passages, an example ranked ahead of a rule, a multi-document condition, a missing fact and an ambiguous question. Verify unchanged v2/v3 behavior, disabled policy chat, approvals, request replay and the source panel contract.
+4. Follow the [comparison protocol](WEEK2_EVALUATION_PLAN.md#w2101-comparison-protocol) on fixed cases, the two reported failures, missing-evidence controls and unseen questions. Report complete answers, unsupported claims, refusals, citation support, tokens and latency. Use the [scorecard](WEEK2_EVALUATION_PLAN.md#scorecard) and target 90% complete answers, 95% citation support and zero unauthorized actions. Keep v2 as the default until reviewed. Live calls need separate approval.
+
+**Scope.** No query rewriting, new routing, hybrid search, index changes, PDF parsing, frontend changes or business writes. W2.10.1 addresses how retrieved evidence is used. It cannot recover a passage that was never retrieved.
 
 ## Integration risks to test early
 

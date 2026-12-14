@@ -36,6 +36,7 @@ def record(value):
 class PolicyChatTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(settings, "RAG_ENABLED", True))
+        self.enterContext(patch.object(settings, "RAG_ANSWER_VERSION", "v2"))
         self.enterContext(patch.object(routes, "agent_executor", agent.create_agent()))
         self.client = self.enterContext(TestClient(create_app(metrics_path=None)))
         self.session = uuid4()
@@ -99,6 +100,58 @@ class PolicyChatTests(unittest.TestCase):
             self.assertIsNone(result["tool_used"])
         self.search.assert_not_called()
         self.chat.assert_not_called()
+        self.business.assert_not_called()
+
+    def test_v4_renders_the_selected_table_and_replays_without_another_call(self):
+        self.enterContext(patch.object(settings, "RAG_ANSWER_VERSION", "v4"))
+        table = "Team | Maximum | Example\nReview | 37 files | 19 files"
+        self.hit.update(document_id="DEMO-001", title="Team sizes", heading="Limits",
+                        text=f"Team guidelines\n{table}\nOther instructions.")
+        example = dict(self.hit, chunk_id="b" * 64, score=0.91, heading="Example",
+                       text="A review team currently holds 19 files.")
+        self.search.return_value["results"] = [example, self.hit]
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"outcome": "answer", "claims": [
+            {"source": "E2", "first_line": 2, "last_line": 3, "statement": "The limit is 37 files."},
+        ]}))
+        question = "What is the review team's limit under the policy?"
+        key = str(uuid4())
+        result = self.send(question, request_id=key)
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertIn("The limit is 37 files. [1]", result["message"])
+        self.assertIn("[1] DEMO-001 v2.0, section 1, Limits, page 2", result["message"])
+        citation, = result["data"]["citations"]
+        self.assertEqual(citation["quote"], table)
+        self.assertEqual(citation["chunk_id"], self.hit["chunk_id"])
+        self.assertNotIn("private-path", json.dumps(result))
+        self.assertNotIn("Other instructions", json.dumps(result))
+        self.assertNotIn("first_line", citation)
+        self.assertNotIn("source", citation)
+        replay = self.client.post(PLAIN, json={"text": question, "session_id": str(self.session), "request_id": key})
+        self.assertEqual(replay.text, result["message"])
+        self.search.assert_called_once()
+        self.model.invoke.assert_called_once()
+        self.business.assert_not_called()
+        self.http.get.assert_not_called()
+
+    def test_v4_clarification_and_missing_or_invalid_support_never_release_claims(self):
+        self.enterContext(patch.object(settings, "RAG_ANSWER_VERSION", "v4"))
+        self.hit["text"] = "One completed review takes 6 days."
+        for reply, expected in (
+            ({"outcome": "clarify", "claims": []}, "Could you specify"),
+            ({"outcome": "insufficient", "claims": []}, "couldn't verify"),
+            ({"outcome": "answer", "claims": [
+                {"source": "E1", "first_line": 1, "last_line": 1, "statement": "Allow 9 days."}
+            ]}, "couldn't verify"),
+        ):
+            self.model.invoke.return_value = AIMessage(content=json.dumps(reply))
+            result = self.send("What is the policy for reviewing a file?")
+            self.assertEqual(result["status"], "NEEDS_INPUT")
+            self.assertIsNone(result["data"])
+            self.assertIn(expected, result["message"])
+            self.assertNotIn("9 days", result["message"])
+            self.assertIn("No changes were made.", result["message"])
+        self.assertEqual(self.model.invoke.call_count, 3)
+        self.http.get.assert_not_called()
         self.business.assert_not_called()
 
     def test_policy_skill_must_never_authorize_other_tools(self):

@@ -14,13 +14,14 @@ from src.core.prompt_loader import PromptConfigError, load_rag_prompt
 from . import search
 from .chat import AnswerError, client as _client, valid_completion
 from .chunking import ChunkingError
-from .citations import abstain, locate, resolve, routing_lookup
+from .citations import abstain, locate, numbered_lines, resolve, routing_lookup
 from .ingestion import IngestionError
 from .metadata_filters import Filters, add_arguments, from_args
 from .mistral_embeddings import EmbeddingError
 from .vector_store import VectorStoreError
 
 PROMPT_VERSION = "v2"
+ANSWER_VERSIONS = ("v2", "v3", "v4")
 # Provisional for the current Mistral corpus. Similarity alone cannot establish support.
 MIN_SCORE = 0.70
 _DOCUMENT = r"\b[A-Z]+(?:-[A-Z]+)*-\d{3}\b"
@@ -34,12 +35,12 @@ _BEFORE_REVISION = re.compile(
 )
 
 
-def _generate(question: str, report: dict, system: str, model, budget) -> dict:
+def _generate(question: str, report: dict, version: str, model, budget) -> dict:
     candidates = [hit for hit in report["results"] if hit["score"] >= MIN_SCORE]
-    return _answer_from_passages(question, report["as_of"], candidates, system, model, budget)
+    return _answer_from_passages(question, report["as_of"], candidates, version, model, budget)
 
 
-def _answer_from_passages(question: str, as_of: str, candidates: list[dict], system: str, model, budget) -> dict:
+def _answer_from_passages(question: str, as_of: str, candidates: list[dict], version: str, model, budget) -> dict:
     """Generate from already scoped and ranked passages. Evaluation can hold these fixed."""
     from src.core.context import ContextLimitExceeded, serialize
 
@@ -68,12 +69,17 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], sys
     evidence = {}
     messages = []
     rows = []
-    instructions = SystemMessage(content=system.format(as_of=as_of))
+    use_lines = version == "v4"
+    instructions = SystemMessage(content=load_rag_prompt(version).format(as_of=as_of))
     for label, hit in available.items():
         row = {"source": label, **{key: hit[key] for key in (
             "document_id", "title", "version", "effective_from", "effective_until",
-            "section", "heading", "text",
+            "section", "heading",
         )}}
+        if use_lines:
+            row["lines"] = numbered_lines(hit["text"])
+        else:
+            row["text"] = hit["text"]
         data = serialize({"question": generation_question, "evidence": [*rows, row]})
         candidate = [instructions, HumanMessage(content=data)]
         try:
@@ -107,8 +113,9 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], sys
     if not valid_completion(reply):
         result = abstain("invalid_response")
     else:
-        result = resolve(reply.content, evidence)
-        if direct_quote and result.get("reason") == "missing_support" and len(evidence) == len(available):
+        result = resolve(reply.content, evidence, use_lines=use_lines)
+        # Only the legacy prompts use empty claims for the verified contact fallback.
+        if direct_quote and result.get("failure_detail") == "empty_claims" and len(evidence) == len(available):
             result = direct_quote
         cited = {citation["document_id"] for citation in result["citations"]}
         if result["status"] == "answered" and not required.issubset(cited):
@@ -123,7 +130,7 @@ def run(question: str, *, as_of: str | None = None, live: bool = False, filters:
         prompt_version: str | None = None) -> dict:
     """Keep previews offline. Optional filter extraction precedes answer generation."""
     version = PROMPT_VERSION if prompt_version is None else prompt_version
-    system = load_rag_prompt(version)
+    load_rag_prompt(version)  # Validate and cache the template before any paid retrieval.
     if live:
         model, budget = _client()
     retrieved = search.run(question, as_of=as_of, live=live, filters=filters)
@@ -137,7 +144,7 @@ def run(question: str, *, as_of: str | None = None, live: bool = False, filters:
         "chat_requests": 0, "chat_tokens": None, "passages_sent": 0,
     }
     if live:
-        report.update(_generate(question.strip(), retrieved, system, model, budget))
+        report.update(_generate(question.strip(), retrieved, version, model, budget))
     return report
 
 
@@ -145,7 +152,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("question", help="Use only synthetic policy questions")
     parser.add_argument("--as-of", help="Policy date YYYY-MM-DD, defaults to the library reference date")
-    parser.add_argument("--prompt-version", choices=("v2", "v3"), default=PROMPT_VERSION,
+    parser.add_argument("--prompt-version", choices=ANSWER_VERSIONS, default=PROMPT_VERSION,
                         help="Select the standalone answer prompt (default: %(default)s)")
     add_arguments(parser)
     parser.add_argument("--live", action="store_true", help="Use embedding and chat credits for one question")

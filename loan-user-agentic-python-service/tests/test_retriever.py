@@ -46,6 +46,79 @@ class AnswerTests(unittest.TestCase):
     def execute(self):
         return retriever.run(self.question, as_of="2026-11-30", live=True)
 
+    def execute_v4(self):
+        return retriever.run(self.question, as_of="2026-11-30", live=True, prompt_version="v4")
+
+    def test_v4_budgets_the_numbered_form_and_cannot_use_unsent_lines(self):
+        self.report["results"].append(dict(self.passage, chunk_id="second", text="Only in the second passage."))
+        self.passage["text"] = "A review takes 4 days.\n\nOne day for a repeat review."
+        draft = {"source": "E1", "first_line": 1, "last_line": 1, "statement": "Allow 4 days for a review."}
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"outcome": "answer", "claims": [draft]}))
+        result = self.execute_v4()
+        self.assertEqual(result["citations"][0]["quote"], "A review takes 4 days.")
+        self.assertEqual(result["passages_sent"], 2)
+        self.assertEqual(result["chat_requests"], 1)
+        system, human = self.model.invoke.call_args.args[0]
+        self.assertEqual(system.content, load_rag_prompt("v4").format(as_of=self.report["as_of"]))
+        rows = json.loads(human.content)["evidence"]
+        self.assertNotIn("text", rows[0])
+        self.assertNotIn("path", rows[0])
+        self.assertEqual(rows[0]["lines"][1], {"line": 2, "text": ""})
+        self.assertEqual(rows[1]["lines"], [{"line": 1, "text": "Only in the second passage."}])
+        one_short = self.budget.message_cost(system) + self.budget.message_cost(human) - 1
+        self.client.return_value = self.model, PromptBudget(one_short, len)
+        draft.update(source="E2", statement="Only in the second passage.")
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"outcome": "answer", "claims": [draft]}))
+        result = self.execute_v4()
+        self.assertEqual(result["passages_sent"], 1)
+        self.assertEqual(result["failure_detail"], "unknown_source")
+        self.assertEqual(result["citations"], [])
+
+    def test_v4_requires_each_referenced_policy_and_its_supporting_claim(self):
+        self.passage["text"] = "A review is required.\nThis requires FORM-002."
+        self.assertEqual(self.execute_v4()["reason"], "missing_policy")
+        self.model.invoke.assert_not_called()
+        self.report["results"].append(dict(self.passage, chunk_id="second", document_id="FORM-002",
+                                           text="Only a signed form qualifies."))
+        claims = [{"source": "E1", "first_line": 1, "last_line": 1, "statement": "A review is required."}]
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"outcome": "answer", "claims": claims}))
+        self.assertEqual(self.execute_v4()["failure_detail"], "required_document_uncited")
+        claims.append({"source": "E2", "first_line": 1, "last_line": 1, "statement": "A signed form is required."})
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"outcome": "answer", "claims": claims}))
+        result = self.execute_v4()
+        self.assertEqual([c["document_id"] for c in result["citations"]], ["CASE-001", "FORM-002"])
+
+    def test_v4_never_replaces_an_abstention_or_bad_completion_with_a_contact_quote(self):
+        self.question = "Which team handles renewals?"
+        self.passage.update(heading="Renewals", text="Route renewals to Team Blue.")
+        for reply, reason in (
+            (AIMessage(content='{"outcome":"clarify","claims":[]}'), "ambiguous_question"),
+            (AIMessage(content='{"outcome":"insufficient","claims":[]}'), "missing_support"),
+            (AIMessage(content='{"claims":[]}'), "invalid_response"),
+            (AIMessage(content=self.draft, additional_kwargs={"refusal": "declined"}), "invalid_response"),
+            (AIMessage(content=self.draft, response_metadata={"finish_reason": "length"}), "invalid_response"),
+            (AIMessage(content="", tool_calls=[{"name": "transfer", "args": {}, "id": "1"}]), "invalid_response"),
+        ):
+            self.model.invoke.reset_mock()
+            self.model.invoke.return_value = reply
+            result = self.execute_v4()
+            self.assertEqual(result["reason"], reason)
+            self.assertEqual(result["citations"], [])
+            self.model.invoke.assert_called_once()
+
+    def test_v4_respects_effective_dates_and_similarity_filter(self):
+        self.question = "Which desk handled coverage the day before the December 1 revision?"
+        self.passage.update(heading="Coverage questions", text="Route coverage questions to Desk A.")
+        self.report["results"].insert(0, dict(self.passage, effective_until=None, text="Use Desk B instead."))
+        self.report["results"].append(dict(self.passage, score=retriever.MIN_SCORE - 0.01))
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"outcome": "answer", "claims": [
+            {"source": "E1", "first_line": 1, "last_line": 1, "statement": "Desk A handled coverage."}
+        ]}))
+        result = self.execute_v4()
+        self.assertEqual(result["citations"][0]["quote"], self.passage["text"])
+        self.assertEqual(result["passages_sent"], 1)
+        self.assertNotIn("Desk B", self.model.invoke.call_args.args[0][1].content)
+
     def test_preview_does_not_initialize_chat_or_include_passages(self):
         self.report.update(requests_to_mistral=0, results=[])
         result = retriever.run(self.question)
@@ -110,7 +183,7 @@ class AnswerTests(unittest.TestCase):
             self.model.invoke.return_value = AIMessage(content=draft)
             result = retriever._answer_from_passages(
                 "What does RULE-002 require?", self.report["as_of"], [passage, policy],
-                load_rag_prompt("v3"), self.model, self.budget,
+                "v3", self.model, self.budget,
             )
             self.assertEqual(result["reason"], "missing_support")
             self.assertEqual(result["failure_detail"], detail)

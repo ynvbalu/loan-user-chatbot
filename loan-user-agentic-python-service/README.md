@@ -18,7 +18,16 @@ W2.8 is an opt-in experiment for synthetic data. Keep `RAG_ENABLED=false` for or
 | Which rules apply now? | A request for the topic or document. |
 | How many loans does Alex have? | The existing Spring lookup. |
 
-The [skill](src/skills/policy-intelligence/SKILL.md) uses literal phrases, document IDs and a small set of named handoff questions. The LangChain executor runs one terminal policy tool. It uses the v2 prompt and dense search. It does not pass the answer back to the business model. Policy turns consume any pending approval and stay out of business history. Use a complete question each time. Mixed checks recognize explicit named handoffs and a source returning to work. Other policy answers state that current records were not checked. Use the standalone command with an explicit date for historical research.
+The [skill](src/skills/policy-intelligence/SKILL.md) uses literal phrases, document IDs and a small set of named handoff questions. The LangChain executor runs one terminal policy tool. It uses dense search and defaults to the v2 answer prompt. It does not pass the answer back to the business model. Policy turns consume any pending approval and stay out of business history. Use a complete question each time. Mixed checks recognize explicit named handoffs and a source returning to work. Other policy answers state that current records were not checked. Use the standalone command with an explicit date for historical research.
+
+**Try v4 locally.** With policy chat configured, set the following in the ignored service `.env` and restart Python. This clears active sessions and pending approvals. Leave the business agent's `PROMPT_VERSION` alone. To restore v2, remove `RAG_ANSWER_VERSION` or set it to `v2` and restart Python.
+
+```dotenv
+RAG_ENABLED=true
+RAG_ANSWER_VERSION=v4
+```
+
+The [v4 prompt](src/prompts/rag/v4/answer.txt) asks for each statement and its source line range. Python copies the cited lines, checks numbers against that excerpt and builds the source card. Ambiguity prompts a request for clarification. Missing support or an invalid citation withholds the answer. For a manual check, ask “Workload for a senior loan officer?” and expand the source. Verify that the answer uses the maximum of 30 active loans in the current training table, distinct from the example count of 24. A valid line range can still refer to the wrong column. See the [offline comparison](../docs/WEEK2_EVALUATION_PLAN.md#w2101-comparison-protocol) for limits.
 
 **Copied passages.** When policy chat is enabled, the agent also checks otherwise unmatched input against active training sections loaded at startup. Restart Python after a library refresh. This fallback accepts distinctive phrases of at least three words and 12–400 normalized characters. It tolerates hyphenation and spacing, including split compounds in headings. A unique section match narrows the search. Current authorized chunks must still match and pass the Qdrant score threshold. The chatbot quotes the source directly without a generation call. This lookup does not calculate an employee's current workload. Use a full policy question for ambiguous phrases.
 

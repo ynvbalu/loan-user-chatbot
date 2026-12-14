@@ -2,15 +2,19 @@
 
 import json
 import re
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class Claim(BaseModel):
+class _Statement(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
 
     statement: str = Field(min_length=1, max_length=400)
     source: str = Field(pattern=r"^E[1-5]$")
+
+
+class Claim(_Statement):
     quote: str = Field(min_length=12, max_length=900)
 
 
@@ -18,6 +22,31 @@ class Draft(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     claims: list[Claim] = Field(max_length=5)
+
+
+class LineClaim(_Statement):
+    first_line: int = Field(ge=1)
+    last_line: int = Field(ge=1)
+
+
+class LineDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    outcome: Literal["answer", "clarify", "insufficient"]
+    claims: list[LineClaim] = Field(max_length=5)
+
+
+def numbered_lines(text: str) -> list[dict]:
+    """Numbers belong to one passage and are never part of its quoted text."""
+    return [{"line": i, "text": line} for i, line in enumerate(text.splitlines(), 1)]
+
+
+def _excerpt(text: str, claim: LineClaim) -> str | None:
+    lines = text.splitlines(keepends=True)
+    if not claim.first_line <= claim.last_line <= len(lines):
+        return None
+    # Keep the original separators inside the excerpt, including CRLF and blank lines.
+    return "".join(lines[claim.first_line - 1:claim.last_line]).strip()
 
 
 def abstain(reason: str, *, detail: str | None = None) -> dict:
@@ -137,14 +166,22 @@ def routing_lookup(question: str, evidence: dict[str, dict]) -> tuple[str, dict 
     }
 
 
-def resolve(content: str, evidence: dict[str, dict]) -> dict:
+def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False) -> dict:
     """Reject the entire answer if even one claim lacks verifiable provenance."""
     if not isinstance(content, str) or len(content) > 16000:
         return abstain("invalid_response")
     try:
-        draft = Draft.model_validate(json.loads(content, object_pairs_hook=_unique_fields))
+        schema = LineDraft if use_lines else Draft
+        draft = schema.model_validate(json.loads(content, object_pairs_hook=_unique_fields))
     except (ValueError, RecursionError):
         return abstain("invalid_response")
+    if isinstance(draft, LineDraft):
+        if (draft.outcome == "answer") != bool(draft.claims):
+            return abstain("invalid_response")
+        if draft.outcome == "clarify":
+            return abstain("ambiguous_question")
+        if draft.outcome == "insufficient":
+            return abstain("missing_support", detail="insufficient_evidence")
     if not draft.claims:
         return abstain("missing_support", detail="empty_claims")
 
@@ -153,14 +190,19 @@ def resolve(content: str, evidence: dict[str, dict]) -> dict:
     for index, claim in enumerate(draft.claims, start=1):
         passage = evidence.get(claim.source)
         statement = _normalized(claim.statement)
-        quote = _normalized(claim.quote)
         # Only report fixed codes. Never return an unverified claim or provider text.
         if passage is None:
             return abstain("invalid_citation", detail="unknown_source")
         if _INLINE_REFERENCE.search(statement):
             return abstain("invalid_citation", detail="inline_reference")
-        if len(quote) < 12 or quote not in _normalized(passage["text"]):
-            return abstain("invalid_citation", detail="quote_mismatch")
+        if isinstance(claim, LineClaim):
+            quote = _excerpt(passage["text"], claim)
+            if quote is None or len(quote) > 900 or len(_normalized(quote)) < 12:
+                return abstain("invalid_citation", detail="invalid_line_range")
+        else:
+            quote = _normalized(claim.quote)
+            if len(quote) < 12 or quote not in _normalized(passage["text"]):
+                return abstain("invalid_citation", detail="quote_mismatch")
         if not set(_NUMBER.findall(statement)) <= set(_NUMBER.findall(quote)):
             return abstain("invalid_citation", detail="unsupported_number")
         sentences.append(f"{statement} [{index}]")
