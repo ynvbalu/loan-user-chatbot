@@ -359,3 +359,37 @@ uv --offline @runtime -m evaluation.compare_reranking --paraphrases
 ```
 
 Confirm `wording` matches the chosen set and each replay shows zero `embedding_requests`. The second set uses `var/rrf/paraphrases/`. Both runs compute candidate coverage, top-five recall and local timing for the same three depths. See the [rule selection results](WEEK2_EVALUATION_PLAN.md#rule-selection-and-wording-validation).
+
+## Compare document retrieval on Windows
+
+Use the [MiniLM setup and PowerShell runtime](#evaluate-reranking-on-windows) above. The [document selector](../loan-user-agentic-python-service/evaluation/document_retrieval.py) shortlists up to three eligible manual editions before ranking their passages. This benchmark uses the full verified dense order from the small training index. The shortlist reduces the passages passed to MiniLM. It does not reduce the size of the Qdrant response.
+
+**Capture costs.** The two development sets reuse their existing rankings. The [new wording set](../loan-user-agentic-python-service/evaluation/document_validation.json) has its own cache at `var/rrf/document_validation/`. Only with separate approval, use `uv @runtime -m evaluation.compare_reranking --documents --validation --live` to populate missing entries. A full capture uses up to 15 Mistral embeddings and 15 read-only Qdrant searches. Check usage after interruptions.
+
+After capture, replay locally. The last command scores W2.7 on the same validation questions.
+
+```powershell
+uv --offline @runtime -m evaluation.compare_reranking --documents
+uv --offline @runtime -m evaluation.compare_reranking --documents --paraphrases
+uv --offline @runtime -m evaluation.compare_reranking --documents --validation
+uv --offline @runtime -m evaluation.compare_reranking --validation
+```
+
+Check `manuals` and `faq_targets` for selection, then `ranks` for the references that reached the top five. Compare `manuals_found` with `required_manuals` and `mean_recall_at_5` separately. The [results](WEEK2_EVALUATION_PLAN.md#document-retrieval-and-fresh-wording) explain why finding a manual alone is insufficient.
+
+### Compare passage selection on Windows
+
+All `--documents` runs now score W2.7.1 and [W2.7.2](../loan-user-agentic-python-service/evaluation/passage_selection.py) on one shared MiniLM ranking. Use the commands above to replay the three development sets. The original fields still describe W2.7.1. Compare `summary.mean_recall_at_5` with `summary.passages.mean_recall_at_5`. Inspect each case's `passages.added` and `passages.lost` to catch changes that cancel out in the total.
+
+The [fresh wording set](../loan-user-agentic-python-service/evaluation/passage_validation.json) has its own cache under `var/rrf/passage_validation/`. To fill missing entries only after separate approval, use `uv @runtime -m evaluation.compare_reranking --documents --passage-validation --live`. A full capture can use 15 Mistral embeddings and 15 read-only Qdrant searches. Both selectors share that capture. Check usage before resuming an interrupted run.
+
+After setup and capture, replay both selectors locally in PowerShell.
+
+```powershell
+$run = uv --offline @runtime -m evaluation.compare_reranking --documents --passage-validation | ConvertFrom-Json
+$run.summary
+$run.summary.passages
+$run.cases.'09'.passages
+```
+
+Check that `wording` is `passage_validation` and all replayed cases show zero `embedding_requests`. See the [paired results](WEEK2_EVALUATION_PLAN.md#passage-selection-within-the-same-manuals).

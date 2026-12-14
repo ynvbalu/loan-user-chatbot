@@ -1,5 +1,21 @@
 # Implementation progress
 
+## 2026-12-13 · W2.7.2 passage selection
+
+Extended the W2.7.1 evaluation on `feature/week2-document-retrieval`. [Compare selectors on Windows](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-passage-selection-on-windows) with identical candidate passages. The added step uses recovery headings, matching quantities, agreement between rankings and the opening of split examples. It adds no model calls or dependencies.
+
+**Results.** Recovered all seven earlier misses available within the shortlisted manuals. On 15 fresh phrasings [mean Recall@5](WEEK2_EVALUATION_PLAN.md#passage-selection-within-the-same-manuals) rose from 86.4% to 87.8%. No matched reference was lost across the four sets. Two fresh misses came from excluded manuals and four from passage selection. [D20](DECISION_LOG.md#d20--compare-passage-selection-with-a-fixed-shortlist) keeps chat integration on hold below 90%.
+
+**Verification.** The approved fresh capture used 15 Mistral embeddings, 358 reported tokens and 15 read-only searches. Replayed all 60 cases with external connections blocked. Verified identical shortlists and baseline IDs against saved JSON, plus identical fresh top-five IDs on replay. The first comparison script compared tuples to JSON arrays. Serializing both reports consistently resolved that assertion. All 287 Python tests passed under each simulated provider, including eight new passage tests. Skipped Spring, frontend, browser and live answer checks for this isolated experiment.
+
+## 2026-12-13 · W2.7.1 document retrieval
+
+Built on W2.7 commit `0644b8e` in [PR #30](https://github.com/ynvbalu/loan-user-chatbot/pull/30). [Compare manual selection on Windows](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-document-retrieval-on-windows) with the same reviewed index. Rule ranking keeps its original behavior unless the optional document experiment supplies a corroborated FAQ pointer.
+
+**Results.** [Mean Recall@5](WEEK2_EVALUATION_PLAN.md#document-retrieval-and-fresh-wording) reached 98.3% and 93.3% on the two cached development sets. The newly approved 15 questions used 15 Mistral embeddings, 341 tokens and 15 read-only searches. Their 84.8% result matched the depth-80 baseline replayed offline. The 90% goal remains unmet. [D19](DECISION_LOG.md#d19--evaluate-a-manual-shortlist-separately) keeps chat integration on hold.
+
+**Windows verification.** All 279 Python tests passed under each simulated provider with external connections blocked. Nine new tests cover profiles, edition scope, duplicate votes, FAQ safeguards, restricted ranking, cache separation and metrics. Skipped Java, frontend, browser and live chat tests for this evaluation-only change. No new dependencies, chatbot changes or index writes.
+
 ## 2026-12-13 · W2.7 rule selection and wording validation
 
 [Rule selection](WEEK2_EVALUATION_PLAN.md#rule-selection-and-wording-validation) uses reviewed section roles and cross-references to prioritize rules and retain examples. At depth 40 the original 15 questions improved from 75.1% to 93.3% mean Recall@5. The initial selector reached only 73.7% on 15 new phrasings. After reviewing split sections and example selection, local replay reached 85.0% on that second set. At depth 80 the final scores were 98.3% and 86.7%. Both sets now inform development. [D18](DECISION_LOG.md#d18--require-fresh-wording-checks-before-integration) keeps chatbot integration on hold.

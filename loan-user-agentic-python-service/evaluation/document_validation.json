@@ -1,0 +1,17 @@
+{
+  "01": "How does chat decide whether I can hand a loan portfolio to a different employee, including any approvals?",
+  "02": "Can I accept a proposed loan reassignment after exactly five minutes have passed?",
+  "03": "Would chat let me reassign only the file with loan ID 42 and leave everything else alone?",
+  "04": "Who's meant to handle an absent coworker's caseload, and how do we arrange that coverage?",
+  "05": "Point me to the section of LOAN-POL-001 that sets the prerequisites for changing owners.",
+  "08": "Before the December 1 update, which desk took questions about covering a portfolio?",
+  "09": "What's different about chat reassignment and using the API to transfer a list of loan IDs?",
+  "10": "My confirmation went through but the chatbot's answer disappeared. What should I check before trying the transfer again?",
+  "16": "At the $350,000 mark, what level of reviewer does a standard-risk loan need?",
+  "17": "What review level applies to a standard-risk loan for one dollar above $350,000?",
+  "20": "If my home loan paperwork is complete, how soon should the first review happen under the current policy?",
+  "23": "When is a home loan application considered complete enough to start the review clock?",
+  "24": "Can a senior loan officer take on two more cases with 29 loans already active?",
+  "25": "Does LOAD-010 leave space for two additional files for a loan officer with 18 active assignments?",
+  "28": "Can a screen capture for a product demo include a real client's data?"
+}

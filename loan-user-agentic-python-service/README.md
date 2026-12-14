@@ -18,6 +18,10 @@ Try [hybrid search](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-hybrid-search-o
 
 The optional [local reranking benchmark](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-reranking-on-windows) compares fusion, MiniLM and rule selection at three depths. [Replay the paraphrases separately](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-rule-selection-and-fresh-wording) to check wording sensitivity. Model files and saved rankings stay under ignored `var`. The experiment leaves application startup unchanged.
 
+Use [document retrieval](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-document-retrieval-on-windows) to compare a three-manual shortlist on the same cached rankings. The `--validation` option selects a separate set of synthetic questions. The chatbot still uses its existing tools.
+
+With `--documents`, [compare passage selection](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-passage-selection-on-windows) on the same candidate passages. Use `--passage-validation` for the W2.7.2 wording set. The extra ranking step runs locally.
+
 ## How one question becomes an answer
 
 1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.

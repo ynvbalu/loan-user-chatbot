@@ -14,6 +14,8 @@ Use this page for ideas worth revisiting. An idea here carries no approval to bu
 
 ## 2026-12-13 · Ideas to test
 
+The [passage selection experiment](WEEK2_EVALUATION_PLAN.md#passage-selection-within-the-same-manuals) separated confirmation from recovery on the earlier misses. Would comparing each manual's relevance with the leading passage prevent unrelated procedures from displacing evidence? Can numeric matching distinguish a starting workload from a projected total?
+
 | Idea | Smallest useful experiment | When to decide |
 | --- | --- | --- |
 | Ground answers in the project's own operating guide | Choose a rule about reassignment, its exception and a question the guide cannot answer. Label evidence before building retrieval. | First Week 2 discussion |
