@@ -35,15 +35,20 @@ _BEFORE_REVISION = re.compile(
 
 
 def _generate(question: str, report: dict, system: str, model, budget) -> dict:
+    candidates = [hit for hit in report["results"] if hit["score"] >= MIN_SCORE]
+    return _answer_from_passages(question, report["as_of"], candidates, system, model, budget)
+
+
+def _answer_from_passages(question: str, as_of: str, candidates: list[dict], system: str, model, budget) -> dict:
+    """Generate from already scoped and ranked passages. Evaluation can hold these fixed."""
     from src.core.context import ContextLimitExceeded, serialize
 
-    candidates = [hit for hit in report["results"] if hit["score"] >= MIN_SCORE]
     if not candidates:
         return abstain("weak_or_missing_evidence")
     # Resolve a relative date only inside the already authorized search scope.
     revision = _BEFORE_REVISION.search(question)
     if revision:
-        boundary = date.fromisoformat(report["as_of"]) + timedelta(days=1)
+        boundary = date.fromisoformat(as_of) + timedelta(days=1)
         month, day, year = revision.groups()
         if (boundary.strftime("%B").lower() != month.lower() or boundary.day != int(day)
                 or (year and boundary.year != int(year))):
@@ -63,7 +68,7 @@ def _generate(question: str, report: dict, system: str, model, budget) -> dict:
     evidence = {}
     messages = []
     rows = []
-    instructions = SystemMessage(content=system.format(as_of=report["as_of"]))
+    instructions = SystemMessage(content=system.format(as_of=as_of))
     for label, hit in available.items():
         row = {"source": label, **{key: hit[key] for key in (
             "document_id", "title", "version", "effective_from", "effective_until",
@@ -103,16 +108,18 @@ def _generate(question: str, report: dict, system: str, model, budget) -> dict:
             result = direct_quote
         cited = {citation["document_id"] for citation in result["citations"]}
         if result["status"] == "answered" and not required.issubset(cited):
-            result = abstain("missing_support")
+            result = abstain("missing_support", detail="required_document_uncited")
     return {
         **result, "passages_sent": len(evidence), "chat_requests": 1,
         "chat_tokens": (reply.usage_metadata or {}).get("total_tokens"),
     }
 
 
-def run(question: str, *, as_of: str | None = None, live: bool = False, filters: Filters = Filters()) -> dict:
+def run(question: str, *, as_of: str | None = None, live: bool = False, filters: Filters = Filters(),
+        prompt_version: str | None = None) -> dict:
     """Keep previews offline. Optional filter extraction precedes answer generation."""
-    system = load_rag_prompt(PROMPT_VERSION)
+    version = PROMPT_VERSION if prompt_version is None else prompt_version
+    system = load_rag_prompt(version)
     if live:
         model, budget = _client()
     retrieved = search.run(question, as_of=as_of, live=live, filters=filters)
@@ -120,7 +127,7 @@ def run(question: str, *, as_of: str | None = None, live: bool = False, filters:
     report = {
         "status": "preview", "as_of": retrieved["as_of"], "eligible": retrieved["eligible"],
         "scope_size": retrieved["scope_size"], "filters": retrieved["filters"],
-        "prompt_version": PROMPT_VERSION, "embedding_model": retrieved["model"],
+        "prompt_version": version, "embedding_model": retrieved["model"],
         "embedding_prompt_tokens": retrieved["prompt_tokens"],
         "embedding_requests": retrieved["requests_to_mistral"],
         "chat_requests": 0, "chat_tokens": None, "passages_sent": 0,
@@ -134,12 +141,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("question", help="Use only synthetic policy questions")
     parser.add_argument("--as-of", help="Policy date YYYY-MM-DD, defaults to the library reference date")
+    parser.add_argument("--prompt-version", choices=("v2", "v3"), default=PROMPT_VERSION,
+                        help="Select the standalone answer prompt (default: %(default)s)")
     add_arguments(parser)
     parser.add_argument("--live", action="store_true", help="Use embedding and chat credits for one question")
     args = parser.parse_args()
     logging.getLogger("pypdf").setLevel(logging.CRITICAL)
     try:
-        print(json.dumps(run(args.question, as_of=args.as_of, live=args.live, filters=from_args(args)), indent=2))
+        report = run(args.question, as_of=args.as_of, live=args.live, filters=from_args(args),
+                     prompt_version=args.prompt_version)
+        print(json.dumps(report, indent=2))
     except (IngestionError, ChunkingError, EmbeddingError, VectorStoreError, PromptConfigError, AnswerError) as exc:
         print(f"Policy answer unavailable. {exc}.", file=sys.stderr)
         return 1

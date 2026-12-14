@@ -2,6 +2,10 @@
 
 Use this page for ideas worth revisiting. An idea here carries no approval to build it. Move decisions to the [decision log](DECISION_LOG.md) and results to [progress](IMPLEMENTATION_PROGRESS.md).
 
+## 2026-12-13 · How can answers preserve conditions?
+
+[W2.7.4](WEEK2_EVALUATION_PLAN.md#w274-prompt-comparison) found an exact quote paired with a wrong interpretation of an optional check. Could selecting a whole rule with its conditions before summarizing reduce errors? Compare that approach with quoting the rule directly. Include optional flags, empty lists, limits and cases where no rule is available.
+
 ## 2026-12-13 · What Week 1 taught us
 
 | Observation | Design question for Week 2 |

@@ -20,10 +20,11 @@ class Draft(BaseModel):
     claims: list[Claim] = Field(max_length=5)
 
 
-def abstain(reason: str) -> dict:
+def abstain(reason: str, *, detail: str | None = None) -> dict:
     return {
         "status": "insufficient_evidence",
         "reason": reason,
+        **({"failure_detail": detail} if detail else {}),
         "answer": "I couldn't verify a complete answer from the available policy passages.",
         "citations": [],
     }
@@ -134,7 +135,7 @@ def resolve(content: str, evidence: dict[str, dict]) -> dict:
     except (ValueError, RecursionError):
         return abstain("invalid_response")
     if not draft.claims:
-        return abstain("missing_support")
+        return abstain("missing_support", detail="empty_claims")
 
     sentences = []
     citations = []
@@ -142,10 +143,15 @@ def resolve(content: str, evidence: dict[str, dict]) -> dict:
         passage = evidence.get(claim.source)
         statement = _normalized(claim.statement)
         quote = _normalized(claim.quote)
-        if (passage is None or _INLINE_REFERENCE.search(statement)
-                or len(quote) < 12 or quote not in _normalized(passage["text"])
-                or not set(_NUMBER.findall(statement)) <= set(_NUMBER.findall(quote))):
-            return abstain("invalid_citation")
+        # Only report fixed codes. Never return an unverified claim or provider text.
+        if passage is None:
+            return abstain("invalid_citation", detail="unknown_source")
+        if _INLINE_REFERENCE.search(statement):
+            return abstain("invalid_citation", detail="inline_reference")
+        if len(quote) < 12 or quote not in _normalized(passage["text"]):
+            return abstain("invalid_citation", detail="quote_mismatch")
+        if not set(_NUMBER.findall(statement)) <= set(_NUMBER.findall(quote)):
+            return abstain("invalid_citation", detail="unsupported_number")
         sentences.append(f"{statement} [{index}]")
         citations.append(_citation(passage, claim.source, index, quote))
     return {"status": "answered", "method": "generated", "answer": " ".join(sentences), "citations": citations}
