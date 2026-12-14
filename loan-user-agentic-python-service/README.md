@@ -22,6 +22,8 @@ Use [document retrieval](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-document-r
 
 With `--documents`, [compare passage selection](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-passage-selection-on-windows) on the same candidate passages. Use `--passage-validation` for the W2.7.2 wording set. The extra ranking step runs locally.
 
+Use [the W2.7.3 accuracy check](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-retrieval-accuracy-on-windows) with `--documents --accuracy-validation` to compare reviewed references, workload context and manual selection against the previous ranking on fresh wording.
+
 ## How one question becomes an answer
 
 1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.

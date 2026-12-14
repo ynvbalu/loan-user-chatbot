@@ -27,7 +27,8 @@ def _priority(hit: dict) -> tuple:
 
 
 def prioritize(ranked: list[dict], sources: dict[tuple[str, str], Source],
-               openings: set[str], *, directory: tuple[str, str] | None = None) -> list[dict]:
+               openings: set[str], *, directory: tuple[str, str] | None = None,
+               preferred: tuple[str, str] | None = None) -> list[dict]:
     """Reorder only already permitted candidates. Never follow a link outside the pool."""
     def source_key(hit):
         return hit["document_id"], hit["version"]
@@ -40,6 +41,8 @@ def prioritize(ranked: list[dict], sources: dict[tuple[str, str], Source],
         return ranked
 
     lead = rules[0]
+    if preferred is not None:
+        lead = next((h for h in rules if source_key(h) == preferred and h["rank"] <= TOP_K), lead)
     if _priority(lead)[0] > TOP_K:
         # Only a corroborated FAQ pointer can supply a missing lead. Use the
         # best actual rule from that edition without altering retrieval scores.

@@ -302,6 +302,34 @@ Recall averages the fraction of required evidence found for each question. The c
 
 **Usage.** The fresh run used 15 Mistral embeddings, 358 reported tokens and 15 read-only Qdrant searches. The local selection step added a median 0.108 ms in that run. The two selectors shared all provider calls. No chat generation or business writes. Use a new independent set to evaluate changes informed by these failures.
 
+## Retrieval accuracy on unseen wording
+
+**2026-12-13 · W2.7.3.** The [Windows experiment](WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-retrieval-accuracy-on-windows) compared the W2.7.2 baseline at `7d326f5` with one more selection pass. Both scored **88.7% mean Recall@5** on the [new 15 questions](../loan-user-agentic-python-service/evaluation/accuracy_validation.json). Both found the same 34 of 37 references. The goal is 90% averaged by question. Dividing total references found by 37 would use a different weighting.
+
+**Method.** Keep the initial shortlist and MiniLM ranking fixed. When keyword and MiniLM results agree on the leading manual, the selector can reconsider a competing rule from a manual absent from MiniLM's first five. When comparing examples in one edition, distinguish a starting workload from a projected total. Allow one additional rule from the verified dated scope through a reviewed reference with an exact document mention. Recovery links require matching recovery language and a reciprocal reference for reverse lookup. Skip ambiguous editions. The scorer records additional editions outside the initial shortlist separately.
+
+**Development checks.** The four inspected sets influenced the rules. We froze them before the fresh run. The sets share 15 intents, dates and evidence labels. This measures wording sensitivity within those intents only.
+
+| Wording set | W2.7.2 | W2.7.3 | Required references found after selection | Added / lost |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 100.0% | 100.0% | 37/37 | 0 / 0 |
+| Paraphrases | 96.7% | 96.7% | 36/37 | 0 / 0 |
+| Document validation | 96.7% | 100.0% | 37/37 | 1 / 0 |
+| Passage validation | 87.8% | 100.0% | 37/37 | 6 / 0 |
+| Fresh accuracy validation | 88.7% | 88.7% | 34/37 | 0 / 0 |
+
+On the earlier passage set, reviewed links recovered the excluded eligibility and recovery rules in 04 and 10 and the missing-items rule in 23. Starting workload disambiguation recovered the example in 24. In 28, agreement on the training manual recovered two evidence-handling rules.
+
+**Fresh failures.** Twelve questions had complete recall. The other three illustrate why aggregate evidence counts can be misleading.
+
+| Case | Evidence found | Finding |
+| --- | ---: | --- |
+| 03 · Transfer a single loan | 1/2 | The shortlist excluded the chat reassignment manual. The selected API guidance did not supply a qualifying link. |
+| 09 · Compare chat and manual transfers | 4/5 | Both manuals were eligible and shortlisted. All five final passages came from the API guide. |
+| 20 · Home loan review deadline | 0/1 | Revision history and examples displaced the operative review target table. |
+
+The fresh run used 15 Mistral embeddings, 344 reported tokens and 15 read-only Qdrant searches. No extra provider calls were needed for refinement. Median additional selection time was 0.279 ms in that run. [D21](DECISION_LOG.md#d21--retain-the-baseline-pending-independent-improvement) records the decision to keep this experimental.
+
 ## Compare one variable at a time
 
 1. Freeze the corpus revision, question set, reference labels, user scope and sample records. Use additional development questions for tuning. If report cases influenced tuning, disclose it.

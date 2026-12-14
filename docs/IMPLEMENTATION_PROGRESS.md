@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-13 · W2.7.3 retrieval accuracy
+
+Started from merged [PR #31](https://github.com/ynvbalu/loan-user-chatbot/pull/31) at `7d326f5`. Added an optional comparison of reviewed links, workload context and ranking agreement. [Replay instructions](WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-retrieval-accuracy-on-windows) cover the separate wording cache and paired metrics.
+
+**Evidence.** Recovered all six previous passage-validation misses. On 15 fresh phrasings, both versions reached [88.7% mean Recall@5](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording). Three questions still lack required evidence. [D21](DECISION_LOG.md#d21--retain-the-baseline-pending-independent-improvement) keeps the chatbot unchanged.
+
+**Verification.** The approved capture used 15 Mistral embeddings, 344 reported tokens and 15 read-only searches. Replayed all 75 cases with external connections blocked. Verified identical initial shortlists and baseline rankings and reproduced the new selection on the fresh set. No matched reference was lost. All 295 Python tests passed under each simulated provider on Windows. Eight additional tests cover scope, links, counts, manual preference and offline validation. Skipped frontend, Spring, browser and live chat checks for the evaluation-only change.
+
 ## 2026-12-13 · W2.7.2 passage selection
 
 Extended the W2.7.1 evaluation on `feature/week2-document-retrieval`. [Compare selectors on Windows](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-passage-selection-on-windows) with identical candidate passages. The added step uses recovery headings, matching quantities, agreement between rankings and the opening of split examples. It adds no model calls or dependencies.

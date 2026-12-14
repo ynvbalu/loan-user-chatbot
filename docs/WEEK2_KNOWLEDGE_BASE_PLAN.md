@@ -393,3 +393,20 @@ $run.cases.'09'.passages
 ```
 
 Check that `wording` is `passage_validation` and all replayed cases show zero `embedding_requests`. See the [paired results](WEEK2_EVALUATION_PLAN.md#passage-selection-within-the-same-manuals).
+
+### Evaluate retrieval accuracy on Windows
+
+Use the [PowerShell runtime](#evaluate-reranking-on-windows) above. The `--documents` comparison also reports [W2.7.3](../loan-user-agentic-python-service/evaluation/retrieval_accuracy.py) under `refined`. Both versions start from the same dated candidates. W2.7.3 can follow one reviewed link into the eligible collection. `additional_editions` identifies any edition outside the initial shortlist.
+
+The [new wording set](../loan-user-agentic-python-service/evaluation/accuracy_validation.json) uses a separate cache under `var/rrf/accuracy_validation/`. Only after approval, run `uv @runtime -m evaluation.compare_reranking --documents --accuracy-validation --live` to fill missing rankings. A full capture uses up to 15 Mistral embeddings and 15 read-only Qdrant searches. Check usage before resuming an interrupted capture.
+
+Replay locally after setup and capture.
+
+```powershell
+$run = uv --offline @runtime -m evaluation.compare_reranking --documents --accuracy-validation | ConvertFrom-Json
+$run.summary.passages
+$run.summary.refined
+$run.cases.'20'.refined
+```
+
+Compare `mean_recall_at_5` and check `refined.added` and `refined.lost` for changes relative to W2.7.2. See the [accuracy results](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording).
