@@ -267,10 +267,12 @@ After all filters, the [rewriter](../loan-user-agentic-python-service/src/rag/qu
 | `expanded` | Embed the original text with the selected local terms. |
 | `keep` | Embed the original question unchanged. |
 | `clarify` | Return a clarification before embedding, vector search or answer generation. |
-| `invalid_choice`, `context_limit`, `embedding_limit` | Retain the original search without truncating any user constraints. |
+| `invalid_choice`, `context_limit`, `embedding_limit` | If the turn is active, search the original question with all constraints intact. |
 | `empty_scope` | No eligible passages. Skip the model and search. |
 
 Check `rewrite.requests` and `rewrite.tokens` separately from embedding, filter and answer usage. A failed provider request stops the lookup without a retry. A valid heading can still steer the search poorly. Compare the actual evidence against the [evaluation plan](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks).
+
+**Chat timeouts.** A worker can still be running when the HTTP turn closes. The service checks the turn before falling back on an oversized prompt, starting retrieval, calling the embedding provider and issuing each vector query. A request already sent to a provider may still consume credits. Standalone commands have no chat turn deadline and retain their existing network timeouts.
 
 ## Ask a policy question on Windows
 

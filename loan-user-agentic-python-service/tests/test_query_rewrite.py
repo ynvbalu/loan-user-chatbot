@@ -12,6 +12,7 @@ from src.core.prompt_loader import load_rewrite_prompt
 from src.rag import chat, query_rewrite, retriever, search
 
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline", "MISTRAL_API_KEY": "offline"}):
+    from src.core import backend_client as backend
     from src.core.context import PromptBudget
 
 
@@ -87,6 +88,13 @@ class RewriteTests(unittest.TestCase):
                 self.decide(AIMessage(content='{"choice":[1]}'))
         self.model.invoke.assert_called_once()
 
+    def test_expired_context_overflow_cannot_fall_back_to_the_original(self):
+        self.budget = PromptBudget(1, len)
+        self.addCleanup(backend.deadline.reset, backend.deadline.set(backend.Deadline(0)))
+        with self.assertRaises(TimeoutError):
+            self.decide(AIMessage(content='{"choice":"keep"}'))
+        self.model.invoke.assert_not_called()
+
 
 class RetrievalTests(unittest.TestCase):
     def setUp(self):
@@ -137,6 +145,18 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual((result["embedding_requests"], result["chat_requests"]), (0, 0))
         self.assertFalse(result["citations"])
         self.model.invoke.assert_called_once()
+        self.rank.assert_not_called()
+
+    def test_closure_after_rewrite_prevents_dense_retrieval(self):
+        limit = backend.Deadline(float("inf"))
+        self.addCleanup(backend.deadline.reset, backend.deadline.set(limit))
+
+        def closing_rewriter(question, when, headings):
+            limit.closed = True
+            return question, {"status": "keep"}
+
+        with self.assertRaises(TimeoutError):
+            search.run(self.question, live=True, rewriter=closing_rewriter)
         self.rank.assert_not_called()
 
     def test_unavailable_chat_stops_once_with_a_safe_error(self):

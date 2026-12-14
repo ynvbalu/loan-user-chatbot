@@ -4,11 +4,12 @@ import json
 import math
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import httpx
 
-from src.rag import hybrid_search, search
+from src.core.turn_deadline import Deadline, deadline
+from src.rag import hybrid_search, query_rewrite, search
 from src.rag.indexing import policy_points
 from src.rag.metadata_filters import FilterError, Filters
 from src.rag.mistral_embeddings import DIMENSIONS, MODEL, EmbeddingError
@@ -105,6 +106,56 @@ class PolicySearchTest(unittest.TestCase):
         return search.run(self.question, live=live, as_of=when,
                           qdrant_transport=httpx.MockTransport(self.qdrant),
                           mistral_transport=httpx.MockTransport(self.mistral))
+
+    def test_budget_fallback_only_embeds_for_an_active_turn(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "offline"}):
+            from src.core.context import PromptBudget
+
+        model = Mock()
+        rewriter = query_rewrite.bind(model, PromptBudget(1, len))
+
+        def lookup():
+            return search.run(self.question, live=True, rewriter=rewriter,
+                              qdrant_transport=httpx.MockTransport(self.qdrant),
+                              mistral_transport=httpx.MockTransport(self.mistral))
+
+        limit = Deadline(0)
+        self.addCleanup(deadline.reset, deadline.set(limit))
+        with self.assertRaises(TimeoutError):
+            lookup()
+        self.assertEqual(self.calls, [])
+        limit.expires = float("inf")
+        self.assertEqual(lookup()["rewrite"]["status"], "context_limit")
+        self.assertEqual(self.calls, ["inspect", "embed", "query"])
+        model.invoke.assert_not_called()
+
+    def test_closure_during_collection_check_prevents_embedding(self):
+        limit = Deadline(float("inf"))
+        self.addCleanup(deadline.reset, deadline.set(limit))
+
+        def inspect(request):
+            response = self.qdrant(request)
+            limit.closed = True
+            return response
+
+        with self.assertRaises(TimeoutError):
+            search.run(self.question, live=True, qdrant_transport=httpx.MockTransport(inspect),
+                       mistral_transport=httpx.MockTransport(self.mistral))
+        self.assertEqual(self.calls, ["inspect"])
+
+    def test_closure_during_embedding_prevents_vector_query(self):
+        limit = Deadline(float("inf"))
+        self.addCleanup(deadline.reset, deadline.set(limit))
+
+        def embed(request):
+            response = self.mistral(request)
+            limit.closed = True
+            return response
+
+        with self.assertRaises(TimeoutError):
+            search.run(self.question, live=True, qdrant_transport=httpx.MockTransport(self.qdrant),
+                       mistral_transport=httpx.MockTransport(embed))
+        self.assertEqual(self.calls, ["inspect", "embed"])
 
     def test_current_filters_before_ranking_and_joins_local_passages(self):
         result = self.execute()

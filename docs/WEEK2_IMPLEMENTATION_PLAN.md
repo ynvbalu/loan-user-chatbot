@@ -98,6 +98,8 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 
 ## W2.10.3 Query rewriting
 
+**PR #37 deadline check.** Recheck the shared turn deadline when the rewrite prompt overflows, before dense retrieval and immediately before embedding. Keep standalone search usable without chat credentials. Simulate an already expired turn and one closed during collection inspection. Both must skip embedding and vector search. Verify an active turn still searches the original question once.
+
 **Goal.** A short question such as “Senior officer work load?” can be searched with the policy title and heading “Employee workload limits” and “Capacity by role”. An unspecified limit may need clarification. The model chooses among the dated library's headings, keeping domain-specific wording out of Python.
 
 **Scope.** Add a versioned prompt in `src/prompts/rag/v1/rewrite.txt`, load it through `src/core/prompt_loader.py` and validate choices in `src/rag/query_rewrite.py`. Apply it through `src/rag/search.py` after all filters. Carry only the decision and usage into `src/rag/retriever.py`. Keep policy chat opt-in through `src/config/settings.py` and `src/core/policy_tool.py`. The existing copied-text lookup, participant checks, answer prompts and default v2 stay intact.

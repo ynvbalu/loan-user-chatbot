@@ -18,6 +18,8 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 ### Where to resume
 
+**W2.10.3 review follow-up.** A prompt that exceeds the rewrite budget may fall back to the original question only while its turn is active. Require zero embedding requests if the turn has expired, including during the Qdrant collection check.
+
 1. Use `v1.0.0` as the Week 1 regression baseline. Keep the existing Windows setup working.
 2. Keep the [historical and current desk checks](WEEK2_EVALUATION_PLAN.md#historical-answer-recheck) in the regression set. Measure generated answers and direct quotations separately.
 3. Keep [structured evidence](WEEK2_IMPLEMENTATION_PLAN.md#w2102-structured-evidence) opt-in. The [live v5 comparison](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) found 19/20 supported claims and 6/10 complete answers. Track missing qualifications and ambiguous requests separately from table display.

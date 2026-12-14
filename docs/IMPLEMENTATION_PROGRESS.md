@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-14 · W2.10.3 deadline regression
+
+**[PR #37](https://github.com/ynvbalu/loan-user-chatbot/pull/37) review.** Reproduced on `d0f277d`. An expired turn with an oversized heading catalog still reached one simulated embedding and one vector query. Closing a turn during collection inspection produced the same calls. Four new tests failed before the fix.
+
+Moved the existing shared deadline into [a module independent of chat settings](../loan-user-agentic-python-service/src/core/turn_deadline.py). Check it when the rewrite prompt overflows, before retrieval, immediately before embedding and before each vector query. A live turn can still search the original question once when the catalog is too large. An embedding already sent may still incur a charge. See [timeout behavior](WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows).
+
+**Windows verification.** All 360 Python tests passed under each simulated provider with external connections blocked. The [five new checks](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks) cover both reproductions, active fallback, cancellation after rewriting and cancellation during embedding. A separate FastAPI check expired the turn after loading the local catalog with a one-unit prompt budget. It returned `TIMEOUT` with zero ranking, embedding or model calls. Verified standalone search with chat settings unavailable. No live provider or database requests, app restarts or changes to credentials.
+
+All 27 Playwright tests passed on the isolated stack with scripted Mistral responses. The browser harness disables live policy retrieval. The Python and FastAPI tests exercise the timeout itself. Skipped separate Java unit tests, frontend lint and production build for this Python-only change.
+
 ## 2026-12-14 · W2.10.3 query rewriting
 
 Started from local W2.10.2 commit `53f6bc3`. [Optional query rewriting](../loan-user-agentic-python-service/README.md#optional-policy-query-rewriting) lets the chat model select up to two headings after date and metadata filters. Only the embedding input gains those terms. The original question goes to answer generation. An ambiguous request can return for clarification before an embedding or Qdrant search. [D28](DECISION_LOG.md#d28--expand-the-search-from-scoped-headings) keeps this independent of tool routing, approval handling and the default v2 answer prompt. No changes to the local credentials, running applications or index.

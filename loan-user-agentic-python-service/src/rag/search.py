@@ -11,6 +11,7 @@ from datetime import date
 import httpx
 
 from src.core.prompt_loader import PromptConfigError
+from src.core.turn_deadline import remaining
 
 from . import chat, query_rewrite
 from .chunking import ChunkingError
@@ -80,6 +81,7 @@ def passage(chunk: dict) -> dict:
 def _rank(store: SearchStore, vector: list[float], allowed: dict[str, VectorPoint],
           chunks: dict[str, dict], limit: int) -> list[dict]:
     direction = unit_direction(vector)
+    remaining()
     hits = store.search(vector, list(allowed), limit)
     if len(hits) != min(limit, len(allowed)):
         raise VectorStoreError("Incomplete search results. Verify the policy index")
@@ -111,7 +113,10 @@ def dense_rankings(question: str, scope: SearchScope, groups: dict[str, dict[str
         if info.points is not None and info.points < scope.collection_size:
             raise VectorStoreError("Policy collection appears incomplete. Verify the index")
         with httpx.Client(transport=mistral_transport, trust_env=False) as client:
-            batch = embed_batch(client, embedding_key(), [question.strip()])
+            key = embedding_key()
+            # The turn may have closed during collection inspection or client setup.
+            remaining()
+            batch = embed_batch(client, key, [question.strip()])
         if batch.model != scope.model:
             raise EmbeddingError("Query and policy embedding models differ")
         rankings = {name: _rank(store, batch.vectors[0], allowed, scope.chunks, limit)
@@ -152,6 +157,7 @@ def run_variants(question: str, variants: dict[str, Filters], *, as_of: str | No
         if question is None:
             return report
 
+    remaining()
     rankings, tokens = dense_rankings(question, scope, groups, TOP_K, mistral_transport=mistral_transport,
                                      qdrant_transport=qdrant_transport)
     report.update(requests_to_mistral=1, prompt_tokens=tokens)

@@ -71,6 +71,7 @@ def rewrite(question: str, when: str, headings: Iterable[tuple[str, str]], *,
     try:
         budget.remaining_tokens(messages)
     except ContextLimitExceeded:
+        remaining()
         return question, {**details, "status": "context_limit"}
 
     remaining()
