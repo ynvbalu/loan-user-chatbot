@@ -14,6 +14,10 @@ Preview [standalone cited answers](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#ask-a-po
 
 For [metadata filtering](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#filter-policy-search-on-windows), add `--document-id LOAN-POL-001 --version 2.0 --department "Loan Operations"` to either command. Keep `--as-of` explicit for historical dates. The optional `--infer-filters --live` can make one extra chat call to extract named constraints. Preview the three-case comparison with `.\.venv\Scripts\python.exe -m evaluation.compare_filters`.
 
+Try [hybrid search](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-hybrid-search-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.hybrid_search "Which rules apply under LOAD-010?"`. The default runs local BM25 against the verified corpus. Add `--live` for one Mistral embedding, one Qdrant search and LangChain rank fusion. See the [15-question comparison](../docs/WEEK2_EVALUATION_PLAN.md#hybrid-retrieval-comparison) before choosing a ranking method.
+
+The optional [local reranking benchmark](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-reranking-on-windows) compares fusion, MiniLM and rule selection at three depths. [Replay the paraphrases separately](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-rule-selection-and-fresh-wording) to check wording sensitivity. Model files and saved rankings stay under ignored `var`. The experiment leaves application startup unchanged.
+
 ## How one question becomes an answer
 
 1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.

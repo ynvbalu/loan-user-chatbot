@@ -86,6 +86,26 @@ Lowering the score floor would add unrelated material. Retrying chat would add c
 
 The [comparison](WEEK2_EVALUATION_PLAN.md#metadata-filter-comparison) showed smaller candidate pools with unchanged recall on three cases. Exact filters suit a named source lookup but can exclude supporting documents. Keep the unfiltered baseline available and measure soft ranking preferences in a later comparison before considering automatic use.
 
+## D16 · Compare rank fusion independently of answer generation
+
+**Adopted for W2.7 · 2026-12-13.** Reuse the verified Mistral and Qdrant path, with one read-only search per question. Build a small local keyword index after policy filtering. This avoids collection migration and keeps passage bodies local during ranking. The in-memory rebuild is appropriate for this training corpus. Measure index reuse and latency before scaling it.
+
+Use `rank-bm25` 0.2.2 with `BM25Plus`, delta zero, so nonmatches receive zero and IDF remains positive in small filtered scopes. Use LangChain Classic's `EnsembleRetriever` for equal-weight reciprocal rank fusion with constant 60. Pass only cached chunk IDs for fusion. Distinct revisions can contain identical text. A shared chunk counts once.
+
+In the [15-case comparison](WEEK2_EVALUATION_PLAN.md#hybrid-retrieval-comparison), fusion improved mean Recall@5 by 3.9 percentage points but dropped a relevant passage in case 04. Keep this opt-in until the evidence gate for fused results and missing candidates are evaluated. Defer an additional reranking model to a separate experiment.
+
+## D17 · Keep reranking experimental
+
+**Evaluated · 2026-12-13.** The [depth experiment](WEEK2_EVALUATION_PLAN.md#candidate-depth-and-reranking) recovered all missing evidence at depth 80. MiniLM placed the same 25 of 37 anchors in the top five at depths 40 and 80. Use depth 40 as the comparison point for further experiments. Keep the existing dense answer path. A larger pool alone does not resolve evidence selection, and neither fusion ranks nor MiniLM scores have a calibrated abstention rule.
+
+Before W2.8, test how to prioritize rules when examples occupy multiple slots. Validate on fresh questions as well as the inspected cases. Require 90% mean Recall@5 and review failure cases before choosing an integration strategy.
+
+## D18 · Require fresh wording checks before integration
+
+**Experimental · 2026-12-13.** [Rule selection](WEEK2_EVALUATION_PLAN.md#rule-selection-and-wording-validation) adds structure to the MiniLM results without another model call. It keeps rule sections, reviewed links and examples inside the eligible candidate pool. The manual layout supplies useful context but can also promote a weak match. The rule selector depends on the Riverglass template.
+
+The original 15 questions cleared 90% mean Recall@5. The first independent wording check reached only 73.7% at depth 40 and 75.3% at 80. Both sets now inform development. Keep integration on hold. Check a fresh set after improving source selection, review weak matches and verify missing-evidence behavior before using the ranking for answers.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.

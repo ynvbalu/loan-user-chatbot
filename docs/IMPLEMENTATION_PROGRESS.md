@@ -1,5 +1,31 @@
 # Implementation progress
 
+## 2026-12-13 · W2.7 rule selection and wording validation
+
+[Rule selection](WEEK2_EVALUATION_PLAN.md#rule-selection-and-wording-validation) uses reviewed section roles and cross-references to prioritize rules and retain examples. At depth 40 the original 15 questions improved from 75.1% to 93.3% mean Recall@5. The initial selector reached only 73.7% on 15 new phrasings. After reviewing split sections and example selection, local replay reached 85.0% on that second set. At depth 80 the final scores were 98.3% and 86.7%. Both sets now inform development. [D18](DECISION_LOG.md#d18--require-fresh-wording-checks-before-integration) keeps chatbot integration on hold.
+
+**Live and local checks.** The approved paraphrases used 15 Mistral embeddings, 315 reported tokens and 15 read-only Qdrant searches. [Offline replays](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-rule-selection-and-fresh-wording) reused those results and the original rankings. At depths 40 and 80 every required anchor in the MiniLM top five survived final rule selection. No answer generation or index writes. Ambiguous coverage wording still promotes an unrelated rule.
+
+**Windows tests.** All 270 Python tests passed under each simulated provider with external connections blocked. Nine additional tests cover selection, examples, cross-references, cache separation and scope. Skipped frontend, Java, browser and live chat checks for this isolated benchmark.
+
+## 2026-12-13 · W2.7 candidate depth and local reranking
+
+Added a [replayable Windows evaluation](WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-reranking-on-windows) of MiniLM against rank fusion. The original search depth stays at 20. The optional CPU packages, model files and cached rankings stay outside the application. The chatbot and cited answers are unchanged.
+
+**Live capture.** The approved 15 synthetic questions used 15 Mistral embeddings, 241 reported tokens and 15 read-only Qdrant searches. All six previously missing evidence references were present at dense ranks 21–73. No chat calls or database writes.
+
+**Local checks.** Two replays produced identical top-five IDs and ranks. [Mean Recall@5](WEEK2_EVALUATION_PLAN.md#candidate-depth-and-reranking) rose from 62.9% to 75.1% at depths 40 and 80 with MiniLM. Case 04 still missed both rules. [D17](DECISION_LOG.md#d17--keep-reranking-experimental) defers integration while selection falls short of 90%.
+
+All 261 Python tests passed on Windows with each simulated provider and external connections blocked. Seven new tests cover ranking, invalid scores, coverage, macro averaging and safe cache replay. Skipped Spring, frontend, browser and live answer tests for the standalone evaluation. The remaining 15 questions and generalization to new wording are unverified.
+
+## 2026-12-13 · W2.7 hybrid retrieval comparison
+
+Started from the [W2.6 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/29) at `8e5c239`. Added [standalone BM25 and LangChain rank fusion](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-hybrid-search-on-windows). Reused the verified date, visibility and metadata scope for both methods. Updated Python requirements and Poetry lock. No chatbot, cited-answer, database or index changes.
+
+**Windows checks.** All 254 Python tests passed under each simulated provider with external connections blocked. Twelve additional tests cover identifiers, numbers, ties, scoped ranking, empty matches, ID deduplication, failed retrieval and scoring. Poetry lock and virtual environment dependency checks passed. The offline comparison found 19 of 37 anchors in the top five. Skipped Java, browser, frontend, chat and live OpenAI checks for this standalone command.
+
+**Live checks.** [Fifteen synthetic questions](WEEK2_EVALUATION_PLAN.md#hybrid-retrieval-comparison) used 15 Mistral embeddings and 15 read-only Qdrant searches. Mean Recall@5 was 59.0% for dense search, 52.9% for BM25 and 62.9% for fusion. Case 25 recovered the operations example. Case 04 regressed. [D16](DECISION_LOG.md#d16--compare-rank-fusion-independently-of-answer-generation) keeps the existing dense answer path and defers a separate reranker.
+
 ## 2026-12-13 · W2.6 optional metadata filtering
 
 Started from the [W2.5 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/28) at `3be269b`. [Filter policy search or cited answers on Windows](WEEK2_KNOWLEDGE_BASE_PLAN.md#filter-policy-search-on-windows) by document ID, version and department. Optional LangChain extraction applies only within permitted dates, visibility and manual constraints. Existing unfiltered commands, chatbot behavior, dependencies and stored points are unchanged.

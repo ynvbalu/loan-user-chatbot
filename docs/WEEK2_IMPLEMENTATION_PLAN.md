@@ -1,6 +1,6 @@
 # Week 2 implementation plan
 
-**2026-12-13 · W2.6 metadata filters.** W2.5 is merged. [Try the filters](WEEK2_KNOWLEDGE_BASE_PLAN.md#filter-policy-search-on-windows) and review the [comparison](WEEK2_EVALUATION_PLAN.md#metadata-filter-comparison). W2.7 will compare hybrid retrieval. Chat integration remains planned for W2.8.
+**2026-12-13 · W2.7 hybrid comparison.** W2.6 is merged. [Try the standalone hybrid command](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-hybrid-search-on-windows) and review [rule selection under different wording](WEEK2_EVALUATION_PLAN.md#rule-selection-and-wording-validation). Keep dense retrieval for cited answers. The original questions passed the threshold, but the fresh wording test fell short. W2.8 remains on hold.
 
 ## Project brief
 
@@ -68,7 +68,9 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.4.4 · Semantic search | `src/rag/search.py`, `src/rag/vector_store.py`, `src/rag/qdrant.py`, `tests/test_search.py` | Validate query embeddings and ranked results with trusted visibility and version constraints. |
 | W2.5 · Basic cited response | `src/rag/retriever.py`, `src/rag/citations.py`, `src/prompts/rag/v2/`, `tests/test_retriever.py`, `tests/test_citations.py` | Apply mandatory scope and active-version filters before ranking. Return evidence IDs from retrieved passages only. Abstain on weak or missing evidence. |
 | W2.6 · Metadata filters | `src/rag/metadata_filters.py`, `src/prompts/rag/v1/filters.txt`, `tests/test_metadata_filters.py`, `evaluation/compare_filters.py` | Compare explicit and model-proposed filters. Reject invalid values. A query cannot widen access. Test dated versus current policy. |
-| W2.7 · Hybrid comparison | `src/rag/hybrid_search.py` and optionally `src/rag/reranker.py` | Compare dense, BM25 and RRF using identical labels. Measure a reranker independently. Keep the simpler option if improvement is unclear. |
+| W2.7 · Hybrid comparison | `src/rag/hybrid_search.py`, `evaluation/compare_hybrid.py`, `tests/test_hybrid_search.py` | Compare dense, BM25 and RRF using identical labels. Report candidate coverage. Evaluate an optional reranker independently. |
+| W2.7 · Candidate depth and reranking | `evaluation/compare_reranking.py`, `evaluation/minilm.py`, `tests/test_reranking.py` | Identify missing evidence, reuse the same candidate pools and measure top-five recall and CPU latency. |
+| W2.7 · Rule selection | `evaluation/rule_ranking.py`, `evaluation/paraphrases.json` | Prioritize operating rules while preserving useful examples. Check wording sensitivity separately before changing the agent. |
 | W2.8 · Agent integration | `src/skills/policy-intelligence/SKILL.md`, `src/core/agent.py`, `src/core/tools.py`, `src/core/models.py`, `src/api/routes.py` | Expose `search_loan_policies` for read-only questions. Test tool routing, mixed facts, approvals, timeouts and disabled retrieval. |
 | W2.9 · Evidence display | `loan-user-frontend/src/components/ChatbotWidget.tsx`, `e2e/tests/chatbot.spec.ts` from repository root | Show document, version, section and supporting text. Preserve plain-text clients and request IDs. Render safely and submit each turn once. |
 | W2.10 · Report | `evaluation/`, proposed `docs/WEEK2_EVALUATION_REPORT.md` and existing metrics | Record evidence quality, failures, latency and cost. Run [Windows checks](../AGENTS.md#windows-verification) and the [browser suite](TESTING.md). |

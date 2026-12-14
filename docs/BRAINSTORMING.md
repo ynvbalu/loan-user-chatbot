@@ -33,6 +33,8 @@ Use this page for ideas worth revisiting. An idea here carries no approval to bu
 
 ### Ideas with a recorded direction
 
+[D16](DECISION_LOG.md#d16--compare-rank-fusion-independently-of-answer-generation) asked whether broader retrieval could recover the six missing anchors. [D17](DECISION_LOG.md#d17--keep-reranking-experimental) found all six in the wider pool. [Rule selection](WEEK2_EVALUATION_PLAN.md#rule-selection-and-wording-validation) retained the example in case 25. Would ranking manuals before choosing sections help when unfamiliar wording makes an unrelated rule look relevant? Compare against fresh questions and include missing-evidence cases.
+
 [D15](DECISION_LOG.md#d15--keep-metadata-filters-optional) keeps filtering optional. Should an ID in a multi-document question boost a source instead of excluding every other guide? Compare case 25 with the same labels in W2.7.
 
 [D14](DECISION_LOG.md#d14--clarify-dated-contact-questions) covers narrow routing questions. Would a larger sample of historical questions show the same effect from separating the date and subject? Track generated answers, direct quotes and false refusals separately.

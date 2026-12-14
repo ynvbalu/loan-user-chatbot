@@ -1,0 +1,17 @@
+{
+  "01": "Before moving an employee's loans in chat, what has to be true and when must I confirm?",
+  "02": "If I say yes exactly five minutes after the bot suggested a handoff, does it still count?",
+  "03": "I only want to switch the owner of loan number 42. Can the chatbot do just that one?",
+  "04": "A teammate is absent. How can someone else take over their files?",
+  "05": "Which part of LOAN-POL-001 tells me who qualifies for a transfer?",
+  "08": "On November 30, who was the contact for reassignment coverage?",
+  "09": "How does moving loans in the chatbot compare with picking individual ones in the manual API?",
+  "10": "I confirmed a loan handoff but never saw the response. How can I safely recover?",
+  "16": "Who would review a standard risk application for exactly $350,000?",
+  "17": "For a standard risk application of $350,001, whose review is needed?",
+  "20": "What's the current wait for an initial review once a home loan file is complete?",
+  "23": "Which documents do I need for a home loan, and when does the review timer begin?",
+  "24": "Would assigning another pair of loans put a senior loan officer with 29 active files over the cap?",
+  "25": "Under LOAD-010, is a loan officer already covering eighteen active loans allowed another two?",
+  "28": "Is it okay to show an actual customer's details in a screenshot for training?"
+}
