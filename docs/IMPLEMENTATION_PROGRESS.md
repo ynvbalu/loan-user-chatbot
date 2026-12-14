@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-14 · W2.10.4 dynamic tool selection
+
+Started from [merged PR #38](https://github.com/ynvbalu/loan-user-chatbot/pull/38) at `2219ea0`. The [optional router](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection) lets the configured model select a read, a named handoff assessment or clarification. A validated choice becomes a LangChain action on the existing tools. Malformed, multiple or forbidden calls do not dispatch. Existing transfer commands, status changes, approvals and idempotency stay on their original paths. The feature and query rewriting are independently off by default.
+
+**Windows verification.** Passed 376 Python tests under each simulated provider with external connections blocked, including 14 new router tests. Corrected the mock streaming signature and a test that passed the mock method instead of its model. All 27 offline Playwright scenarios passed on isolated services. That suite exercises the default workflow with policy chat disabled. The FastAPI tests cover dynamic dispatch, hostile choices, session references, replay, expiry and pending approvals with simulated services. Skipped Java unit tests, frontend lint and production build for this Python-only change.
+
+**Live selection only.** [Mistral matched 9 of 12 expected decisions](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks) with 7,609 reported tokens and no retries. Two questions received unnecessary clarification and an ambiguous limit went to search. No tools, embedding requests, vector searches or Spring calls ran in this trial. Full live answers remain unverified. No changes to running apps, credentials or the index.
+
+**Manual check.** Follow the [Windows setup and synthetic examples](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection). Inspect the structured response and verify that an eligibility question leaves the records and pending transfer state unchanged when starting from a new chat. Keep the flag off by default while reviewing clarification errors and test new wording before wider use.
+
 ## 2026-12-14 · W2.10.3 rewrite decisions
 
 [Rewrite v2](../loan-user-agentic-python-service/src/prompts/rag/v2/rewrite.txt) puts the question last and distinguishes an unspecified subject from unavailable evidence. Added regression checks for message ordering, untrusted input and example IDs outside the catalog. The [live comparison](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) used three drafts, then replayed the final choices for ranking. Only F04 needed and received clarification. Both workload probes selected a less relevant section. Keep rewriting off by default.

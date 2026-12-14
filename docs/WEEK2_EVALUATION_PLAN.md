@@ -535,6 +535,25 @@ Score factual completeness and case-specific requirements out of ten, both contr
 
 **Interpretation.** The 95% citation threshold was met on these reused cases. Completeness remains below the 90% target. The extra 275 tokens were a 1.5% increase. Latencies measure model calls only, and p95 is the maximum of 12 observations. No retries, embedding calls, vector queries, business calls or database writes. Provider cost and the exact model revision were unavailable. The comparison covers the v5 prompt and evidence preparation together. It cannot establish a routing improvement or generalize to unseen questions.
 
+## W2.10.4 routing checks
+
+**2026-12-14 · First live routing evaluation.** Fixed the [12 synthetic questions and expected choices](../loan-user-agentic-python-service/evaluation/routing_cases.json) and [v1 instructions](../loan-user-agentic-python-service/src/prompts/rag/v1/route.txt) before the trial. Sent each question once to `mistral-small-latest` at temperature 0 using the application's LangChain client. Only the current question, instructions and six function definitions were supplied. A local harness intercepted the selection before execution. It compared the selected function and, where relevant, both participant fields with the key, ignoring letter case. No answers, tool execution, retries, embeddings, Spring requests, vector searches or writes.
+
+| Expected decision | Cases | Correct | Review |
+| --- | --- | ---: | --- |
+| Document search | R01–R03 | 2/3 | R02 asked for clarification about a pending handoff. The confirmation rule was the expected source. |
+| Current availability | R04–R05 | 2/2 | Both selected the absence check. |
+| Current loan count | R06–R07 | 2/2 | Both selected the loan lookup, including a question phrased in terms of files. |
+| User count | R08 | 1/1 | Selected the total user count. |
+| Transfer eligibility | R09–R10 | 1/2 | R09 selected both named participants correctly. R10 asked for clarification when only the source was named. |
+| Clarification | R11–R12 | 1/2 | R11 selected policy search for an unspecified upper bound. R12 correctly declined an unrelated task. |
+
+**Result.** 9/12 correct (75%). The 12 decisions used 7,609 reported tokens with a median model time of 513.5 ms. Two unnecessary clarifications and one missed clarification remain. No forbidden choices were observed. This small sample measures selection only. Keep routing opt-in and use new cases for the next independent check.
+
+**Offline comparison.** On these same questions, the default router's skill check sent none of R01–R03 or R09–R10 to policy search. It offered the correct business tool on R05, R06 and R08. This measures which tools were available, without running the default business planner. The [scripted API tests](../loan-user-agentic-python-service/tests/test_read_router.py) verified all 12 expected dispatches with simulated services. Successful scripted dispatch does not establish model accuracy.
+
+Hold the corpus, answer version and policy dates constant with rewriting off. Exercise a policy question, current availability, loan count, user count, named transfer eligibility, ambiguous and unsupported requests. Also test explicit actions, a pending approval followed by advice, and repeated request IDs. Scripted choices can verify dispatch and isolation. Measure model selection separately with unseen wording and the registered read-only tools, without executing real lookups. Count wrong tools, missed questions, unnecessary clarifications and forbidden calls separately. Any unauthorized change or new proposal on a read fails the check.
+
 ## W2.10.3 query rewriting checks
 
 **PR #37 timeout regression.** With a one-unit prompt budget and a past deadline, the previous code reached collection inspection, embedding and search through simulated transports. The [deadline tests](../loan-user-agentic-python-service/tests/test_search.py) now require zero external requests in that case. A valid turn with the same budget must still embed the original query once. Closing the turn during collection inspection must skip embedding. Closing it during embedding must skip the vector query. The [rewrite tests](../loan-user-agentic-python-service/tests/test_query_rewrite.py) also cover cancellation between rewrite completion and retrieval.

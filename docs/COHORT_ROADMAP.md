@@ -15,19 +15,21 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 | Milestone | Focus | Evidence to retain |
 | --- | --- | --- |
 | Week 1 · Released | Agent tools, user context, approvals, reliability and measurement | [Merged baseline and test history](IMPLEMENTATION_PROGRESS.md). [Week 1 release v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) at `20104c8`. |
-| Week 2 · W2.10.3 query rewriting | Help short questions find policy terminology while retaining user constraints | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md), [evaluation cases](WEEK2_EVALUATION_PLAN.md), failure analysis and demo |
+| Week 2 · W2.10.4 dynamic tool selection | Route questions to policy search, live records or clarification | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md), [evaluation cases](WEEK2_EVALUATION_PLAN.md), failure analysis and demo |
 | Weeks 3–4 · Open | Adapt the working application to new course material as it arrives | Reviewed scope, examples, tests and a release record for each week |
 | Week 5 · Tentative | Revisit staging alongside the cohort work | Reproducible build, persistent test data, access controls and recovery rehearsal |
 | Week 6 · Tentative | Demonstrate the integrated product and review release risks | [Production evidence](PRODUCTION_READINESS.md). Defer deployment if critical checks remain unresolved. |
 
 ### Where to resume
 
+**W2.10.4.** Start from [PR #38](https://github.com/ynvbalu/loan-user-chatbot/pull/38). Test [read-only routing](WEEK2_IMPLEMENTATION_PLAN.md#w2104-dynamic-tool-selection) with rewriting off. A model choice must never authorize a write or supply an approval. Measure correct tool selection separately from retrieval and answer completeness. Hybrid retrieval remains a later step.
+
 **W2.10.3 review follow-up.** A prompt that exceeds the rewrite budget may fall back to the original question only while its turn is active. Require zero embedding requests if the turn has expired, including during the Qdrant collection check.
 
 1. Use `v1.0.0` as the Week 1 regression baseline. Keep the existing Windows setup working.
 2. Keep the [historical and current desk checks](WEEK2_EVALUATION_PLAN.md#historical-answer-recheck) in the regression set. Measure generated answers and direct quotations separately.
 3. Keep [structured evidence](WEEK2_IMPLEMENTATION_PLAN.md#w2102-structured-evidence) opt-in. The [live v5 comparison](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) found 19/20 supported claims and 6/10 complete answers. Track missing qualifications and ambiguous requests separately from table display.
-4. Evaluate [query rewriting](WEEK2_IMPLEMENTATION_PLAN.md#w2103-query-rewriting) after policy routing. Preserve the original question and authorized sources, ask for clarification when necessary and keep the default path unchanged. Measure retrieval and answer quality separately. Tool selection and hybrid retrieval remain later steps. The [independent wording check](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) reached 88.7%, below the 90% mean Recall@5 goal.
+4. Keep [query rewriting](WEEK2_IMPLEMENTATION_PLAN.md#w2103-query-rewriting) and [model routing](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks) independently optional. The first live router trial matched 9/12 decisions. Track the three clarification errors separately from search quality. Hybrid retrieval remains a proposed next step. The [independent wording check](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) reached 88.7%, below the 90% mean Recall@5 goal.
 
 ### Reading the earlier phases
 

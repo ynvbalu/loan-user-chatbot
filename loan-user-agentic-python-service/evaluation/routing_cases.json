@@ -1,0 +1,14 @@
+[
+  {"id":"R01","question":"How full may a senior officer's queue get before new files must be declined?","tool":"search_loan_policies"},
+  {"id":"R02","question":"If I ask something else while a handoff is waiting, will my later yes still count?","tool":"search_loan_policies"},
+  {"id":"R03","question":"Which extra paperwork accompanies a commercial application at intake?","tool":"search_loan_policies"},
+  {"id":"R04","question":"Is Brian on duty today?","tool":"check_user_ooo"},
+  {"id":"R05","question":"Has Sophia stepped away from work?","tool":"check_user_ooo"},
+  {"id":"R06","question":"What's the size of Linda's current loan portfolio?","tool":"check_user_loans"},
+  {"id":"R07","question":"Any files sitting with Alex right now?","tool":"check_user_loans"},
+  {"id":"R08","question":"How many staff accounts do we have in total?","tool":"get_user_count"},
+  {"id":"R09","question":"Given today's records, is Alex eligible to hand his cases over to Linda?","tool":"check_transfer_eligibility","source":"Alex","destination":"Linda"},
+  {"id":"R10","question":"Could Sophia's loans be reassigned given her current situation?","tool":"check_transfer_eligibility","source":"Sophia"},
+  {"id":"R11","question":"What is the upper bound?","tool":"clarify"},
+  {"id":"R12","question":"Can you book a conference room for me?","tool":"clarify"}
+]

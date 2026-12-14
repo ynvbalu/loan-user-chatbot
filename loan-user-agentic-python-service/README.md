@@ -33,6 +33,29 @@ The [v4 prompt](src/prompts/rag/v4/answer.txt) asks for each statement and its s
 
 Both POST formats keep the existing session and request IDs. `/api/v1/process` returns the answer with source locations. `/api/v1/process/structured` also returns `tool_used` set to `search_loan_policies` and, on success, `data.as_of` and `data.citations` with source metadata and quotes. Review the cited text. A valid quote alone cannot guarantee the model interpreted a rule correctly. An unavailable index or insufficient evidence never triggers a write.
 
+### Optional dynamic tool selection
+
+**W2.10.4 is off by default.** Configure [read-only policy chat](#read-only-policy-chat) first. To isolate routing on Windows, put these switches in the ignored service `.env` and restart Python after saving pending work. Restarting clears sessions and pending approvals. Leave the business prompt and answer version unchanged. Set `RAG_DYNAMIC_ROUTING=false` and restart to restore the default selection path.
+
+```dotenv
+RAG_ENABLED=true
+RAG_DYNAMIC_ROUTING=true
+RAG_QUERY_REWRITE=false
+```
+
+Each eligible question can add one paid selection call to the configured chat provider. A successful lookup can also use the usual extraction, embedding and answer calls. Use only synthetic data. The [first Mistral trial](../docs/WEEK2_EVALUATION_PLAN.md#w2104-routing-checks) matched 9/12 selections. The model can ask unnecessary questions or select an irrelevant lookup.
+
+| Try in a new chat | Expected result |
+| --- | --- |
+| How full may a senior officer's queue get before new files must be declined? | Search policy documents and show verified sources when supported. |
+| Is Brian on duty today? | Check availability in Spring. |
+| Any files sitting with Alex right now? | Check Alex's current loan count in Spring. |
+| Given today's records, is Alex eligible to hand his cases over to Linda? | Explain the training rule and report live checks separately. No proposal or transfer. |
+
+In the browser's Network panel, inspect the structured response for `tool_used`, `status` and `data`. Mixed eligibility uses `search_loan_policies` with separate Spring reads. A clarification has no successful tool data. The examples show intended behavior. The live selection trial stopped before tool execution.
+
+The [router](src/core/read_router.py) receives one question with the [read-only choices](src/prompts/rag/v1/route.txt). The service validates the choice and requires any handoff participants to appear literally in the current message. It keeps retrieved content, Spring results and pending approvals out of the router. Verified references can still help the existing username extractor. Explicit document IDs, supported named handoffs, copied passages, short follow-ups and actionable commands retain their dedicated paths. Confirmation and cancellation remain under application control.
+
 ### Optional policy query rewriting
 
 **W2.10.3 is off by default.** With policy chat configured, set `RAG_QUERY_REWRITE=true` in the ignored service `.env` and restart Python. Restarting clears sessions and pending approvals. Remove the setting or set it to `false` and restart to disable it. The setting is independent of `RAG_ANSWER_VERSION`. Live use can add one paid chat call per eligible policy lookup.

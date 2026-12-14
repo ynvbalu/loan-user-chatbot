@@ -39,8 +39,13 @@ def _participants(text: str) -> tuple[str | None, str | None]:
     return (returned[1], None) if returned else (None, None)
 
 
+def fixed_policy_request(text: str) -> bool:
+    """Preserve explicit document references and existing named advisory checks."""
+    return bool(_DOCUMENT.search(text) or _participants(text)[0])
+
+
 def is_policy_request(text: str, policy: tuple[Skill, ...]) -> bool:
-    return bool(select_skills(policy, text) or _DOCUMENT.search(text) or _participants(text)[0])
+    return bool(select_skills(policy, text) or fixed_policy_request(text))
 
 
 def _current_facts(source: str, destination: str | None) -> str:
@@ -94,13 +99,25 @@ class SearchLoanPolicies(BaseTool):
     return_direct: bool = True
 
     @measure_tool()
-    def _run(self, input_str: str, copied: bool = False) -> str:
+    def _run(self, input_str: str, copied: bool = False, source: str | None = None,
+             destination: str | None = None) -> str:
         turn = current_turn.get()
         if not settings.RAG_ENABLED or not turn or turn.text != input_str:
             return _result(self.name, "REJECTED", "Please ask a policy question directly.")
         if re.fullmatch(r"(?:which|what) (?:rules|policies) apply(?: now)?[?.!]?", input_str, re.I):
             return _result(self.name, "NEEDS_INPUT", "Which policy topic or document do you mean?")
-        source, destination = _participants(input_str)
+        if source is not None or destination is not None:
+            # The selector cannot supply names from history or its own examples.
+            names = [source] if destination is None else [source, destination]
+            if (not settings.RAG_DYNAMIC_ROUTING or copied or not source
+                    or any(not re.fullmatch(_NAME, name) or not turn.mentions(name)
+                           or name.casefold() in {"he", "she", "they", "him", "her", "them", "his", "their"}
+                           for name in names)):
+                return _result(self.name, "NEEDS_INPUT", "Please name the transfer participants explicitly.")
+            source = source.lower()
+            destination = destination.lower() if destination else None
+        else:
+            source, destination = _participants(input_str)
         question = "What does LOAN-POL-001 require for a chat transfer?" if source else input_str
         backend.remaining()
         data = None

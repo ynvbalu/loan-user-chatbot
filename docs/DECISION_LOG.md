@@ -2,6 +2,12 @@
 
 Status as of 2026-12-14. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D29 · Let the model select a read-only tool
+
+**Adopted for opt-in evaluation · 2026-12-14.** [W2.10.4](WEEK2_IMPLEMENTATION_PLAN.md#w2104-dynamic-tool-selection) gives the model a constrained read menu. The application dispatches only validated choices and owns all authorization. A mistaken choice can still produce an irrelevant lookup. Keep the feature off by default while measuring routing independently of retrieval and generation.
+
+**Reviewed 2026-12-14.** The [live trial](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks) matched 9/12 expected decisions, including all five live-record tool choices. Clarification was unreliable. Keep the default route and record the failed cases before further evaluation.
+
 ## D28 · Expand the search from scoped headings
 
 **Adopted for opt-in evaluation · 2026-12-14.** [W2.10.3](WEEK2_IMPLEMENTATION_PLAN.md#w2103-query-rewriting) lets a model select titles and section headings from the eligible corpus after date and metadata checks. Only the embedding input receives those terms. This keeps the original wording, authorization and answer requirements intact. The added chat call costs time and tokens and may still select a poor topic. Keep the feature off by default pending measured results.

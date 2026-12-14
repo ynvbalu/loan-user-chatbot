@@ -249,6 +249,10 @@ Read the first five matches in descending cosine similarity. Each includes the o
 
 If a query fails, check the local build and run the read-only index preview before retrying. A failure after embedding may already have consumed credits. Search checks the returned matches and does not rescan the entire remote collection.
 
+## Select a read-only tool
+
+The [optional router](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection) runs in the LangChain agent before policy search. It can send a question to the existing policy tool, select a Spring lookup, request a combined transfer eligibility check or ask for clarification. The policy tool receives the original question for ordinary document search. Named eligibility checks use a neutral transfer policy question and keep live facts separate. Routing does not change the index, permitted editions, retrieval ranking or answer version. Compare [routing results](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks) separately from rewriting and retrieval.
+
 ## Preview query rewriting on Windows
 
 From the Python service directory, use the verified corpus and local embedding bundle to run either preview. Both check the [rewrite prompt](../loan-user-agentic-python-service/src/prompts/rag/v2/rewrite.txt) and scope without sending data or spending credits. Expect `rewrite.status` to be `preview` and `rewrite.requests` to be zero.
