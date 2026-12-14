@@ -1,5 +1,7 @@
 # Week 2 implementation plan
 
+**W2.10.3 rewrite v2.** Keep v1 for comparison. Put the question after the catalog and distinguish missing topics from missing evidence. Check all 14 decisions before ranking. Require clarification only for F04, keep for F05, and a relevant expansion for at least one short workload probe. Compare top-five section ranks with rewriting off. Keep routing, filters and defaults unchanged. [V2 results](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) passed the clarification check but missed the target heading twice.
+
 **2026-12-14 · W2.10.3 query rewriting.** Built on local W2.10.2 commit `53f6bc3`. [Query rewriting](#w2103-query-rewriting) is available for opt-in evaluation. See the [Windows previews](WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows) and [offline results](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks). Evaluate retrieval separately from answer generation, policy routing and access control.
 
 **2026-12-14 · W2.10.2 structured evidence.** Built on [merged PR #36](https://github.com/ynvbalu/loan-user-chatbot/pull/36). The [live comparison](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) used the same passages, model setting and answer contract. Keep v5 opt-in and v2 as the default.
@@ -97,6 +99,8 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.11 · Proposed | Submission | Prepare evaluation, demo, documentation and a reviewed milestone release. |
 
 ## W2.10.3 Query rewriting
+
+**Live evaluation.** Compare both settings on F01–F12 and two short workload questions. Require useful searches for answerable questions and clarification for F04. [The v1 prompt failed this check](WEEK2_EVALUATION_PLAN.md#live-query-rewriting-results).
 
 **PR #37 deadline check.** Recheck the shared turn deadline when the rewrite prompt overflows, before dense retrieval and immediately before embedding. Keep standalone search usable without chat credentials. Simulate an already expired turn and one closed during collection inspection. Both must skip embedding and vector search. Verify an active turn still searches the original question once.
 

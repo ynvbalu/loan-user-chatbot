@@ -251,7 +251,7 @@ If a query fails, check the local build and run the read-only index preview befo
 
 ## Preview query rewriting on Windows
 
-From the Python service directory, use the verified corpus and local embedding bundle to run either preview. Both check the [rewrite prompt](../loan-user-agentic-python-service/src/prompts/rag/v1/rewrite.txt) and scope without sending data or spending credits. Expect `rewrite.status` to be `preview` and `rewrite.requests` to be zero.
+From the Python service directory, use the verified corpus and local embedding bundle to run either preview. Both check the [rewrite prompt](../loan-user-agentic-python-service/src/prompts/rag/v2/rewrite.txt) and scope without sending data or spending credits. Expect `rewrite.status` to be `preview` and `rewrite.requests` to be zero.
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.rag.search "Senior loan officer work load?" --rewrite-query
@@ -260,7 +260,7 @@ From the Python service directory, use the verified corpus and local embedding b
 
 **Live comparison.** With separate approval for paid use, compare the search command with and without `--rewrite-query` by adding `--live`. Keep the question, date and filters identical. Search returns rankings. The retriever command can also generate an answer. The standalone switch is independent of the [chat setting](../loan-user-agentic-python-service/README.md#optional-policy-query-rewriting).
 
-After all filters, the [rewriter](../loan-user-agentic-python-service/src/rag/query_rewrite.py) gives the configured chat model the current question and a numbered list of eligible titles and headings. Only the catalog terms behind one or two valid choices can be appended to the original text. The same point IDs remain eligible. The answer generator sees the original wording. No history, pending approvals or loan records enter the rewrite prompt.
+The [v2 comparison](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) found two lower ranks. V2 asks for one heading and places the question last. After all filters, the [rewriter](../loan-user-agentic-python-service/src/rag/query_rewrite.py) gives the configured chat model the current question and a numbered list of eligible titles and headings. Only the catalog terms behind one or two valid choices can be appended to the original text. The same point IDs remain eligible. The answer generator sees the original wording. No history, pending approvals or loan records enter the rewrite prompt.
 
 | Rewrite status | Effect |
 | --- | --- |

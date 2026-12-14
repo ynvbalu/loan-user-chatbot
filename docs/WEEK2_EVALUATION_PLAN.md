@@ -547,6 +547,57 @@ Start with offline comparisons. Inspect what reaches the model, embedding servic
 
 For a separately approved live comparison, hold the original questions, dates, filters, model, corpus and top five constant. Compare the original and expanded rankings against labeled evidence. Record gains, losses, clarification errors, extra tokens and latency. Report clarification and missing facts separately from Recall@5. A better retrieval score alone cannot establish that a complete answer was generated. Keep routing misses in the W2.10.4 evaluation.
 
+### Live query rewriting results
+
+**2026-12-14 · Keep rewriting off by default.** On Windows, the v1 rewriter chose clarification on all 14 inputs. Only F04 needed it. All ten answerable regression questions and both workload probes lost their search. F05 asked for an undocumented retention period and needed an insufficient-evidence response. No expanded ranking was produced, so the effect of added headings remains unknown.
+
+Ran [F01–F12](../loan-user-agentic-python-service/evaluation/answer_holdout.json) and two probes once per setting through `src.rag.search.run` at `04bffb7` (same tree as merged `f3c7d21`). Alternated which setting ran first, starting with off. Used the same Mistral embeddings configuration, Qdrant collection, top five and no extra filters. F09 used November 30 (8 passages), the rest December 13 (157 passages). Rewriting used `mistral-small-latest` at temperature zero.
+
+**Baseline section Recall@5 averaged 80%** over ten answerable questions. Seven had every required section, two had half and one had none. Count the first rank for each dated section in the holdout reference, accepting either section for F06. This measures section matches only. A partial chunk can lack the requested fact. Older numbered cases have different evidence requirements. With rewriting on, no searches ran, so ranking recall is undefined and delivered section coverage was zero.
+
+| Case | Baseline ranks in reference order | Rewrite outcome |
+| --- | --- | --- |
+| F01 | 1 | Unnecessary clarification |
+| F02 | 1 | Unnecessary clarification |
+| F03 | Missing, 4 | Unnecessary clarification |
+| F04 | Ambiguous limit, exclude | Correct clarification |
+| F05 | Missing policy, exclude | Unnecessary clarification |
+| F06 | 4 | Unnecessary clarification |
+| F07 | 1 | Unnecessary clarification |
+| F08 | Missing, 1 | Unnecessary clarification |
+| F09 | 1 | Unnecessary clarification |
+| F10 | 2 | Unnecessary clarification |
+| F11 | 2 | Unnecessary clarification |
+| F12 | Missing | Unnecessary clarification |
+| Senior officer work load? | LOAD-010 §1 at 3 | Unnecessary clarification |
+| Senior loan officer work load? | LOAD-010 §1 at 2 | Unnecessary clarification |
+
+**Usage and timing.** Off used 14 embeddings (292 prompt tokens) and 14 read-only searches. On used 14 chat calls (16,847 total tokens), zero embeddings and zero vector searches. Median elapsed time per standalone call was 1,245 ms off and 1,294.5 ms on. These measure different outcomes and cannot estimate the latency of a completed expanded search. Chat and embedding tokens have different prices.
+
+**Diagnostic check.** An offline model double verified the original question, dated prompt and nonempty catalog for all 14 inputs. The parser requires an explicit valid clarification choice. This leaves the cause of the repeated choice open. Evaluate the three decisions in isolation before another live retrieval comparison. No answer generation, tool routing or business operations were tested.
+
+### Rewrite v2 decision and ranking comparison
+
+**2026-12-14 · Experimental.** Used the [same 14 inputs and scopes](#live-query-rewriting-results) with the question last and the [v2 prompt](../loan-user-agentic-python-service/src/prompts/rag/v2/rewrite.txt). Three live Mistral trials used 42 chat calls and 52,417 reported tokens total. These are development cases reused during tuning. Results need independent validation.
+
+| Draft | Live decisions | Chat tokens |
+| --- | --- | ---: |
+| First | Kept F04 and returned an invalid choice on the longer probe. Stopped before retrieval. | 17,523 |
+| Second | Clarified F04 correctly but also F05 and F09. Stopped before retrieval. | 17,455 |
+| Final | Kept 11, clarified only F04 and expanded both probes. Neither expansion selected the target heading. | 17,439 |
+
+**Decision quality.** The final draft preserved all ten answerable questions and the unsupported F05. F04 alone skipped retrieval. Both workload probes selected Employee workload limits / Applying the limit. This section discusses handoffs. The role table is in Capacity by role. The exact heading check failed on both. Median time inside the rewrite call was 453.5 ms across 14 calls, excluding local scope preparation and retrieval.
+
+**Diagnostic ranking replay.** After the heading check failed, replayed the observed choices through the local validator without additional chat calls. Ran 14 live baseline searches and two live expanded searches on Windows. Shared the unchanged baseline rankings for keep decisions. The 16 embeddings consumed 329 prompt tokens. All 16 Qdrant searches were read-only. No live answer generation or routing tests.
+
+| Measure | Off | Final v2 |
+| --- | ---: | ---: |
+| Mean section Recall@5 on ten answerable cases | 80% | 80% |
+| Senior officer work load? · LOAD-010 section 1 rank | 3 | 5 |
+| Senior loan officer work load? · same section rank | 2 | 5 |
+
+The target remained in the top five but fell on both probes. The change corrected the repeated clarification on these cases without a measured retrieval gain. Keep rewriting disabled by default. Check fresh examples before considering wider use.
+
 ## Compare one variable at a time
 
 1. Freeze the corpus revision, question set, reference labels, user scope and sample records. Use additional development questions for tuning. If report cases influenced tuning, disclose it.

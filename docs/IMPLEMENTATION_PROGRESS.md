@@ -1,5 +1,17 @@
 # Implementation progress
 
+## 2026-12-14 · W2.10.3 rewrite decisions
+
+[Rewrite v2](../loan-user-agentic-python-service/src/prompts/rag/v2/rewrite.txt) puts the question last and distinguishes an unspecified subject from unavailable evidence. Added regression checks for message ordering, untrusted input and example IDs outside the catalog. The [live comparison](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) used three drafts, then replayed the final choices for ranking. Only F04 needed and received clarification. Both workload probes selected a less relevant section. Keep rewriting off by default.
+
+**Windows verification.** All 362 Python tests passed with each simulated provider and external connections blocked. Initial verification blocked local sockets and suppressed logs required by tests. Reran with loopback and normal logging restored. Skipped Java, frontend and browser checks for this Python-only change. No service restarts or settings changes. Both [offline previews](WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows) reported zero requests. Independent wording, live answers and routing remain unverified.
+
+## 2026-12-14 · W2.10.3 live retrieval comparison
+
+[PR #37](https://github.com/ynvbalu/loan-user-chatbot/pull/37) merged with the tested tree unchanged. [Windows results](WEEK2_EVALUATION_PLAN.md#live-query-rewriting-results) show 14 clarification decisions on 14 live inputs. Only one was warranted. Baseline section Recall@5 averaged 80% on the ten answerable regression questions. No rewritten ranking reached Qdrant. Keep the option disabled by default.
+
+Separately checked all 14 prompt inputs offline with a model double. No settings, service restarts, index writes or application changes. Skipped full regression suites for this documentation-only update. Investigate the repeated clarification choice before paying for a repeat. Routing and answer quality remain separate checks.
+
 ## 2026-12-14 · W2.10.3 deadline regression
 
 **[PR #37](https://github.com/ynvbalu/loan-user-chatbot/pull/37) review.** Reproduced on `d0f277d`. An expired turn with an oversized heading catalog still reached one simulated embedding and one vector query. Closing a turn during collection inspection produced the same calls. Four new tests failed before the fix.
