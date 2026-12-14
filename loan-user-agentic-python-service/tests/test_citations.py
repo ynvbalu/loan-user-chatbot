@@ -58,3 +58,19 @@ class CitationTests(unittest.TestCase):
 
     def test_model_can_explicitly_abstain(self):
         self.assertEqual(self.check_claims()["reason"], "missing_support")
+        self.assertEqual(self.check_claims()["failure_detail"], "empty_claims")
+
+    def test_rejection_identifies_the_check_without_exposing_either_claim(self):
+        for detail, change in (
+            ("unknown_source", {"source": "E5"}),
+            ("inline_reference", {"statement": "See [9] for private information."}),
+            ("quote_mismatch", {"quote": "A request expires after 5 hours."}),
+            ("unsupported_number", {"statement": "Requests expire after 50 minutes."}),
+        ):
+            with self.subTest(detail=detail):
+                result = self.check_claims(self.claim, dict(self.claim, **change))
+                self.assertEqual(result["reason"], "invalid_citation")
+                self.assertEqual(result["failure_detail"], detail)
+                self.assertEqual(result["citations"], [])
+                self.assertNotIn(self.claim["statement"], json.dumps(result))
+                self.assertNotIn(next(iter(change.values())), json.dumps(result))

@@ -79,6 +79,45 @@ class AnswerTests(unittest.TestCase):
             self.assertEqual(self.execute()["reason"], "weak_or_missing_evidence")
         self.model.invoke.assert_not_called()
 
+    def test_v3_opt_in_reuses_evidence_and_keeps_the_default_unchanged(self):
+        result = retriever.run(self.question, live=True, prompt_version="v3")
+        system, human = self.model.invoke.call_args.args[0]
+        self.assertEqual(result["prompt_version"], "v3")
+        self.assertEqual(system.content, load_rag_prompt("v3").format(as_of=self.report["as_of"]))
+        self.assertNotIn("transfer now", system.content)
+        baseline = self.execute()
+        self.assertEqual(baseline["prompt_version"], "v2")
+        self.assertEqual(self.model.invoke.call_args.args[0][1], human)
+        self.assertEqual(result["citations"], baseline["citations"])
+
+    def test_v3_uses_the_same_similarity_floor_and_rejects_invalid_quotes(self):
+        self.passage["score"] = 0.69
+        result = retriever.run(self.question, live=True, prompt_version="v3")
+        self.assertEqual(result["reason"], "weak_or_missing_evidence")
+        self.model.invoke.assert_not_called()
+        self.passage["score"] = retriever.MIN_SCORE
+        self.model.invoke.return_value = AIMessage(content=self.draft.replace("move loans", "move files"))
+        result = retriever.run(self.question, live=True, prompt_version="v3")
+        self.assertEqual(result["failure_detail"], "quote_mismatch")
+        self.assertEqual(result["citations"], [])
+        self.model.invoke.assert_called_once()
+
+    def test_fixed_passages_have_no_similarity_scores_and_still_require_cited_dependencies(self):
+        passage = dict(self.passage)
+        del passage["score"]
+        policy = dict(passage, document_id="RULE-002", chunk_id="second")
+        for draft, detail in ((self.draft, "required_document_uncited"), ('{"claims":[]}', "empty_claims")):
+            self.model.invoke.return_value = AIMessage(content=draft)
+            result = retriever._answer_from_passages(
+                "What does RULE-002 require?", self.report["as_of"], [passage, policy],
+                load_rag_prompt("v3"), self.model, self.budget,
+            )
+            self.assertEqual(result["reason"], "missing_support")
+            self.assertEqual(result["failure_detail"], detail)
+            self.assertEqual(result["passages_sent"], 2)
+            self.assertEqual(result["citations"], [])
+        self.search.assert_not_called()
+
     def test_selected_scope_and_inference_usage_propagate_without_answer_fallback(self):
         filters = retriever.Filters(department="Support", infer=True)
         self.report.update(results=[], eligible=0, filters={"requests": 1, "tokens": 23})
