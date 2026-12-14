@@ -49,6 +49,28 @@ class AnswerTests(unittest.TestCase):
     def execute_v4(self):
         return retriever.run(self.question, as_of="2026-11-30", live=True, prompt_version="v4")
 
+    def test_v5_budgets_structured_blocks_and_excludes_unsent_context(self):
+        self.passage.update(page=None, path="test.md", text="Group | Volume\n--- | ---\nWest | 22 units")
+        other = dict(self.passage, chunk_id="other", text="Group | Volume\n--- | ---\nEast | 15 units")
+        self.report["results"].append(other)
+        claim = {"source": "E2", "first_line": 3, "last_line": 3, "statement": "East has 15 units."}
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"outcome": "answer", "claims": [claim]}))
+        result = retriever.run(self.question, live=True, prompt_version="v5")
+        self.assertEqual(result["citations"][0]["quote"], other["text"])
+        system, human = self.model.invoke.call_args.args[0]
+        self.assertEqual(system.content, load_rag_prompt("v5").format(as_of=self.report["as_of"]))
+        rows = json.loads(human.content)["evidence"]
+        self.assertEqual(rows[1]["blocks"][0]["rows"][0]["cells"], {"Group": "East", "Volume": "15 units"})
+        self.assertNotIn("path", rows[0])
+        self.assertNotIn("text", rows[0])
+        self.assertNotIn("lines", rows[0])
+        limit = self.budget.message_cost(system) + self.budget.message_cost(human) - 1
+        self.client.return_value = self.model, PromptBudget(limit, len)
+        result = retriever.run(self.question, live=True, prompt_version="v5")
+        self.assertEqual(result["passages_sent"], 1)
+        self.assertEqual(result["failure_detail"], "unknown_source")
+        self.assertNotIn("East", self.model.invoke.call_args.args[0][1].content)
+
     def test_v4_budgets_the_numbered_form_and_cannot_use_unsent_lines(self):
         self.report["results"].append(dict(self.passage, chunk_id="second", text="Only in the second passage."))
         self.passage["text"] = "A review takes 4 days.\n\nOne day for a repeat review."

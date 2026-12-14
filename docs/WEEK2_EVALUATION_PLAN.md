@@ -480,6 +480,61 @@ The operations lead limit and the question about a lost reply both missed policy
 
 **Usage and scope.** Twelve chat calls used 18,830 reported tokens. Median model time was 1,058 ms and nearest-rank p95 was 2,285 ms. Exact model revision and cost were unavailable. No retries, embeddings, Qdrant calls, Spring calls or database writes. Results exclude routing and retrieval. These are now regression cases. Use new questions for any future independent evaluation.
 
+## W2.10.2 structured evidence checks
+
+**2026-12-14 · Offline comparison.** Starting from `91022f5`, used the same verified embedding bundle and dated passages for v4 and v5. The scripts used simulated replies and the Mistral input budget estimator. There were no new provider or vector database calls.
+
+| Check | Observation |
+| --- | --- |
+| Current and historical corpus | Inspected 165 distinct passages across the reference date and 2026-11-30. All nonblank source lines were accounted for by prose or table blocks. |
+| PDF layout | Found 56 tables and 210 data rows in 127 passages. Verified each reconstructed header and row against the corresponding original lines. Supporting line wraps confined to the final cell increased recognized rows from 158 to 210. |
+| Markdown layout | Found 13 tables and 43 data rows in 38 passages. The count excludes headers and alignment separators. Table recall remains unmeasured. |
+| Two workload regressions | Replayed the same line 5 selection at ranks 2 and 3. V4 displayed the header in 0/2 cases. V5 displayed it in 2/2 by including original lines 3–5. The row was present in both versions. |
+| Context budget | All five passages fit each of the 15 development questions. Minimum remaining estimated input capacity was 6,793 for v4 and 6,477 for v5. These are local byte-based estimates. |
+| Twelve former holdout cases | Used the original ordered passages, simulated selections of individual rows and two scripted controls. All 12 passed the response contract. F03 included the headings for both the business documents and the review target. |
+
+**Limits.** These tests verify preparation and display. The [live comparison](#live-v5-results-on-the-same-questions) evaluates interpretation separately. Use new cases for independent validation. Preserve v2 as the default.
+
+### Live v5 comparison protocol
+
+**2026-12-14 · W2.10.2.** Replay [F01–F12](../loan-user-agentic-python-service/evaluation/answer_holdout.json) against the [v4 baseline](#live-v4-results-on-fresh-questions). Use the same five passages in their saved order for each case, the same effective dates and `mistral-small-latest` at temperature 0 with a 2,048-token output cap. Verify the prompts offline before sending them. Exclude expected answers and scoring references. Use at most one chat call per case, with no retries, embeddings, vector searches or business actions.
+
+Score factual completeness and case-specific requirements out of ten, both controls separately, and source match and claim support per citation. Count incomplete requests separately from model refusals. Record reported tokens, median call time and nearest-rank p95. This measures generation on reused questions. A future independent evaluation needs new wording.
+
+### Live v5 results on the same questions
+
+**2026-12-14 · Keep v5 opt-in.** Ran the [comparison protocol](#live-v5-comparison-protocol) on Windows using the W2.10.2 changes based on `91022f5`. All 12 calls completed. All 60 dated passage slots fit. F09 used the 2026-11-30 edition and the others used 2026-12-13. The [v4 run](#live-v4-results-on-fresh-questions) supplied the baseline. Each version ran once per question.
+
+| Measure | v4 | v5 |
+| --- | ---: | ---: |
+| Complete factual answers | 6/10 | 6/10 |
+| All case-specific expectations met, including requested headings | 5/10 | 6/10 |
+| Correct clarification or abstention | 1/2 | 1/2 |
+| Excerpts matching their source | 24/24 | 20/20 |
+| Claims fully supported by the displayed excerpt | 19/24 (79.2%) | 19/20 (95%) |
+| Reported chat tokens | 18,830 | 19,105 |
+| Median chat time | 1,058 ms | 990 ms |
+| Nearest-rank p95 chat time | 2,285 ms | 1,334 ms |
+
+| ID | v5 outcome | Review against the [answer key](../loan-user-agentic-python-service/evaluation/answer_holdout.json) | Chat ms | Tokens |
+| --- | --- | --- | ---: | ---: |
+| F01 | Complete | The operations lead limit was 12 active loans. The excerpt included the maximum heading and operations lead row. | 1,010 | 1,769 |
+| F02 | False refusal | The model declined despite passage three explaining the chat requirement, optional manual flag and Spring check when true. | 539 | 1,360 |
+| F03 | Complete | Identified both extra documents and the four-business-day review target from file completion. Both table excerpts included headings. | 1,092 | 1,637 |
+| F04 | Failed control | An unsupported number blocked the draft. No limit was released, but the assistant failed to ask which limit the user meant. | 1,334 | 1,851 |
+| F05 | Passed control | Withheld the undocumented screenshot retention period. | 448 | 1,527 |
+| F06 | Complete | Another question cancels the proposal. Only the next message can confirm, ruling out a later yes. | 885 | 1,482 |
+| F07 | Complete | Retry reuses the original ID. Sending identical words creates a new request. | 918 | 1,416 |
+| F08 | Partial | Covered the separate transfer, absence and ownership. Source existence appeared only in the citation. | 1,203 | 1,771 |
+| F09 | Complete | Identified historical Desk A and its inability to override the checks. | 970 | 1,397 |
+| F10 | Complete | Required committee review for high risk regardless of amount. | 776 | 1,801 |
+| F11 | Partial | Correctly explained all-loan scope and limited the stop instruction to preflight. Omitted the explicit caveat that selection alone cannot confirm transfer success. | 1,154 | 1,530 |
+| F12 | Partial | Explained confirmation for a resolved reference. The eligible direct command appeared only in the quote. The deadline wording also lost precision. | 1,241 | 1,564 |
+
+**Scoring decisions.** Counted a fact only when the answer conveyed it. F11 improved on the misleading v4 response. It made no success claim, but the answer key also requires separating selection from confirmed execution. For citation support, F12 claim 2 used “within 300 seconds”, which leaves the boundary unclear. The source requires strictly less than 300 seconds and excludes the exact deadline. Counted this pair as insufficiently precise. All three table citations previously missing headings in F01 and F03 now included them. F04 released no claims. The supported claim count stayed at 19 across different totals.
+
+**Interpretation.** The 95% citation threshold was met on these reused cases. Completeness remains below the 90% target. The extra 275 tokens were a 1.5% increase. Latencies measure model calls only, and p95 is the maximum of 12 observations. No retries, embedding calls, vector queries, business calls or database writes. Provider cost and the exact model revision were unavailable. The comparison covers the v5 prompt and evidence preparation together. It cannot establish a routing improvement or generalize to unseen questions.
+
 ## Compare one variable at a time
 
 1. Freeze the corpus revision, question set, reference labels, user scope and sample records. Use additional development questions for tuning. If report cases influenced tuning, disclose it.

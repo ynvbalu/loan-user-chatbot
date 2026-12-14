@@ -11,7 +11,7 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 | Milestone | Focus | Evidence to retain |
 | --- | --- | --- |
 | Week 1 · Released | Agent tools, user context, approvals, reliability and measurement | [Merged baseline and test history](IMPLEMENTATION_PROGRESS.md). [Week 1 release v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) at `20104c8`. |
-| Week 2 · W2.10.1 evidence-grounded answers | Policy retrieval, verifiable quotations and combined read-only questions | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md), [evaluation cases](WEEK2_EVALUATION_PLAN.md), failure analysis and demo |
+| Week 2 · W2.10.2 structured evidence | Preserve table meanings, rule conditions and source citations | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md), [evaluation cases](WEEK2_EVALUATION_PLAN.md), failure analysis and demo |
 | Weeks 3–4 · Open | Adapt the working application to new course material as it arrives | Reviewed scope, examples, tests and a release record for each week |
 | Week 5 · Tentative | Revisit staging alongside the cohort work | Reproducible build, persistent test data, access controls and recovery rehearsal |
 | Week 6 · Tentative | Demonstrate the integrated product and review release risks | [Production evidence](PRODUCTION_READINESS.md). Defer deployment if critical checks remain unresolved. |
@@ -20,7 +20,8 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 1. Use `v1.0.0` as the Week 1 regression baseline. Keep the existing Windows setup working.
 2. Keep the [historical and current desk checks](WEEK2_EVALUATION_PLAN.md#historical-answer-recheck) in the regression set. Measure generated answers and direct quotations separately.
-3. Evaluate [W2.10.1 evidence-grounded answers](WEEK2_IMPLEMENTATION_PLAN.md#w2101-evidence-grounded-answers) on fixed passages and include the results in the W2.10 report. The [independent wording check](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) reached 88.7%, below the 90% mean Recall@5 goal. Hybrid retrieval stays outside the chatbot.
+3. Keep [structured evidence](WEEK2_IMPLEMENTATION_PLAN.md#w2102-structured-evidence) opt-in. The [live v5 comparison](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) found 19/20 supported claims and 6/10 complete answers. Track missing qualifications and ambiguous requests separately from table display.
+4. Next consider query rewriting, tool selection and hybrid retrieval in separate steps. The [independent wording check](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) reached 88.7%, below the 90% mean Recall@5 goal. Hybrid retrieval stays outside the chatbot.
 
 ### Reading the earlier phases
 

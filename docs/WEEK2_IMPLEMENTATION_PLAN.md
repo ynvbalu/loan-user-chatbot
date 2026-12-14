@@ -1,5 +1,7 @@
 # Week 2 implementation plan
 
+**2026-12-14 · W2.10.2 structured evidence.** Built on [merged PR #36](https://github.com/ynvbalu/loan-user-chatbot/pull/36). The [live comparison](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) used the same passages, model setting and answer contract. Keep v5 opt-in and v2 as the default.
+
 **2026-12-14 · W2.10.1 evidence-grounded answers.** [Try v4 locally](../loan-user-agentic-python-service/README.md#read-only-policy-chat) or review the [design and acceptance checks](#w2101-evidence-grounded-answers). Dense retrieval and the v2 default remain unchanged. W2.10 still includes the evaluation report.
 
 **2026-12-13 · W2.9 evidence display.** The widget uses one structured request. [Expandable source rows](../loan-user-frontend/src/components/PolicySources.tsx) show the document, version, section, optional page and supporting passage. [D24](DECISION_LOG.md#d24--use-one-structured-request-for-chat-and-evidence) records the API choice. W2.10 covers the evaluation report.
@@ -85,6 +87,22 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.9 · Evidence display | `loan-user-frontend/src/components/ChatbotWidget.tsx`, `e2e/tests/chatbot.spec.ts` from repository root | Show document, version, section and supporting text. Preserve plain-text clients and request IDs. Render safely and submit each turn once. |
 | W2.10 · Report | `evaluation/`, proposed `docs/WEEK2_EVALUATION_REPORT.md` and existing metrics | Record evidence quality, failures, latency and cost. Run [Windows checks](../AGENTS.md#windows-verification) and the [browser suite](TESTING.md). |
 | W2.10.1 · Evidence-grounded answers | [Generation and citation changes](#w2101-evidence-grounded-answers) | Compare line selection with the existing quote-copying prompt on identical passages. Review meaning as well as citation validity. |
+| W2.10.2 · Structured evidence | [Evidence preparation and citations](#w2102-structured-evidence) | Show each supported row under its original headers and retain the conditions of a rule. |
+| W2.10.3 · Proposed | Query rewriting | Evaluate incomplete phrasing separately from tool routing. |
+| W2.10.4 · Proposed | Dynamic tool selection | Measure how often unseen questions reach the correct read-only tool and preserve transaction safeguards. |
+| W2.10.5 · Proposed | Hybrid retrieval | Compare retrieval quality, cost and latency before any switch. |
+| W2.10.6 · Proposed | Final evaluation | Use new questions and report generation, routing and retrieval separately. |
+| W2.11 · Proposed | Submission | Prepare evaluation, demo, documentation and a reviewed milestone release. |
+
+## W2.10.2 Structured evidence
+
+**Evaluated on fixed passages.** [Enable v5](../loan-user-agentic-python-service/README.md#structured-policy-evidence) to try it. See [offline results and limitations](WEEK2_EVALUATION_PLAN.md#w2102-structured-evidence-checks) and [live v5 results](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions). The model selected the correct rows in F01 and F03 and distinguished preflight from API scope in F11. It still left out conditions and missed the clarification control. Completeness stayed at 6/10. Keep these as regression cases. Evaluate ambiguous phrasing separately in the proposed W2.10.3 step.
+
+**Goal.** The v4 evaluation found four table citations without headings. Preserve the difference between a maximum and an example by attaching original column names to row values. Keep a rule and its nearby qualifications together. Preserve section headings so a reviewer instruction remains distinguishable from a description of system behavior.
+
+**Scope.** Prepare evidence after retrieval. Existing chunks, embeddings, filters and Qdrant remain unchanged. In the Python service, use `src/rag/evidence.py` to read Markdown table boundaries and verified PDF layout. Use `src/rag/retriever.py` and `src/prompts/rag/v5/answer.txt` to budget and send the resulting blocks. Use `src/rag/citations.py` to include context in the displayed quote while checking numbers against the selected lines. Allow v5 in `src/config/settings.py` and the existing evaluation commands.
+
+**Acceptance.** Test new column names and orders, actual training pages, Markdown alignment, ambiguous layouts, incomplete rows, prose qualifications and budget exclusions. Require quotations to be contiguous substrings of the supplied passage. Additional context may never legitimize a number from another row. Keep the 900-character limit and reject the entire draft on invalid evidence. Compare with v4 on the same passages. Record structural checks separately from any later approved live run. No routing, permissions, billing or transaction changes.
 
 ## W2.10.1 Evidence-grounded answers
 

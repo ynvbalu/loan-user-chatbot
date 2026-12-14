@@ -1,0 +1,142 @@
+"""Offline checks of source structure, budget exclusions and exact local quotations."""
+
+import json
+import unittest
+from unittest.mock import Mock, patch
+
+from src.rag import citations, evidence
+from src.rag.ingestion import IngestionError, ingest
+
+
+class EvidenceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.snapshot = ingest()
+
+    def pdf(self, key="LOAD-010@1.0", group="active"):
+        doc = self.snapshot[group][key]
+        return {**doc, **doc["sections"][0], "chunk_id": "a" * 64}
+
+    def markdown(self, text):
+        return dict(self.pdf(), page=None, path="example.md", text=text)
+
+    def answer(self, hit, first, last, statement):
+        _, spans = evidence.prepare(hit)
+        draft = {"outcome": "answer", "claims": [{
+            "source": "E1", "first_line": first, "last_line": last, "statement": statement,
+        }]}
+        return citations.resolve(json.dumps(draft), {"E1": hit}, use_lines=True, contexts={"E1": spans})
+
+    def test_pdf_cells_are_recovered_from_layout_and_cited_with_the_heading(self):
+        hit = self.pdf()
+        blocks, _ = evidence.prepare(hit)
+        table = next(block for block in blocks if "rows" in block)
+        self.assertEqual(table["header_line"], 3)
+        self.assertEqual(table["rows"][1], {"first_line": 5, "last_line": 5, "cells": {
+            "Coverage role": "Senior loan officer", "Maximum active": "30 loans",
+            "Example free capacity": "24 active leaves 6 slots",
+        }})
+        result = self.answer(hit, 5, 5, "The senior limit is 30 loans.")
+        citation, = result["citations"]
+        self.assertEqual(citation["quote"], "\n".join(hit["text"].splitlines()[2:5]))
+        self.assertEqual(citation["page"], 2)
+        self.assertNotIn("Operations lead", citation["quote"])
+
+    def test_wrapped_cell_requires_the_continuation_in_the_retrieved_text(self):
+        doc = self.snapshot["active"]["LOAD-010@1.0"]
+        section = next(s for s in doc["sections"] if s["section"] == "9")
+        hit = {**doc, **section, "chunk_id": "b" * 64}
+        blocks, _ = evidence.prepare(hit)
+        row = blocks[0]["rows"][0]
+        self.assertEqual((row["first_line"], row["last_line"]), (2, 3))
+        self.assertTrue(row["cells"]["When to consult it"].endswith("chat transfer."))
+        partial = dict(hit, text="\n".join(hit["text"].splitlines()[:2]))
+        blocks, _ = evidence.prepare(partial)
+        self.assertNotIn("rows", blocks[0])
+        self.assertNotIn("transfer.", blocks[0]["text"])
+
+    def test_pdf_context_must_match_the_passage_and_edition(self):
+        old = self.pdf("SLA-009@1.0", "archived")
+        blocks, _ = evidence.prepare(old)
+        self.assertTrue(any("rows" in block for block in blocks))
+        for change in ({"path": "../fake.pdf"}, {"page": 2}, {"version": "8.1"},
+                       {"text": "\n".join(old["text"].splitlines()[3:])}):
+            with self.subTest(change=change):
+                blocks, _ = evidence.prepare(dict(old, **change))
+                self.assertFalse(any("rows" in block for block in blocks))
+
+    def test_unverified_pdf_cannot_provide_layout(self):
+        with patch.object(evidence, "verified_bytes", side_effect=IngestionError("checksum mismatch")):
+            with self.assertRaises(IngestionError):
+                evidence.prepare(self.pdf())
+
+    def test_pdf_columns_must_align_and_share_a_border(self):
+        def layout(offset, gap):
+            def draw(visitor_operand_before, visitor_text):
+                identity = [1, 0, 0, 1, 0, 0]
+                for y, font, labels, shift in (
+                    (90, "Bold", ("Time allowed", "Desk"), 0),
+                    (70 - gap, "Regular", ("48 hours", "Blue team"), offset),
+                ):
+                    visitor_operand_before(b"re", [10, y, 200, 20], identity, identity)
+                    for x, text in zip((15, 120 + shift), labels):
+                        visitor_text(text, identity, [1, 0, 0, 1, x, y + 5], {"/BaseFont": font}, 10)
+            page = Mock()
+            page.extract_text.side_effect = draw
+            return evidence._page_rows(page)
+
+        hit = {"page": 1, "text": "Time allowed Desk\n48 hours Blue team"}
+        for offset, gap in ((0, 0), (10, 0), (0, 20)):
+            with patch.object(evidence, "_pdf_rows", return_value=layout(offset, gap)):
+                blocks, _ = evidence.prepare(hit)
+            if offset or gap:
+                self.assertNotIn("rows", blocks[0])
+            else:
+                self.assertEqual(blocks[0]["rows"][0]["cells"], {"Time allowed": "48 hours", "Desk": "Blue team"})
+
+    def test_markdown_column_order_values_and_multiple_tables(self):
+        hit = self.markdown(
+            "Summary\n\n| Hours | Unit name |\n| ---: | :--- |\n| 7 | First \\| shift |\n\n"
+            "Unit name | Days\n--- | ---\nSecond shift | 8"
+        )
+        blocks, spans = evidence.prepare(hit)
+        self.assertEqual(blocks[1]["rows"][0]["cells"], {"Hours": "7", "Unit name": "First \\| shift"})
+        self.assertEqual(blocks[2]["rows"][0]["cells"], {"Unit name": "Second shift", "Days": "8"})
+        self.assertEqual(spans[5], (3, 5))
+        self.assertEqual(spans[9], (7, 9))
+        self.assertNotIn(4, spans)
+
+    def test_ambiguous_or_incomplete_markdown_is_preserved_without_guessing(self):
+        for text in ("| Unit | unit |\n| --- | --- |\n| First | 8 |",
+                     "A | B\n--- | ---\nA | B | C", "Role | Value\nFirst | 9",
+                     "```text\nA | B\n--- | ---\nA | B\n```",
+                     "| First | 11 |\n| Second | 42 |"):
+            with self.subTest(text=text):
+                blocks, _ = evidence.prepare(self.markdown(text))
+                self.assertEqual([b["text"] for b in blocks], [text])
+
+    def test_neighbors_and_headings_are_display_context_only(self):
+        hit = self.markdown("| Unit | 2026 ceiling |\n| --- | --- |\n| First | 11 |\n| Second | 42 |")
+        for number in (11, 2026):
+            result = self.answer(hit, 4, 4, f"The second ceiling is {number}.")
+            self.assertEqual(result["failure_detail"], "unsupported_number")
+            self.assertEqual(result["citations"], [])
+        for first, last in ((1, 1), (2, 2), (1, 4), (3, 4)):
+            self.assertEqual(self.answer(hit, first, last, "Check the unit.")["reason"], "invalid_citation")
+        quote = self.answer(hit, 4, 4, "The second ceiling is 42.")["citations"][0]["quote"]
+        self.assertEqual(quote, hit["text"])
+
+    def test_wrapped_conditions_stay_with_their_list_item(self):
+        item = "1. Accept the request only if the file is ready.\r\nExcept on a documented hold."
+        hit = self.markdown(item + "\r\n2. Perform the separate review.")
+        blocks, _ = evidence.prepare(hit)
+        self.assertEqual(len(blocks), 2)
+        self.assertIn("Except", blocks[0]["text"])
+        self.assertEqual(self.answer(hit, 1, 1, "Check the file.")["citations"][0]["quote"], item)
+        self.assertEqual(self.answer(hit, 1, 3, "Check the file.")["reason"], "invalid_citation")
+
+    def test_oversized_context_rejects_the_answer_instead_of_truncating(self):
+        hit = self.markdown("Department | Limit\n--- | ---\n" + "x" * 900 + " | 40\nSecond unit | 42")
+        result = self.answer(hit, 4, 4, "The limit is 42.")
+        self.assertEqual(result["failure_detail"], "invalid_line_range")
+        self.assertEqual(result["citations"], [])

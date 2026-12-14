@@ -102,6 +102,24 @@ class PolicyChatTests(unittest.TestCase):
         self.chat.assert_not_called()
         self.business.assert_not_called()
 
+    def test_v5_structured_api_displays_exact_header_and_row_from_a_single_line_selection(self):
+        self.enterContext(patch.object(settings, "RAG_ANSWER_VERSION", "v5"))
+        table = "| Group | Capacity |\n| --- | --- |\n| Review | 37 files |"
+        self.hit.update(page=None, path="teams.md", text=f"Before the table\n{table}\nAfter the table")
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"outcome": "answer", "claims": [
+            {"source": "E1", "first_line": 4, "last_line": 4, "statement": "Review has capacity for 37 files."},
+        ]}))
+        result = self.send("What is the review capacity under the policy?")
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertIn("37 files. [1]", result["message"])
+        citation, = result["data"]["citations"]
+        self.assertEqual(citation["quote"], table)
+        self.assertNotIn("blocks", citation)
+        self.assertNotIn("teams.md", json.dumps(result))
+        self.model.invoke.assert_called_once()
+        self.business.assert_not_called()
+        self.http.get.assert_not_called()
+
     def test_v4_renders_the_selected_table_and_replays_without_another_call(self):
         self.enterContext(patch.object(settings, "RAG_ANSWER_VERSION", "v4"))
         table = "Team | Maximum | Example\nReview | 37 files | 19 files"

@@ -15,13 +15,14 @@ from . import search
 from .chat import AnswerError, client as _client, valid_completion
 from .chunking import ChunkingError
 from .citations import abstain, locate, numbered_lines, resolve, routing_lookup
+from .evidence import prepare as prepare_evidence
 from .ingestion import IngestionError
 from .metadata_filters import Filters, add_arguments, from_args
 from .mistral_embeddings import EmbeddingError
 from .vector_store import VectorStoreError
 
 PROMPT_VERSION = "v2"
-ANSWER_VERSIONS = ("v2", "v3", "v4")
+ANSWER_VERSIONS = ("v2", "v3", "v4", "v5")
 # Provisional for the current Mistral corpus. Similarity alone cannot establish support.
 MIN_SCORE = 0.70
 _DOCUMENT = r"\b[A-Z]+(?:-[A-Z]+)*-\d{3}\b"
@@ -69,14 +70,17 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     evidence = {}
     messages = []
     rows = []
-    use_lines = version == "v4"
+    use_lines = version in ("v4", "v5")
+    contexts = {} if version == "v5" else None
     instructions = SystemMessage(content=load_rag_prompt(version).format(as_of=as_of))
     for label, hit in available.items():
         row = {"source": label, **{key: hit[key] for key in (
             "document_id", "title", "version", "effective_from", "effective_until",
             "section", "heading",
         )}}
-        if use_lines:
+        if contexts is not None:
+            row["blocks"], context = prepare_evidence(hit)
+        elif use_lines:
             row["lines"] = numbered_lines(hit["text"])
         else:
             row["text"] = hit["text"]
@@ -89,6 +93,8 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
             break
         messages = candidate
         evidence[label] = hit
+        if contexts is not None:
+            contexts[label] = context
         rows.append(row)
 
     if not evidence:
@@ -113,7 +119,7 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     if not valid_completion(reply):
         result = abstain("invalid_response")
     else:
-        result = resolve(reply.content, evidence, use_lines=use_lines)
+        result = resolve(reply.content, evidence, use_lines=use_lines, contexts=contexts)
         # Only the legacy prompts use empty claims for the verified contact fallback.
         if direct_quote and result.get("failure_detail") == "empty_claims" and len(evidence) == len(available):
             result = direct_quote
