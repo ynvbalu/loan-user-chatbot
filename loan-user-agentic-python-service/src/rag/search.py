@@ -10,6 +10,9 @@ from datetime import date
 
 import httpx
 
+from src.core.prompt_loader import PromptConfigError
+
+from . import chat, query_rewrite
 from .chunking import ChunkingError
 from .embeddings import embedding_key, load_corpus
 from .indexing import policy_points, unit_direction
@@ -117,8 +120,11 @@ def dense_rankings(question: str, scope: SearchScope, groups: dict[str, dict[str
 
 
 def run_variants(question: str, variants: dict[str, Filters], *, as_of: str | None = None,
-                 live: bool = False, mistral_transport=None, qdrant_transport=None) -> dict:
+                 live: bool = False, mistral_transport=None, qdrant_transport=None,
+                 rewriter: query_rewrite.Rewriter | None = None) -> dict:
     """Share the dated scope and one query embedding across retrieval comparisons."""
+    if rewriter is not None and len(variants) != 1:
+        raise ValueError("Query rewriting requires a single filtered scope")
     scope = prepare_scope(question, as_of)
     report = {
         "mode": "live" if live else "preview", "as_of": scope.when, "scope_size": len(scope.points),
@@ -132,7 +138,19 @@ def run_variants(question: str, variants: dict[str, Filters], *, as_of: str | No
         if allowed:
             groups[name] = allowed
     if not live or not groups:
+        if rewriter is not None:
+            status = "preview" if not live else "empty_scope"
+            report["rewrite"] = {"status": status, "requests": 0, "tokens": None}
         return report
+
+    if rewriter is not None:
+        # Each heading must be visible after every explicit and inferred filter.
+        allowed = next(iter(groups.values()))
+        chunks = (scope.chunks[p.payload["chunk_id"]] for p in allowed.values())
+        headings = ((chunk["title"], chunk["heading"]) for chunk in chunks)
+        question, report["rewrite"] = rewriter(question, scope.when, headings)
+        if question is None:
+            return report
 
     rankings, tokens = dense_rankings(question, scope, groups, TOP_K, mistral_transport=mistral_transport,
                                      qdrant_transport=qdrant_transport)
@@ -143,9 +161,9 @@ def run_variants(question: str, variants: dict[str, Filters], *, as_of: str | No
 
 
 def run(question: str, *, as_of: str | None = None, live: bool = False, filters: Filters = Filters(),
-        mistral_transport=None, qdrant_transport=None) -> dict:
+        mistral_transport=None, qdrant_transport=None, rewriter: query_rewrite.Rewriter | None = None) -> dict:
     report = run_variants(question, {"search": filters}, as_of=as_of, live=live,
-                          mistral_transport=mistral_transport, qdrant_transport=qdrant_transport)
+                          mistral_transport=mistral_transport, qdrant_transport=qdrant_transport, rewriter=rewriter)
     report.update(report.pop("variants")["search"])
     return report
 
@@ -154,13 +172,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("question", help="Use only synthetic policy questions")
     parser.add_argument("--as-of", help="Policy date YYYY-MM-DD, defaults to the library reference date")
+    query_rewrite.add_argument(parser)
     add_arguments(parser)
     parser.add_argument("--live", action="store_true", help="Send the question to Mistral and search Qdrant")
     args = parser.parse_args()
     logging.getLogger("pypdf").setLevel(logging.CRITICAL)
     try:
-        print(json.dumps(run(args.question, as_of=args.as_of, live=args.live, filters=from_args(args)), indent=2))
-    except (IngestionError, ChunkingError, EmbeddingError, VectorStoreError) as exc:
+        rewriter = None
+        if args.rewrite_query:
+            model, budget = chat.client() if args.live else (None, None)
+            rewriter = query_rewrite.bind(model, budget)
+        print(json.dumps(run(args.question, as_of=args.as_of, live=args.live, filters=from_args(args),
+                             rewriter=rewriter), indent=2))
+    except (IngestionError, ChunkingError, EmbeddingError, VectorStoreError, PromptConfigError, chat.AnswerError) as exc:
         print(f"Policy search unavailable. {exc}.", file=sys.stderr)
         return 1
     except OSError:

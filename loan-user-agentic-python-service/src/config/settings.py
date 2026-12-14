@@ -21,6 +21,7 @@ LOAN_TRANSFER_API_URL = f"{BASE_API_URL}/api/loans/transfer"
 LLM_PROVIDER = Provider.parse(os.getenv("LLM_PROVIDER", "openai"))
 PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v1")
 RAG_ENABLED = os.getenv("RAG_ENABLED", "false").strip().casefold() == "true"
+RAG_QUERY_REWRITE = os.getenv("RAG_QUERY_REWRITE", "false").strip().casefold() == "true"
 RAG_ANSWER_VERSION = os.getenv("RAG_ANSWER_VERSION", "v2").strip()
 if RAG_ENABLED and RAG_ANSWER_VERSION not in ("v2", "v4", "v5"):
     raise ValueError("RAG_ANSWER_VERSION must be v2, v4 or v5 for policy chat")

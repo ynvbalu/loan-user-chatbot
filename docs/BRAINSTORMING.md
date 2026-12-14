@@ -2,6 +2,10 @@
 
 Use this page for ideas worth revisiting. An idea here carries no approval to build it. Move decisions to the [decision log](DECISION_LOG.md) and results to [progress](IMPLEMENTATION_PROGRESS.md).
 
+## 2026-12-14 · How should short policy questions be expanded?
+
+Free-form model rewrites can lose negation, add an assumption or replace a named document. Handwritten synonyms require continual updates. [D28](DECISION_LOG.md#d28--expand-the-search-from-scoped-headings) limits added terms to eligible headings and retains the request. How often does extra terminology improve the top five results? How often does it bias them toward the wrong section? Measure both before enabling it broadly.
+
 ## 2026-12-14 · Where should we recover table structure?
 
 Changing chunk text at ingestion would require new embeddings and a fresh index comparison. Inferring headings from word spacing risks placing multiword labels under the wrong column. [D27](DECISION_LOG.md#d27--prepare-structured-evidence-after-retrieval) uses verified layout at answer time. How often does a passage contain a row without its header? Measure this before revisiting chunk boundaries. Keep evaluation of model interpretation separate from recovery of source structure.

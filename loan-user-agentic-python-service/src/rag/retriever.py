@@ -11,7 +11,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from src.core.prompt_loader import PromptConfigError, load_rag_prompt
 
-from . import search
+from . import query_rewrite, search
 from .chat import AnswerError, client as _client, valid_completion
 from .chunking import ChunkingError
 from .citations import abstain, locate, numbered_lines, resolve, routing_lookup
@@ -133,13 +133,13 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
 
 
 def run(question: str, *, as_of: str | None = None, live: bool = False, filters: Filters = Filters(),
-        prompt_version: str | None = None) -> dict:
+        prompt_version: str | None = None, rewrite_query: bool = False) -> dict:
     """Keep previews offline. Optional filter extraction precedes answer generation."""
     version = PROMPT_VERSION if prompt_version is None else prompt_version
     load_rag_prompt(version)  # Validate and cache the template before any paid retrieval.
-    if live:
-        model, budget = _client()
-    retrieved = search.run(question, as_of=as_of, live=live, filters=filters)
+    model, budget = _client() if live else (None, None)
+    options = {"rewriter": query_rewrite.bind(model, budget)} if rewrite_query else {}
+    retrieved = search.run(question, as_of=as_of, live=live, filters=filters, **options)
     # Keep the question, raw completions and full search payload out of the report.
     report = {
         "status": "preview", "as_of": retrieved["as_of"], "eligible": retrieved["eligible"],
@@ -149,6 +149,10 @@ def run(question: str, *, as_of: str | None = None, live: bool = False, filters:
         "embedding_requests": retrieved["requests_to_mistral"],
         "chat_requests": 0, "chat_tokens": None, "passages_sent": 0,
     }
+    if "rewrite" in retrieved:
+        report["rewrite"] = retrieved["rewrite"]
+        if report["rewrite"]["status"] == "clarify":
+            return {**report, **abstain("ambiguous_question")}
     if live:
         report.update(_generate(question.strip(), retrieved, version, model, budget))
     return report
@@ -160,13 +164,14 @@ def main() -> int:
     parser.add_argument("--as-of", help="Policy date YYYY-MM-DD, defaults to the library reference date")
     parser.add_argument("--prompt-version", choices=ANSWER_VERSIONS, default=PROMPT_VERSION,
                         help="Select the standalone answer prompt (default: %(default)s)")
+    query_rewrite.add_argument(parser)
     add_arguments(parser)
     parser.add_argument("--live", action="store_true", help="Use embedding and chat credits for one question")
     args = parser.parse_args()
     logging.getLogger("pypdf").setLevel(logging.CRITICAL)
     try:
         report = run(args.question, as_of=args.as_of, live=args.live, filters=from_args(args),
-                     prompt_version=args.prompt_version)
+                     prompt_version=args.prompt_version, rewrite_query=args.rewrite_query)
         print(json.dumps(report, indent=2))
     except (IngestionError, ChunkingError, EmbeddingError, VectorStoreError, PromptConfigError, AnswerError) as exc:
         print(f"Policy answer unavailable. {exc}.", file=sys.stderr)

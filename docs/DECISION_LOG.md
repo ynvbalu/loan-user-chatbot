@@ -2,6 +2,10 @@
 
 Status as of 2026-12-14. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D28 · Expand the search from scoped headings
+
+**Adopted for opt-in evaluation · 2026-12-14.** [W2.10.3](WEEK2_IMPLEMENTATION_PLAN.md#w2103-query-rewriting) lets a model select titles and section headings from the eligible corpus after date and metadata checks. Only the embedding input receives those terms. This keeps the original wording, authorization and answer requirements intact. The added chat call costs time and tokens and may still select a poor topic. Keep the feature off by default pending measured results.
+
 ## D27 · Prepare structured evidence after retrieval
 
 **Adopted for local evaluation · 2026-12-14.** [W2.10.2](WEEK2_IMPLEMENTATION_PLAN.md#w2102-structured-evidence) keeps chunk identities stable. Recover columns from verified layout and Markdown separators only when the corresponding header and values are present in the authorized passage. Keep uncertain text as prose. V5 can display more context than the model selected, but numeric checks still use the selected lines. Revisit ingestion if partial tables frequently lose their headers across chunks.

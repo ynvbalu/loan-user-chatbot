@@ -1,5 +1,7 @@
 # Week 2 implementation plan
 
+**2026-12-14 · W2.10.3 query rewriting.** Built on local W2.10.2 commit `53f6bc3`. [Query rewriting](#w2103-query-rewriting) is available for opt-in evaluation. See the [Windows previews](WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows) and [offline results](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks). Evaluate retrieval separately from answer generation, policy routing and access control.
+
 **2026-12-14 · W2.10.2 structured evidence.** Built on [merged PR #36](https://github.com/ynvbalu/loan-user-chatbot/pull/36). The [live comparison](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) used the same passages, model setting and answer contract. Keep v5 opt-in and v2 as the default.
 
 **2026-12-14 · W2.10.1 evidence-grounded answers.** [Try v4 locally](../loan-user-agentic-python-service/README.md#read-only-policy-chat) or review the [design and acceptance checks](#w2101-evidence-grounded-answers). Dense retrieval and the v2 default remain unchanged. W2.10 still includes the evaluation report.
@@ -88,11 +90,19 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.10 · Report | `evaluation/`, proposed `docs/WEEK2_EVALUATION_REPORT.md` and existing metrics | Record evidence quality, failures, latency and cost. Run [Windows checks](../AGENTS.md#windows-verification) and the [browser suite](TESTING.md). |
 | W2.10.1 · Evidence-grounded answers | [Generation and citation changes](#w2101-evidence-grounded-answers) | Compare line selection with the existing quote-copying prompt on identical passages. Review meaning as well as citation validity. |
 | W2.10.2 · Structured evidence | [Evidence preparation and citations](#w2102-structured-evidence) | Show each supported row under its original headers and retain the conditions of a rule. |
-| W2.10.3 · Proposed | Query rewriting | Evaluate incomplete phrasing separately from tool routing. |
+| W2.10.3 · Query rewriting | [Expand search terms](#w2103-query-rewriting) | Use eligible headings for incomplete phrasing, retain the question and clarify an ambiguous topic before search. |
 | W2.10.4 · Proposed | Dynamic tool selection | Measure how often unseen questions reach the correct read-only tool and preserve transaction safeguards. |
 | W2.10.5 · Proposed | Hybrid retrieval | Compare retrieval quality, cost and latency before any switch. |
 | W2.10.6 · Proposed | Final evaluation | Use new questions and report generation, routing and retrieval separately. |
 | W2.11 · Proposed | Submission | Prepare evaluation, demo, documentation and a reviewed milestone release. |
+
+## W2.10.3 Query rewriting
+
+**Goal.** A short question such as “Senior officer work load?” can be searched with the policy title and heading “Employee workload limits” and “Capacity by role”. An unspecified limit may need clarification. The model chooses among the dated library's headings, keeping domain-specific wording out of Python.
+
+**Scope.** Add a versioned prompt in `src/prompts/rag/v1/rewrite.txt`, load it through `src/core/prompt_loader.py` and validate choices in `src/rag/query_rewrite.py`. Apply it through `src/rag/search.py` after all filters. Carry only the decision and usage into `src/rag/retriever.py`. Keep policy chat opt-in through `src/config/settings.py` and `src/core/policy_tool.py`. The existing copied-text lookup, participant checks, answer prompts and default v2 stay intact.
+
+**Acceptance.** With the option off or in preview, spend no extra calls. With it on, send the current policy question and eligible titles and headings to the configured chat model at most once. Accept only keep, clarify or one or two unique catalog choices. Preserve the question verbatim in the embedding input and pass the original question to answer generation. Reject invented IDs, extra instructions and invalid shapes. Keep the original search on invalid suggestions or budget overflow. Stop on a failed model call or expired turn. Clarification skips embedding, search and answer generation. Verify the same scope, request replay and read-only behavior with scripted providers. See the [comparison plan](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks).
 
 ## W2.10.2 Structured evidence
 

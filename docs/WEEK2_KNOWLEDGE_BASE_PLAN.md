@@ -249,6 +249,29 @@ Read the first five matches in descending cosine similarity. Each includes the o
 
 If a query fails, check the local build and run the read-only index preview before retrying. A failure after embedding may already have consumed credits. Search checks the returned matches and does not rescan the entire remote collection.
 
+## Preview query rewriting on Windows
+
+From the Python service directory, use the verified corpus and local embedding bundle to run either preview. Both check the [rewrite prompt](../loan-user-agentic-python-service/src/prompts/rag/v1/rewrite.txt) and scope without sending data or spending credits. Expect `rewrite.status` to be `preview` and `rewrite.requests` to be zero.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.search "Senior loan officer work load?" --rewrite-query
+.\.venv\Scripts\python.exe -m src.rag.retriever "Senior loan officer work load?" --rewrite-query --prompt-version v5
+```
+
+**Live comparison.** With separate approval for paid use, compare the search command with and without `--rewrite-query` by adding `--live`. Keep the question, date and filters identical. Search returns rankings. The retriever command can also generate an answer. The standalone switch is independent of the [chat setting](../loan-user-agentic-python-service/README.md#optional-policy-query-rewriting).
+
+After all filters, the [rewriter](../loan-user-agentic-python-service/src/rag/query_rewrite.py) gives the configured chat model the current question and a numbered list of eligible titles and headings. Only the catalog terms behind one or two valid choices can be appended to the original text. The same point IDs remain eligible. The answer generator sees the original wording. No history, pending approvals or loan records enter the rewrite prompt.
+
+| Rewrite status | Effect |
+| --- | --- |
+| `expanded` | Embed the original text with the selected local terms. |
+| `keep` | Embed the original question unchanged. |
+| `clarify` | Return a clarification before embedding, vector search or answer generation. |
+| `invalid_choice`, `context_limit`, `embedding_limit` | Retain the original search without truncating any user constraints. |
+| `empty_scope` | No eligible passages. Skip the model and search. |
+
+Check `rewrite.requests` and `rewrite.tokens` separately from embedding, filter and answer usage. A failed provider request stops the lookup without a retry. A valid heading can still steer the search poorly. Compare the actual evidence against the [evaluation plan](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks).
+
 ## Ask a policy question on Windows
 
 Run the [standalone answer command](../loan-user-agentic-python-service/src/rag/retriever.py) in `loan-user-agentic-python-service` after [checking search](#search-policy-passages-on-windows). Start with an offline preview. It checks the local prompt and corpus and reports the eligible count. It does not test the providers.

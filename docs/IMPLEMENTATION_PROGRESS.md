@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-14 · W2.10.3 query rewriting
+
+Started from local W2.10.2 commit `53f6bc3`. [Optional query rewriting](../loan-user-agentic-python-service/README.md#optional-policy-query-rewriting) lets the chat model select up to two headings after date and metadata filters. Only the embedding input gains those terms. The original question goes to answer generation. An ambiguous request can return for clarification before an embedding or Qdrant search. [D28](DECISION_LOG.md#d28--expand-the-search-from-scoped-headings) keeps this independent of tool routing, approval handling and the default v2 answer prompt. No changes to the local credentials, running applications or index.
+
+**Windows verification.** All 355 Python tests passed under each simulated provider with external connections blocked. Both command previews passed. The first browser run hit a Windows permission error starting isolated Spring Boot. Rerunning with the necessary local permission passed all 27 Playwright tests with scripted Mistral responses. That suite disables policy retrieval. Separate Java unit tests, frontend lint and production build were skipped for this Python change.
+
+**Offline evidence.** The [scripted checks](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks) covered both policy dates, the 12 regression questions and two short workload variants. Both workload variants and “What is the policy limit?” reached the rewrite step through FastAPI with the actual local catalog. A scripted clarification skipped the embedding, search and business tools. These results establish request handling only. Topic selection can still be wrong and the extra request adds latency and cost.
+
+**Manual check.** Run the [two offline previews](WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows). For chat, enable both `RAG_ENABLED` and `RAG_QUERY_REWRITE` in the ignored service environment and restart Python after saving pending work. A restart loses sessions and pending approvals. Paid comparisons require separate approval. Live W2.10.3 quality and retrieval gains remain unverified.
+
 ## 2026-12-14 · W2.10.2 structured evidence
 
 **Live follow-up.** Ran [all 12 regression questions](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) once with `mistral-small-latest`, the same ordered passages and no retries. All 20 quotes matched their sources. Manual review found 19/20 fully supported claims, 6/10 complete answers and 1/2 successful controls. The missing headings were restored. F02 still declined, F04 failed to clarify, and three answers lacked required qualifications. Used 19,105 reported chat tokens. No new embeddings, searches, writes to application data or app restarts. Kept v5 opt-in. This follow-up used the existing implementation and changed documentation only.

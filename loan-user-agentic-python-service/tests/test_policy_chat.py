@@ -37,12 +37,14 @@ class PolicyChatTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(settings, "RAG_ENABLED", True))
         self.enterContext(patch.object(settings, "RAG_ANSWER_VERSION", "v2"))
+        self.enterContext(patch.object(settings, "RAG_QUERY_REWRITE", False))
         self.enterContext(patch.object(routes, "agent_executor", agent.create_agent()))
         self.client = self.enterContext(TestClient(create_app(metrics_path=None)))
         self.session = uuid4()
         self.addCleanup(self.client.delete, "/api/v1/sessions/" + str(self.session))
         self.business = self.enterContext(patch.object(ChatOpenAI, "astream"))
         self.http = self.enterContext(patch.object(backend, "requests"))
+        self.run_search = retriever.search.run
         self.search = self.enterContext(patch.object(retriever.search, "run"))
         self.hit = {
             "chunk_id": "a" * 64, "document_id": "LOAN-POL-001", "version": "2.0",
@@ -100,6 +102,29 @@ class PolicyChatTests(unittest.TestCase):
             self.assertIsNone(result["tool_used"])
         self.search.assert_not_called()
         self.chat.assert_not_called()
+        self.business.assert_not_called()
+
+    def test_rewrite_clarification_is_terminal_and_replayed_without_a_second_model_call(self):
+        self.enterContext(patch.object(settings, "RAG_QUERY_REWRITE", True))
+        self.search.side_effect = self.run_search
+        key = str(uuid4())
+        point = SimpleNamespace(payload={"chunk_id": self.hit["chunk_id"]})
+        scope = retriever.search.SearchScope("2026-12-13", "test", 1, {"one": point},
+                                             {self.hit["chunk_id"]: self.hit})
+        self.model.invoke.return_value = AIMessage(content='{"choice":"clarify"}')
+        with patch.object(retriever.search, "prepare_scope", return_value=scope), \
+                patch.object(retriever.search, "dense_rankings") as rank:
+            result = self.send("What is the policy limit?", request_id=key)
+            replay = self.send("What is the policy limit?", request_id=key)
+        self.assertEqual(result["status"], "NEEDS_INPUT")
+        self.assertEqual(result["tool_used"], "search_loan_policies")
+        self.assertIn("specify which policy", result["message"])
+        self.assertIsNone(result["data"])
+        self.assertEqual(result["message"], replay["message"])
+        self.model.invoke.assert_called_once()
+        self.search.assert_called_once()
+        rank.assert_not_called()
+        self.http.get.assert_not_called()
         self.business.assert_not_called()
 
     def test_v5_structured_api_displays_exact_header_and_row_from_a_single_line_selection(self):
@@ -202,6 +227,7 @@ class PolicyChatTests(unittest.TestCase):
         self.business.assert_not_called()
 
     def test_mixed_question_reads_current_facts_without_sending_records_to_the_model(self):
+        self.enterContext(patch.object(settings, "RAG_QUERY_REWRITE", True))
         self.http.get.side_effect = [
             record({"oooStatus": True}), record({"loanCount": 2, "hasLoans": True}), record(True),
             record({"oooStatus": False}),
@@ -213,6 +239,7 @@ class PolicyChatTests(unittest.TestCase):
                          ["/api/users/username/alex", "/api/loans/username/alex/has-loans",
                           "/api/users/exists/username/linda"])
         self.assertNotIn("alex", self.search.call_args.args[0].lower())
+        self.assertNotIn("rewriter", self.search.call_args.kwargs)
         self.assertNotIn("linda", self.model.invoke.call_args.args[0][1].content.lower())
         self.assertIn("in office. Chat transfer is blocked",
                       self.send("Is the transfer still allowed after Alex returns?")["message"])

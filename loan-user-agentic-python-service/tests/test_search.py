@@ -120,6 +120,38 @@ class PolicySearchTest(unittest.TestCase):
         self.assertEqual(hits[0]["title"], "Sample guide")
         self.assertNotIn("embedding", hits[0])
 
+    def test_rewrite_sees_only_headings_left_by_the_date_and_metadata_filters(self):
+        bundle, chunks = corpus()
+        for chunk in chunks:
+            chunk["heading"] = "Topic " + chunk["chunk_id"]
+        original = "Which checks apply in Operations?"
+        self.question = original + "\nSample guide\nTopic 0"
+        seen = []
+
+        def rewrite(question, when, headings):
+            seen.append((question, when, list(headings)))
+            return self.question, {"status": "expanded"}
+
+        with patch.object(search, "load_corpus", return_value=(bundle, chunks)), \
+                patch("src.rag.metadata_filters._propose", return_value=({"department": "Operations"}, 10)) as infer:
+            result = search.run(original, filters=Filters(infer=True), live=True, rewriter=rewrite,
+                                qdrant_transport=httpx.MockTransport(self.qdrant),
+                                mistral_transport=httpx.MockTransport(self.mistral))
+            self.assertEqual(infer.call_args.args[0], original)
+            self.assertEqual(seen, [(original, "2026-12-13", [("Sample guide", f"Topic {i}") for i in range(3)])])
+            self.assertEqual(self.allowed, list(self.points)[:3])
+            self.assertEqual(result["eligible"], 3)
+            self.assertEqual(self.calls, ["inspect", "embed", "query"])
+            self.assertNotIn(original, json.dumps(result))
+
+            self.question = original + "\nSample guide\nTopic 7"
+            search.run(original, filters=Filters(version="1.0"), as_of="2026-11-30", live=True, rewriter=rewrite,
+                       qdrant_transport=httpx.MockTransport(self.qdrant),
+                       mistral_transport=httpx.MockTransport(self.mistral))
+            self.assertEqual(seen[-1], (original, "2026-11-30", [("Sample guide", "Topic 7")]))
+            self.assertEqual(self.allowed, list(self.points)[-1:])
+            self.assertEqual(self.calls, ["inspect", "embed", "query"] * 2)
+
     def test_effective_interval_excludes_end_date(self):
         hit, = self.execute("2026-11-30")["results"]
         self.assertEqual(self.allowed, list(self.points)[-1:])

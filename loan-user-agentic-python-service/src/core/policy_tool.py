@@ -110,7 +110,8 @@ class SearchLoanPolicies(BaseTool):
                 report = lookup(input_str)
             else:
                 from src.rag import retriever
-                report = retriever.run(question, live=True, prompt_version=settings.RAG_ANSWER_VERSION)
+                report = retriever.run(question, live=True, prompt_version=settings.RAG_ANSWER_VERSION,
+                                       rewrite_query=settings.RAG_QUERY_REWRITE and source is None)
             if report["status"] == "answered":
                 message, data = _format_answer(report)
                 status = "SUCCESS"

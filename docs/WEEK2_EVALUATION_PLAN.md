@@ -535,6 +535,16 @@ Score factual completeness and case-specific requirements out of ten, both contr
 
 **Interpretation.** The 95% citation threshold was met on these reused cases. Completeness remains below the 90% target. The extra 275 tokens were a 1.5% increase. Latencies measure model calls only, and p95 is the maximum of 12 observations. No retries, embedding calls, vector queries, business calls or database writes. Provider cost and the exact model revision were unavailable. The comparison covers the v5 prompt and evidence preparation together. It cannot establish a routing improvement or generalize to unseen questions.
 
+## W2.10.3 query rewriting checks
+
+**2026-12-14 · Offline results.** Both [Windows previews](WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows) reported 157 eligible passages and zero rewrite requests. The local corpus produced 120 distinct title and heading pairs for 2026-12-13 and eight for 2026-11-30. The 12 regression questions fit the Mistral byte-based input estimate with at least 8,250 units remaining. Scripted keep decisions preserved all 12 questions. Scripted topic choices preserved both original short workload questions and appended the local workload title and capacity heading.
+
+**Test boundaries.** The [rewrite tests](../loan-user-agentic-python-service/tests/test_query_rewrite.py) check the decision and both model inputs. The [search tests](../loan-user-agentic-python-service/tests/test_search.py) verify the embedding input and permitted Qdrant IDs with simulated HTTP. The [API tests](../loan-user-agentic-python-service/tests/test_policy_chat.py) verify clarification and replay. These checks cannot measure real topic selection, answer quality or Recall@5.
+
+Start with offline comparisons. Inspect what reaches the model, embedding service and answer generator for a short question, an already complete question, a comparison, an ambiguous request and an unsupported topic. Verify both policy dates and a narrowed scope. Exercise malformed output, invented choices, timeout, input limits, replay and the disabled path. Any change to permitted records, dates, filters, approvals or tool choice fails the check.
+
+For a separately approved live comparison, hold the original questions, dates, filters, model, corpus and top five constant. Compare the original and expanded rankings against labeled evidence. Record gains, losses, clarification errors, extra tokens and latency. Report clarification and missing facts separately from Recall@5. A better retrieval score alone cannot establish that a complete answer was generated. Keep routing misses in the W2.10.4 evaluation.
+
 ## Compare one variable at a time
 
 1. Freeze the corpus revision, question set, reference labels, user scope and sample records. Use additional development questions for tuning. If report cases influenced tuning, disclose it.
