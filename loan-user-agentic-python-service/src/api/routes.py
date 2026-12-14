@@ -218,6 +218,8 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
                 "input": text, "chat_history": history,
                 "reference_username": chat.business.username,
             })
+            # AgentExecutor can convert a tool timeout into a generic stop message.
+            backend.remaining()
         except TimeoutError:
             raise
         except ModelAuthenticationError:
@@ -236,6 +238,10 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
         finally:
             current_turn.reset(token)
         answer = extract_answer(result)
+        if turn.outcome and turn.outcome.tool_used == "search_loan_policies":
+            # Cache the reply for idempotency, but keep untrusted policy content
+            # out of subsequent business prompts, references and write approvals.
+            return Reply(fingerprint, turn.outcome.message, turn.outcome)
         chat.business = turn.next_business()
         if turn.proposal and user_input.session_id is None:
             answer = "Please specify both usernames: transfer all loans from SOURCE to DESTINATION."

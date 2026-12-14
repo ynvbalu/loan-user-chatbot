@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-13 · W2.8 read-only policy chat
+
+From `main` at `06252b2`, added [opt-in policy chat](../loan-user-agentic-python-service/README.md#read-only-policy-chat). [D23](DECISION_LOG.md#d23--allow-opt-in-policy-chat-for-learning) permits local learning before the accuracy goals are reached. The [W2.7.4 comparison](https://github.com/ynvbalu/loan-user-chatbot/pull/33) is a separate PR. The chatbot uses v2 with dense retrieval. Plain replies include source locations. Structured responses include validated quotes. Policy turns clear pending approvals and bypass business generation.
+
+**Windows verification.** All 308 Python tests passed under each simulated provider with outbound connections blocked. The 13 new tests cover routing, disabled access, fresh Spring reads, missing evidence, rejected quotes, failures, session isolation, retries, approvals and deadlines. All 24 existing offline Playwright cases passed with the scripted Mistral client. The browser harness disables retrieval independently of shell settings. No dedicated frontend evidence view yet.
+
+**Approved live verification.** Sent two synthetic questions through the structured FastAPI endpoint with storage off and Spring calls blocked. Eligibility returned LOAN-POL-001 v2.0 section 1, page 2 in 1,461 ms. Coverage returned Desk B with section 3, page 3 in 1,935 ms. Two embeddings, two read-only Qdrant searches, one Mistral chat call with 1,240 reported chat tokens. No writes. Mixed questions used simulated Spring records in tests. These two checks do not establish general accuracy or production readiness.
+
 ## 2026-12-13 · W2.7.3 retrieval accuracy
 
 Started from merged [PR #31](https://github.com/ynvbalu/loan-user-chatbot/pull/31) at `7d326f5`. Added an optional comparison of reviewed links, workload context and ranking agreement. [Replay instructions](WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-retrieval-accuracy-on-windows) cover the separate wording cache and paired metrics.

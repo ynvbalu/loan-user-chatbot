@@ -1,5 +1,7 @@
 # W2.1 · Riverglass training library
 
+**W2.8 update.** The library now supports [optional read-only policy chat](../loan-user-agentic-python-service/README.md#read-only-policy-chat). The original W2.1 snapshot below describes the library before integration.
+
 **2026-12-13 · W2.1 merged in [PR #21](https://github.com/ynvbalu/loan-user-chatbot/pull/21).** The collection contains 12 current documents, two historical versions and a separate answer key for 30 questions. The records, support desks, credit limits and deadlines are fictional training examples. These documents do not authorize actions or describe a real lender's policies. The running chatbot cannot search them yet.
 
 ## Try three questions by hand

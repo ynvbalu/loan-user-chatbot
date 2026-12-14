@@ -2,7 +2,27 @@
 
 Ask the [dashboard](../loan-user-frontend/README.md) a question in plain English, such as **"Is Alex out of the office?"** The selected model interprets the question, LangChain runs the appropriate Python function, and the [Spring Boot API](../loan-user-backend-service/README.md) supplies the current data. We use **OOO** as shorthand for *out of office*.
 
-For Week 2, [refresh the local policy library](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.ingestion` from this directory after setup. [Compare fixed and section-aware chunks](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-chunks-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.chunking`. Preview [Mistral embeddings](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.embeddings`. Only the explicit `--probe` or `--live` options can send policy text to Mistral. These commands run independently of chatbot startup and do not enable search.
+## Read-only policy chat
+
+W2.8 is an opt-in experiment for synthetic data. Keep `RAG_ENABLED=false` for ordinary chat. To try it locally on Windows, finish the [library and indexing steps](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) below. Use the same verified local bundle and indexed Qdrant collection. Set `RAG_ENABLED=true` in the ignored service `.env`, then restart Python. Revert the setting and restart to disable it.
+
+**Provider usage.** Set `MISTRAL_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY` and the key for the configured chat provider. Each recognized question can send one query to Mistral for embedding, the vector and permitted IDs to Qdrant, then the question and up to five training passages to the chat model. This can consume credits. Chat metrics cover model generation, excluding embedding cost. Never enter private records.
+
+| Try in the chatbot | Expected result |
+| --- | --- |
+| Where is the eligibility rule in LOAN-POL-001? | Section 1, Eligibility, page 2. A unique heading lookup skips generation. |
+| Which desk handles coverage questions? | Desk B in the current training edition, with a numbered citation. |
+| Can Alex's loans go to Linda under the policy? | Training guidance plus separate current Spring checks. No transfer or proposal. |
+| Which rules apply now? | A request for the topic or document. |
+| How many loans does Alex have? | The existing Spring lookup. |
+
+The [skill](src/skills/policy-intelligence/SKILL.md) uses literal phrases, document IDs and a small set of named handoff questions. The LangChain executor runs one terminal policy tool. It uses the v2 prompt and dense search. It does not pass the answer back to the business model. Policy turns consume any pending approval and stay out of business history. Use a complete question each time. Mixed checks recognize explicit named handoffs and a source returning to work. Other policy answers state that current records were not checked. Use the standalone command with an explicit date for historical research.
+
+Both POST formats keep the existing session and request IDs. `/api/v1/process` returns the answer with source locations. `/api/v1/process/structured` also returns `tool_used` set to `search_loan_policies` and, on success, `data.as_of` and `data.citations` with source metadata and quotes. Review the cited text. A valid quote alone cannot guarantee the model interpreted a rule correctly. An unavailable index or insufficient evidence never triggers a write.
+
+## Standalone policy setup
+
+For Week 2, [refresh the local policy library](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.ingestion` from this directory after setup. [Compare fixed and section-aware chunks](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-chunks-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.chunking`. Preview [Mistral embeddings](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.embeddings`. The embedding command sends policy text only with `--probe` or `--live`. These commands run independently of chatbot startup and do not enable search.
 
 [Check Qdrant Cloud](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.qdrant` from this directory. The read-only check uses `QDRANT_URL` and `QDRANT_API_KEY` independently of the chat provider. Add `--create` only to provision the missing `loan_policies` collection.
 

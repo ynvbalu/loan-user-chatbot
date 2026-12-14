@@ -2,6 +2,12 @@
 
 Status as of 2026-12-13. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D23 · Allow opt-in policy chat for learning
+
+**Adopted · 2026-12-13.** The owner approved W2.8 as a local integration experiment after the [answer comparison](https://github.com/ynvbalu/loan-user-chatbot/pull/33). This supersedes the hold on local integration only. Retain the quality targets, dense search and v2 prompt. Leave experimental ranking, v3 and production rollout separate. The default is off.
+
+Route recognized questions to one terminal LangChain tool. This avoids a second model turn with retrieved content and keeps approvals separate. For named eligibility questions, read Spring directly and show its findings separately. Limited wording coverage is a tradeoff. Revisit routing and answer quality using observed failures before any default enablement.
+
 ## D01 · One repository for the cohort
 
 **Adopted · 2026-12-13.** Continue in `ynvbalu/loan-user-chatbot` with short-lived branches, reviewed changes into `main` and a milestone release for each completed week. Use the [branch conventions](../AGENTS.md#branches-and-documentation), including `doc/` for documentation.

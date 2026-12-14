@@ -126,10 +126,33 @@ class TransferData(ResponseModel):
     to_username: str = Field(min_length=1)
 
 
-ToolName = Literal["get_user_count", "check_user_loans", "check_user_ooo", "set_user_ooo", "transfer_loan"]
+class PolicyCitation(ResponseModel):
+    reference: int = Field(ge=1, le=5)
+    document_id: str = Field(pattern=r"^[A-Z][A-Z0-9-]*-[0-9]+$")
+    version: str = Field(pattern=r"^[0-9]+\.[0-9]+$")
+    section: str = Field(pattern=r"^[1-9][0-9]*$")
+    heading: str = Field(min_length=1)
+    page: int | None = Field(ge=1)
+    quote: str = Field(min_length=1, max_length=900)
+    chunk_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class PolicyData(ResponseModel):
+    as_of: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    citations: list[PolicyCitation] = Field(min_length=1, max_length=5)
+
+    @model_validator(mode="after")
+    def ordered_references(self):
+        if any(c.reference != i for i, c in enumerate(self.citations, 1)):
+            raise ValueError("Policy references must be consecutive")
+        return self
+
+
+ToolName = Literal["get_user_count", "check_user_loans", "check_user_ooo", "set_user_ooo", "transfer_loan",
+                   "search_loan_policies"]
 ChatStatus = Literal["SUCCESS", "MESSAGE", "NEEDS_INPUT", "PENDING_APPROVAL", "CANCELLED",
                      "REJECTED", "ERROR", "UNCERTAIN", "TIMEOUT"]
-ChatData = UserCountData | LoanCountData | AvailabilityData | TransferData
+ChatData = UserCountData | LoanCountData | AvailabilityData | TransferData | PolicyData
 
 
 class ChatResponse(ResponseModel):
@@ -148,6 +171,7 @@ class ChatResponse(ResponseModel):
                 "check_user_ooo": AvailabilityData,
                 "set_user_ooo": AvailabilityData,
                 "transfer_loan": TransferData,
+                "search_loan_policies": PolicyData,
             }
             if not self.tool_used or not isinstance(self.data, expected[self.tool_used]):
                 raise ValueError("Success requires matching tool data")
