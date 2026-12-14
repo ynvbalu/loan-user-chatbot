@@ -90,6 +90,22 @@ In a final generation-only check, asking “Which desk handles coverage question
 
 These checks used three embeddings (41 reported prompt tokens) and four chat calls (3,146 reported total chat tokens). This small comparison identifies one wording-sensitive failure. It cannot establish reliability for other question types.
 
+## Metadata filter comparison
+
+**2026-12-13 · W2.6.** Ran [three synthetic cases](WEEK2_KNOWLEDGE_BASE_PLAN.md#filter-policy-search-on-windows) on Windows from the W2.5 merge at `3be269b`. Each case shared one `mistral-embed` query vector and the same authorized date across three exact Qdrant searches. The baseline kept only the date and visibility constraints. The explicit mode selected a document ID. The inferred mode used the v1 filter prompt with `mistral-small-latest` when an eligible name appeared.
+
+| Case | Baseline candidates | Explicit document and candidates | Inferred candidates | Reference ranks in all three modes |
+| --- | ---: | --- | ---: | --- |
+| 05 · Eligibility by ID | 157 | LOAN-POL-001 · 15 | 15 | 1 |
+| 08 · Coverage desk on November 30 | 8 | LOAN-POL-001 · 4 | 8 | 1 |
+| 25 · Workload and coverage | 157 | LOAD-010 · 14 | 14 | 2, missing, missing |
+
+Every mode found three of five required anchors. Mean per-question Recall@5 was **77.8%** in each mode, averaging 1, 1 and 1/3. The smaller candidate pools produced no measured recall gain here. The other 27 cases were not compared. In case 25, filtering to LOAD-010 excludes the OPS-006 example entirely. Baseline retrieval also missed that example and the second workload anchor. Keep multi-document questions in the hybrid comparison.
+
+In case 08 the manual choice used the supplied scenario context. The question alone named no eligible filter. A first model suggestion failed the literal-mention check before embedding. The corrected command skipped inference and preserved the eight dated candidates. That case informed development. The two accepted suggestions for 05 and 25 were replayed offline after adding the ambiguity check.
+
+The live checks used three query embeddings (56 reported prompt tokens), nine read-only Qdrant queries and three filter calls. The two accepted filter responses reported 744 total tokens together. Usage from the rejected call is unavailable. No chat answers were generated.
+
 ## Compare one variable at a time
 
 1. Freeze the corpus revision, question set, reference labels, user scope and sample records. Use additional development questions for tuning. If report cases influenced tuning, disclose it.

@@ -33,6 +33,8 @@ Use this page for ideas worth revisiting. An idea here carries no approval to bu
 
 ### Ideas with a recorded direction
 
+[D15](DECISION_LOG.md#d15--keep-metadata-filters-optional) keeps filtering optional. Should an ID in a multi-document question boost a source instead of excluding every other guide? Compare case 25 with the same labels in W2.7.
+
 [D14](DECISION_LOG.md#d14--clarify-dated-contact-questions) covers narrow routing questions. Would a larger sample of historical questions show the same effect from separating the date and subject? Track generated answers, direct quotes and false refusals separately.
 
 [D13](DECISION_LOG.md#d13--verify-each-claim-before-displaying-an-answer) separates location lookups from generated answers. In [case 08](WEEK2_EVALUATION_PLAN.md#cited-answer-checks), would selecting a supporting sentence first reduce false refusals? Compare with the same two passages and include unrelated questions to measure unwarranted answers.

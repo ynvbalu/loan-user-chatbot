@@ -13,6 +13,7 @@ from .chunking import ChunkingError
 from .embeddings import embedding_key, load_corpus
 from .indexing import policy_points, unit_direction
 from .ingestion import IngestionError
+from .metadata_filters import Filters, add_arguments, from_args, narrow
 from .mistral_embeddings import MAX_INPUT_BYTES, EmbeddingError, embed_batch
 from .qdrant import connect
 from .vector_store import SearchStore, VectorPoint, VectorStoreError, check_collection
@@ -67,29 +68,35 @@ def _rank(store: SearchStore, vector: list[float], allowed: dict[str, VectorPoin
         ranked.append({
             "rank": rank, "score": hit.score,
             **{key: chunk[key] for key in (
-                "chunk_id", "document_id", "title", "version", "status", "section", "heading",
+                "chunk_id", "document_id", "title", "version", "department", "status", "section", "heading",
                 "page", "path", "effective_from", "effective_until", "text",
             )},
         })
     return ranked
 
 
-def run(question: str, *, as_of: str | None = None, live: bool = False,
-        mistral_transport=None, qdrant_transport=None) -> dict:
-    """Only an explicit date selects historical material. Never derive access from the question."""
+def run_variants(question: str, variants: dict[str, Filters], *, as_of: str | None = None,
+                 live: bool = False, mistral_transport=None, qdrant_transport=None) -> dict:
+    """Share the dated scope and one query embedding across retrieval comparisons."""
     if not isinstance(question, str) or not question.strip() or len(question.encode()) > MAX_INPUT_BYTES:
         raise EmbeddingError(f"Provide a nonblank question of at most {MAX_INPUT_BYTES} UTF-8 bytes")
     bundle, chunks = load_corpus()
     reference = bundle["manifest"]["as_of"]
     when = _effective_date(as_of, reference)
     points = policy_points(bundle)
-    allowed = {key: p for key, p in points.items() if _eligible(p.payload, when, reference)}
+    scope = {key: p for key, p in points.items() if _eligible(p.payload, when, reference)}
     report = {
-        "mode": "live" if live else "preview", "as_of": when, "eligible": len(allowed),
+        "mode": "live" if live else "preview", "as_of": when, "scope_size": len(scope),
         "model": bundle["returned_model"], "limit": TOP_K, "requests_to_mistral": 0,
-        "prompt_tokens": None, "results": [],
+        "prompt_tokens": None, "variants": {},
     }
-    if not live or not allowed:
+    groups = {}
+    for name, options in variants.items():
+        allowed, details = narrow(scope, options, question, when, live=live)
+        report["variants"][name] = {"eligible": len(allowed), "filters": details, "results": []}
+        if allowed:
+            groups[name] = allowed
+    if not live or not groups:
         return report
 
     with connect(transport=qdrant_transport) as store:
@@ -101,7 +108,17 @@ def run(question: str, *, as_of: str | None = None, live: bool = False,
         if batch.model != bundle["returned_model"]:
             raise EmbeddingError("Query and policy embedding models differ")
         report.update(requests_to_mistral=1, prompt_tokens=batch.prompt_tokens)
-        report["results"] = _rank(store, batch.vectors[0], allowed, {c["chunk_id"]: c for c in chunks})
+        local = {c["chunk_id"]: c for c in chunks}
+        for name, allowed in groups.items():
+            report["variants"][name]["results"] = _rank(store, batch.vectors[0], allowed, local)
+    return report
+
+
+def run(question: str, *, as_of: str | None = None, live: bool = False, filters: Filters = Filters(),
+        mistral_transport=None, qdrant_transport=None) -> dict:
+    report = run_variants(question, {"search": filters}, as_of=as_of, live=live,
+                          mistral_transport=mistral_transport, qdrant_transport=qdrant_transport)
+    report.update(report.pop("variants")["search"])
     return report
 
 
@@ -109,11 +126,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("question", help="Use only synthetic policy questions")
     parser.add_argument("--as-of", help="Policy date YYYY-MM-DD, defaults to the library reference date")
+    add_arguments(parser)
     parser.add_argument("--live", action="store_true", help="Send the question to Mistral and search Qdrant")
     args = parser.parse_args()
     logging.getLogger("pypdf").setLevel(logging.CRITICAL)
     try:
-        print(json.dumps(run(args.question, as_of=args.as_of, live=args.live), indent=2))
+        print(json.dumps(run(args.question, as_of=args.as_of, live=args.live, filters=from_args(args)), indent=2))
     except (IngestionError, ChunkingError, EmbeddingError, VectorStoreError) as exc:
         print(f"Policy search unavailable. {exc}.", file=sys.stderr)
         return 1

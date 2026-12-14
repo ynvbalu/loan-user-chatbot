@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-13 · W2.6 optional metadata filtering
+
+Started from the [W2.5 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/28) at `3be269b`. [Filter policy search or cited answers on Windows](WEEK2_KNOWLEDGE_BASE_PLAN.md#filter-policy-search-on-windows) by document ID, version and department. Optional LangChain extraction applies only within permitted dates, visibility and manual constraints. Existing unfiltered commands, chatbot behavior, dependencies and stored points are unchanged.
+
+**Offline verification.** All 242 Python tests passed under each simulated provider with external connections blocked. Sixteen new tests cover metadata validation, scoped proposals, ambiguity, invalid or incomplete replies, dated retrieval, Qdrant result checks, usage and scoring. Local previews narrowed 157 passages to 15 for the current reassignment policy and eight to four historically. Skipped Java, frontend, browser, live OpenAI and answer generation checks.
+
+**Live verification.** The [three-case comparison](WEEK2_EVALUATION_PLAN.md#metadata-filter-comparison) measured identical mean Recall@5 of 77.8% across modes. An ungrounded suggestion for case 08 was rejected. Skipping extraction when no eligible constraint is named fixed the interrupted comparison. Case 25 still misses two references. [D15](DECISION_LOG.md#d15--keep-metadata-filters-optional) records why the additional filters remain opt-in.
+
 ## 2026-12-13 · W2.5 historical answer correction
 
 The [v2 answer path](WEEK2_KNOWLEDGE_BASE_PLAN.md#ask-a-policy-question-on-windows) supplies effective intervals, checks the requested revision against the selected date and clarifies direct contact questions using the matched heading. If the model returns an empty claims array, a narrowly matched routing instruction can be quoted directly. No extra model request, change to the similarity floor or expansion of document access.
