@@ -41,12 +41,12 @@ def numbered_lines(text: str) -> list[dict]:
     return [{"line": i, "text": line} for i, line in enumerate(text.splitlines(), 1)]
 
 
-def _excerpt(text: str, claim: LineClaim) -> str | None:
+def _excerpt(text: str, first: int, last: int) -> str | None:
     lines = text.splitlines(keepends=True)
-    if not claim.first_line <= claim.last_line <= len(lines):
+    if not 1 <= first <= last <= len(lines):
         return None
     # Keep the original separators inside the excerpt, including CRLF and blank lines.
-    return "".join(lines[claim.first_line - 1:claim.last_line]).strip()
+    return "".join(lines[first - 1:last]).strip()
 
 
 def abstain(reason: str, *, detail: str | None = None) -> dict:
@@ -166,7 +166,8 @@ def routing_lookup(question: str, evidence: dict[str, dict]) -> tuple[str, dict 
     }
 
 
-def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False) -> dict:
+def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False,
+            contexts: dict[str, dict[int, tuple[int, int]]] | None = None) -> dict:
     """Reject the entire answer if even one claim lacks verifiable provenance."""
     if not isinstance(content, str) or len(content) > 16000:
         return abstain("invalid_response")
@@ -196,14 +197,25 @@ def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False)
         if _INLINE_REFERENCE.search(statement):
             return abstain("invalid_citation", detail="inline_reference")
         if isinstance(claim, LineClaim):
-            quote = _excerpt(passage["text"], claim)
+            support = _excerpt(passage["text"], claim.first_line, claim.last_line)
+            if not support:
+                return abstain("invalid_citation", detail="invalid_line_range")
+            quote = support
+            if contexts is not None:
+                # Only a single block or data row can support a claim. A header, divider
+                # or adjacent row can appear in the displayed quote but cannot supply numbers.
+                spans = contexts.get(claim.source, {})
+                span = spans.get(claim.first_line)
+                if span is None or span != spans.get(claim.last_line):
+                    return abstain("invalid_citation", detail="invalid_line_range")
+                quote = _excerpt(passage["text"], *span)
             if quote is None or len(quote) > 900 or len(_normalized(quote)) < 12:
                 return abstain("invalid_citation", detail="invalid_line_range")
         else:
-            quote = _normalized(claim.quote)
+            support = quote = _normalized(claim.quote)
             if len(quote) < 12 or quote not in _normalized(passage["text"]):
                 return abstain("invalid_citation", detail="quote_mismatch")
-        if not set(_NUMBER.findall(statement)) <= set(_NUMBER.findall(quote)):
+        if not set(_NUMBER.findall(statement)) <= set(_NUMBER.findall(support)):
             return abstain("invalid_citation", detail="unsupported_number")
         sentences.append(f"{statement} [{index}]")
         citations.append(_citation(passage, claim.source, index, quote))

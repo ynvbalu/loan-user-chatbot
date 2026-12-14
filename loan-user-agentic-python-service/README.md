@@ -33,6 +33,24 @@ The [v4 prompt](src/prompts/rag/v4/answer.txt) asks for each statement and its s
 
 Both POST formats keep the existing session and request IDs. `/api/v1/process` returns the answer with source locations. `/api/v1/process/structured` also returns `tool_used` set to `search_loan_policies` and, on success, `data.as_of` and `data.citations` with source metadata and quotes. Review the cited text. A valid quote alone cannot guarantee the model interpreted a rule correctly. An unavailable index or insufficient evidence never triggers a write.
 
+### Optional policy query rewriting
+
+**W2.10.3 is off by default.** With policy chat configured, set `RAG_QUERY_REWRITE=true` in the ignored service `.env` and restart Python. Restarting clears sessions and pending approvals. Remove the setting or set it to `false` and restart to disable it. The setting is independent of `RAG_ANSWER_VERSION`. Live use can add one paid chat call per eligible policy lookup.
+
+Try “Senior loan officer work load?” in a new chat. After routing, the configured model can choose “Employee workload limits” and “Capacity by role” from the eligible policy headings. Python appends these terms only to the embedding input. The answer model receives the user's original question and retrieved evidence. The chatbot can also ask which policy you mean before searching. The model can pick an unhelpful topic or miss an ambiguity.
+
+The feature does not change routing, copied-passage lookups or the separate checks for named transfer participants. It uses only the current policy question and the dated catalog. See the [Windows previews](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows) and [evaluation](../docs/WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks).
+
+### Structured policy evidence
+
+In the [12-question Mistral comparison](../docs/WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions), v5 restored missing table headings. Six of ten answerable questions received complete answers. Review the cited policy for omitted conditions. This comparison used saved passages and bypassed chat routing.
+
+**W2.10.2 is opt-in.** With the existing training library and index ready, set `RAG_ENABLED=true` and `RAG_ANSWER_VERSION=v5` in the ignored service `.env` and restart Python. A restart clears sessions and pending approvals. Live questions can consume provider credits. Keep `PROMPT_VERSION` unchanged. Restore `RAG_ANSWER_VERSION=v4` to compare with numbered lines or remove the setting to return to v2.
+
+Try “Workload for a senior loan officer?” and expand **Policy sources**. If the model selects the senior row, its quote should include the heading “Maximum active” and the value “30 loans”. The 24 active files in the example are a separate value. The quote can include intervening rows because the application displays a continuous passage. Numbers in those neighboring rows cannot validate the selected row.
+
+The [evidence preparation code](src/rag/evidence.py) groups paragraphs, list items and recognized table rows before the model call. The [v5 prompt](src/prompts/rag/v5/answer.txt) asks the model to use one block per claim. Unrecognized layouts stay in the original text. There is no separate ingestion step for v5. See [supported formats](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#prepare-structured-evidence) and the [offline comparison](../docs/WEEK2_EVALUATION_PLAN.md#w2102-structured-evidence-checks).
+
 ## Standalone policy setup
 
 For Week 2, [refresh the local policy library](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.ingestion` from this directory after setup. [Compare fixed and section-aware chunks](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-chunks-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.chunking`. Preview [Mistral embeddings](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.embeddings`. The embedding command sends policy text only with `--probe` or `--live`. These commands run independently of chatbot startup and do not enable search.

@@ -2,6 +2,16 @@
 
 Status as of 2026-12-14. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D28 · Expand the search from scoped headings
+
+**Adopted for opt-in evaluation · 2026-12-14.** [W2.10.3](WEEK2_IMPLEMENTATION_PLAN.md#w2103-query-rewriting) lets a model select titles and section headings from the eligible corpus after date and metadata checks. Only the embedding input receives those terms. This keeps the original wording, authorization and answer requirements intact. The added chat call costs time and tokens and may still select a poor topic. Keep the feature off by default pending measured results.
+
+## D27 · Prepare structured evidence after retrieval
+
+**Adopted for local evaluation · 2026-12-14.** [W2.10.2](WEEK2_IMPLEMENTATION_PLAN.md#w2102-structured-evidence) keeps chunk identities stable. Recover columns from verified layout and Markdown separators only when the corresponding header and values are present in the authorized passage. Keep uncertain text as prose. V5 can display more context than the model selected, but numeric checks still use the selected lines. Revisit ingestion if partial tables frequently lose their headers across chunks.
+
+**Reviewed after the live comparison · 2026-12-14.** [V5 restored headings](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) and reached 95% citation support on the regression questions. With 60% factual completeness and a missed clarification, keep v5 opt-in. Retain the v2 default pending broader evaluation.
+
 ## D26 · Resolve cited lines from supplied evidence
 
 **Adopted for opt-in evaluation · 2026-12-14.** [W2.10.1](WEEK2_IMPLEMENTATION_PLAN.md#w2101-evidence-grounded-answers) gives the model a way to identify the exact source lines behind a claim. The application assembles quotations and references locally. This removes transcription errors without relaxing numeric checks. Line choices and interpretations can still be wrong. Keep [D23](#d23--allow-opt-in-policy-chat-for-learning) in effect during evaluation and compare on the same authorized passages before changing the default.

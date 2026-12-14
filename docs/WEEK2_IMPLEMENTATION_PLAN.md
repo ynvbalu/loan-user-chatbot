@@ -1,5 +1,9 @@
 # Week 2 implementation plan
 
+**2026-12-14 · W2.10.3 query rewriting.** Built on local W2.10.2 commit `53f6bc3`. [Query rewriting](#w2103-query-rewriting) is available for opt-in evaluation. See the [Windows previews](WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows) and [offline results](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks). Evaluate retrieval separately from answer generation, policy routing and access control.
+
+**2026-12-14 · W2.10.2 structured evidence.** Built on [merged PR #36](https://github.com/ynvbalu/loan-user-chatbot/pull/36). The [live comparison](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) used the same passages, model setting and answer contract. Keep v5 opt-in and v2 as the default.
+
 **2026-12-14 · W2.10.1 evidence-grounded answers.** [Try v4 locally](../loan-user-agentic-python-service/README.md#read-only-policy-chat) or review the [design and acceptance checks](#w2101-evidence-grounded-answers). Dense retrieval and the v2 default remain unchanged. W2.10 still includes the evaluation report.
 
 **2026-12-13 · W2.9 evidence display.** The widget uses one structured request. [Expandable source rows](../loan-user-frontend/src/components/PolicySources.tsx) show the document, version, section, optional page and supporting passage. [D24](DECISION_LOG.md#d24--use-one-structured-request-for-chat-and-evidence) records the API choice. W2.10 covers the evaluation report.
@@ -85,6 +89,32 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.9 · Evidence display | `loan-user-frontend/src/components/ChatbotWidget.tsx`, `e2e/tests/chatbot.spec.ts` from repository root | Show document, version, section and supporting text. Preserve plain-text clients and request IDs. Render safely and submit each turn once. |
 | W2.10 · Report | `evaluation/`, proposed `docs/WEEK2_EVALUATION_REPORT.md` and existing metrics | Record evidence quality, failures, latency and cost. Run [Windows checks](../AGENTS.md#windows-verification) and the [browser suite](TESTING.md). |
 | W2.10.1 · Evidence-grounded answers | [Generation and citation changes](#w2101-evidence-grounded-answers) | Compare line selection with the existing quote-copying prompt on identical passages. Review meaning as well as citation validity. |
+| W2.10.2 · Structured evidence | [Evidence preparation and citations](#w2102-structured-evidence) | Show each supported row under its original headers and retain the conditions of a rule. |
+| W2.10.3 · Query rewriting | [Expand search terms](#w2103-query-rewriting) | Use eligible headings for incomplete phrasing, retain the question and clarify an ambiguous topic before search. |
+| W2.10.4 · Proposed | Dynamic tool selection | Measure how often unseen questions reach the correct read-only tool and preserve transaction safeguards. |
+| W2.10.5 · Proposed | Hybrid retrieval | Compare retrieval quality, cost and latency before any switch. |
+| W2.10.6 · Proposed | Final evaluation | Use new questions and report generation, routing and retrieval separately. |
+| W2.11 · Proposed | Submission | Prepare evaluation, demo, documentation and a reviewed milestone release. |
+
+## W2.10.3 Query rewriting
+
+**PR #37 deadline check.** Recheck the shared turn deadline when the rewrite prompt overflows, before dense retrieval and immediately before embedding. Keep standalone search usable without chat credentials. Simulate an already expired turn and one closed during collection inspection. Both must skip embedding and vector search. Verify an active turn still searches the original question once.
+
+**Goal.** A short question such as “Senior officer work load?” can be searched with the policy title and heading “Employee workload limits” and “Capacity by role”. An unspecified limit may need clarification. The model chooses among the dated library's headings, keeping domain-specific wording out of Python.
+
+**Scope.** Add a versioned prompt in `src/prompts/rag/v1/rewrite.txt`, load it through `src/core/prompt_loader.py` and validate choices in `src/rag/query_rewrite.py`. Apply it through `src/rag/search.py` after all filters. Carry only the decision and usage into `src/rag/retriever.py`. Keep policy chat opt-in through `src/config/settings.py` and `src/core/policy_tool.py`. The existing copied-text lookup, participant checks, answer prompts and default v2 stay intact.
+
+**Acceptance.** With the option off or in preview, spend no extra calls. With it on, send the current policy question and eligible titles and headings to the configured chat model at most once. Accept only keep, clarify or one or two unique catalog choices. Preserve the question verbatim in the embedding input and pass the original question to answer generation. Reject invented IDs, extra instructions and invalid shapes. Keep the original search on invalid suggestions or budget overflow. Stop on a failed model call or expired turn. Clarification skips embedding, search and answer generation. Verify the same scope, request replay and read-only behavior with scripted providers. See the [comparison plan](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks).
+
+## W2.10.2 Structured evidence
+
+**Evaluated on fixed passages.** [Enable v5](../loan-user-agentic-python-service/README.md#structured-policy-evidence) to try it. See [offline results and limitations](WEEK2_EVALUATION_PLAN.md#w2102-structured-evidence-checks) and [live v5 results](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions). The model selected the correct rows in F01 and F03 and distinguished preflight from API scope in F11. It still left out conditions and missed the clarification control. Completeness stayed at 6/10. Keep these as regression cases. Evaluate ambiguous phrasing separately in the proposed W2.10.3 step.
+
+**Goal.** The v4 evaluation found four table citations without headings. Preserve the difference between a maximum and an example by attaching original column names to row values. Keep a rule and its nearby qualifications together. Preserve section headings so a reviewer instruction remains distinguishable from a description of system behavior.
+
+**Scope.** Prepare evidence after retrieval. Existing chunks, embeddings, filters and Qdrant remain unchanged. In the Python service, use `src/rag/evidence.py` to read Markdown table boundaries and verified PDF layout. Use `src/rag/retriever.py` and `src/prompts/rag/v5/answer.txt` to budget and send the resulting blocks. Use `src/rag/citations.py` to include context in the displayed quote while checking numbers against the selected lines. Allow v5 in `src/config/settings.py` and the existing evaluation commands.
+
+**Acceptance.** Test new column names and orders, actual training pages, Markdown alignment, ambiguous layouts, incomplete rows, prose qualifications and budget exclusions. Require quotations to be contiguous substrings of the supplied passage. Additional context may never legitimize a number from another row. Keep the 900-character limit and reject the entire draft on invalid evidence. Compare with v4 on the same passages. Record structural checks separately from any later approved live run. No routing, permissions, billing or transaction changes.
 
 ## W2.10.1 Evidence-grounded answers
 

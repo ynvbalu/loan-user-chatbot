@@ -18,7 +18,7 @@ LIBRARY = SERVICE / "knowledge_base"
 SNAPSHOT = SERVICE / "var" / "knowledge" / "snapshot.json"
 
 
-def _verified_bytes(root: Path, doc: Source) -> bytes:
+def verified_bytes(root: Path, doc: Source) -> bytes:
     path = root / doc.path
     try:
         if path.resolve(strict=True) != path or not path.is_file():
@@ -124,7 +124,7 @@ def ingest(root: Path = LIBRARY) -> dict:
     for doc in manifest.documents:
         revision = f"{doc.document_id}@{doc.version}"
         try:
-            data = _verified_bytes(root, doc)
+            data = verified_bytes(root, doc)
             sections = _sections(doc, _pages(doc, data))
         except IngestionError as exc:
             raise IngestionError(f"{revision} - {exc}") from exc

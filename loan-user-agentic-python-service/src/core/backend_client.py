@@ -1,36 +1,14 @@
 """Spring request policy shared by direct confirmations and agent tools."""
-from contextvars import ContextVar
-from dataclasses import dataclass
 from time import monotonic, sleep
 
 import requests
 from requests.exceptions import Timeout
 
 from src.core.memory import current_turn
+from src.core.turn_deadline import Deadline, deadline, remaining
 from src.config.settings import (
     BACKEND_CONNECT_SECONDS, BACKEND_READ_ATTEMPTS, BACKEND_READ_SECONDS,
 )
-
-
-@dataclass
-class Deadline:
-    expires: float
-    write_started: bool = False
-    closed: bool = False
-
-
-# asyncio.to_thread and LangChain propagate the context into synchronous tools.
-deadline: ContextVar[Deadline | None] = ContextVar("deadline", default=None)
-
-
-def remaining() -> float:
-    limit = deadline.get()
-    if limit is None:
-        return float("inf")
-    seconds = limit.expires - monotonic()
-    if limit.closed or seconds <= 0:
-        raise TimeoutError("Turn deadline reached")
-    return seconds
 
 
 def _timeout() -> tuple[float, float]:

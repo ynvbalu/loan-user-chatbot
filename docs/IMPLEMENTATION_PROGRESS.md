@@ -1,5 +1,37 @@
 # Implementation progress
 
+## 2026-12-14 · W2.10.3 deadline regression
+
+**[PR #37](https://github.com/ynvbalu/loan-user-chatbot/pull/37) review.** Reproduced on `d0f277d`. An expired turn with an oversized heading catalog still reached one simulated embedding and one vector query. Closing a turn during collection inspection produced the same calls. Four new tests failed before the fix.
+
+Moved the existing shared deadline into [a module independent of chat settings](../loan-user-agentic-python-service/src/core/turn_deadline.py). Check it when the rewrite prompt overflows, before retrieval, immediately before embedding and before each vector query. A live turn can still search the original question once when the catalog is too large. An embedding already sent may still incur a charge. See [timeout behavior](WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows).
+
+**Windows verification.** All 360 Python tests passed under each simulated provider with external connections blocked. The [five new checks](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks) cover both reproductions, active fallback, cancellation after rewriting and cancellation during embedding. A separate FastAPI check expired the turn after loading the local catalog with a one-unit prompt budget. It returned `TIMEOUT` with zero ranking, embedding or model calls. Verified standalone search with chat settings unavailable. No live provider or database requests, app restarts or changes to credentials.
+
+All 27 Playwright tests passed on the isolated stack with scripted Mistral responses. The browser harness disables live policy retrieval. The Python and FastAPI tests exercise the timeout itself. Skipped separate Java unit tests, frontend lint and production build for this Python-only change.
+
+## 2026-12-14 · W2.10.3 query rewriting
+
+Started from local W2.10.2 commit `53f6bc3`. [Optional query rewriting](../loan-user-agentic-python-service/README.md#optional-policy-query-rewriting) lets the chat model select up to two headings after date and metadata filters. Only the embedding input gains those terms. The original question goes to answer generation. An ambiguous request can return for clarification before an embedding or Qdrant search. [D28](DECISION_LOG.md#d28--expand-the-search-from-scoped-headings) keeps this independent of tool routing, approval handling and the default v2 answer prompt. No changes to the local credentials, running applications or index.
+
+**Windows verification.** All 355 Python tests passed under each simulated provider with external connections blocked. Both command previews passed. The first browser run hit a Windows permission error starting isolated Spring Boot. Rerunning with the necessary local permission passed all 27 Playwright tests with scripted Mistral responses. That suite disables policy retrieval. Separate Java unit tests, frontend lint and production build were skipped for this Python change.
+
+**Offline evidence.** The [scripted checks](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks) covered both policy dates, the 12 regression questions and two short workload variants. Both workload variants and “What is the policy limit?” reached the rewrite step through FastAPI with the actual local catalog. A scripted clarification skipped the embedding, search and business tools. These results establish request handling only. Topic selection can still be wrong and the extra request adds latency and cost.
+
+**Manual check.** Run the [two offline previews](WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows). For chat, enable both `RAG_ENABLED` and `RAG_QUERY_REWRITE` in the ignored service environment and restart Python after saving pending work. A restart loses sessions and pending approvals. Paid comparisons require separate approval. Live W2.10.3 quality and retrieval gains remain unverified.
+
+## 2026-12-14 · W2.10.2 structured evidence
+
+**Live follow-up.** Ran [all 12 regression questions](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) once with `mistral-small-latest`, the same ordered passages and no retries. All 20 quotes matched their sources. Manual review found 19/20 fully supported claims, 6/10 complete answers and 1/2 successful controls. The missing headings were restored. F02 still declined, F04 failed to clarify, and three answers lacked required qualifications. Used 19,105 reported chat tokens. No new embeddings, searches, writes to application data or app restarts. Kept v5 opt-in. This follow-up used the existing implementation and changed documentation only.
+
+Starting from merged PR #36 at `91022f5`, added [optional v5 evidence preparation](../loan-user-agentic-python-service/README.md#structured-policy-evidence). It associates table values with headings from the retrieved text and keeps qualifications together within a paragraph or list item. Citations display original text from the header through the selected row. Numeric checks use only the selected lines. [D27](DECISION_LOG.md#d27--prepare-structured-evidence-after-retrieval) preserves the index, routing, business actions and v2 default.
+
+**Offline results.** The [v4 and v5 comparison](WEEK2_EVALUATION_PLAN.md#w2102-structured-evidence-checks) covered 165 current and historical passages. The first pass missed wrapped PDF cells. Supporting complete, aligned final-cell wraps increased recognized PDF rows from 158 to 210. Markdown contributed 43 rows. Both saved workload examples now display the column heading with the same scripted row choice. All five passages fit in each of 15 development cases. All 12 scripted response checks passed. The model can still misinterpret a row or omit an exception. Missing headers and uncertain layouts remain plain text.
+
+**Offline Windows verification.** All 342 Python tests passed under each simulated provider with external connections blocked. Both v5 command previews passed. All 27 offline Playwright tests passed on isolated services with scripted Mistral responses. The browser suite disables live retrieval and supplies synthetic citations. Skipped standalone Java tests, frontend lint and production build for this Python change. Only the separate live follow-up above used Mistral credits.
+
+**Manual check.** The local chat service was left on v4. To try v5 after saving any pending work, enable `RAG_ENABLED=true` and `RAG_ANSWER_VERSION=v5` and restart Python. Restarting clears sessions and pending approvals. Ask “Workload for a senior loan officer?” and expand **Policy sources** to check that “Maximum active” accompanies “30 loans”. The fixed-passage follow-up above bypassed the frontend and router.
+
 ## 2026-12-14 · W2.10.1 evidence-grounded answers
 
 **Live answer evaluation.** [All 12 fresh questions](WEEK2_EVALUATION_PLAN.md#live-v4-results-on-fresh-questions) ran against the saved passages with Mistral. Six of ten answerable questions had complete facts, five met all case-specific expectations and one of two controls passed. All 24 excerpts matched their source, but only 19 provided full support on their own. The main risk was confusing a manual preflight instruction with how the API handles an empty array. Used 18,830 reported tokens across 12 chat calls without retries or new searches. Keep v4 opt-in. No application logic changed during this run.

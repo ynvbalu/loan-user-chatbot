@@ -29,7 +29,7 @@ class BackendTest(unittest.TestCase):
     def setUp(self):
         self.http = self.enterContext(patch.object(backend, "requests"))
         self.sleep = self.enterContext(patch.object(backend, "sleep"))
-        self.clock = self.enterContext(patch.object(backend, "monotonic", return_value=10))
+        self.clock = self.enterContext(patch("src.core.turn_deadline.monotonic", return_value=10))
         self.limit = backend.Deadline(15)
         self.addCleanup(backend.deadline.reset, backend.deadline.set(self.limit))
         self.enterContext(patch.object(backend, "BACKEND_READ_ATTEMPTS", 3))

@@ -249,6 +249,31 @@ Read the first five matches in descending cosine similarity. Each includes the o
 
 If a query fails, check the local build and run the read-only index preview before retrying. A failure after embedding may already have consumed credits. Search checks the returned matches and does not rescan the entire remote collection.
 
+## Preview query rewriting on Windows
+
+From the Python service directory, use the verified corpus and local embedding bundle to run either preview. Both check the [rewrite prompt](../loan-user-agentic-python-service/src/prompts/rag/v1/rewrite.txt) and scope without sending data or spending credits. Expect `rewrite.status` to be `preview` and `rewrite.requests` to be zero.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.search "Senior loan officer work load?" --rewrite-query
+.\.venv\Scripts\python.exe -m src.rag.retriever "Senior loan officer work load?" --rewrite-query --prompt-version v5
+```
+
+**Live comparison.** With separate approval for paid use, compare the search command with and without `--rewrite-query` by adding `--live`. Keep the question, date and filters identical. Search returns rankings. The retriever command can also generate an answer. The standalone switch is independent of the [chat setting](../loan-user-agentic-python-service/README.md#optional-policy-query-rewriting).
+
+After all filters, the [rewriter](../loan-user-agentic-python-service/src/rag/query_rewrite.py) gives the configured chat model the current question and a numbered list of eligible titles and headings. Only the catalog terms behind one or two valid choices can be appended to the original text. The same point IDs remain eligible. The answer generator sees the original wording. No history, pending approvals or loan records enter the rewrite prompt.
+
+| Rewrite status | Effect |
+| --- | --- |
+| `expanded` | Embed the original text with the selected local terms. |
+| `keep` | Embed the original question unchanged. |
+| `clarify` | Return a clarification before embedding, vector search or answer generation. |
+| `invalid_choice`, `context_limit`, `embedding_limit` | If the turn is active, search the original question with all constraints intact. |
+| `empty_scope` | No eligible passages. Skip the model and search. |
+
+Check `rewrite.requests` and `rewrite.tokens` separately from embedding, filter and answer usage. A failed provider request stops the lookup without a retry. A valid heading can still steer the search poorly. Compare the actual evidence against the [evaluation plan](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks).
+
+**Chat timeouts.** A worker can still be running when the HTTP turn closes. The service checks the turn before falling back on an oversized prompt, starting retrieval, calling the embedding provider and issuing each vector query. A request already sent to a provider may still consume credits. Standalone commands have no chat turn deadline and retain their existing network timeouts.
+
 ## Ask a policy question on Windows
 
 Run the [standalone answer command](../loan-user-agentic-python-service/src/rag/retriever.py) in `loan-user-agentic-python-service` after [checking search](#search-policy-passages-on-windows). Start with an offline preview. It checks the local prompt and corpus and reports the eligible count. It does not test the providers.
@@ -413,6 +438,21 @@ $run.cases.'20'.refined
 
 Compare `mean_recall_at_5` and check `refined.added` and `refined.lost` for changes relative to W2.7.2. See the [accuracy results](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording).
 
+### Prepare structured evidence
+
+The [live v5 check](WEEK2_EVALUATION_PLAN.md#live-v5-results-on-the-same-questions) recovered the missing headings on the workload and business loan questions. A complete source excerpt can still accompany an incomplete answer. Check the wording of the answer against every required condition, including strict time limits.
+
+V5 runs after scope filtering and ranking. The original text, chunk identifiers, embeddings and vector index stay unchanged. [Evidence preparation](../loan-user-agentic-python-service/src/rag/evidence.py) uses a verified copy of the relevant PDF page for layout. Only text inside the retrieved passage can supply headings and values. For example, the model can receive the following row from the current workload guide.
+
+```json
+{"first_line":5,"last_line":5,"cells":{"Coverage role":"Senior loan officer","Maximum active":"30 loans","Example free capacity":"24 active leaves 6 slots"}}
+```
+
+- PDF support covers horizontal rectangular rows with aligned columns and a bold header. A wrapped final cell must be fully present in the passage. Scans, rotated text, merged cells and arbitrary table layouts remain outside the supported format.
+- Markdown support uses a pipe header, an alignment separator and rows of matching width. Fenced examples, duplicate headers and missing headings do not create column names.
+- Keep the section heading and group prose by paragraph or list item. The model can see a nearby qualification within that block. No neighboring chunk is added to repair a missing header or complete a split rule.
+- A citation to a recognized row displays a continuous excerpt from its header through that row. The service validates numbers using only the model-selected lines. A selection crossing blocks, an unavailable source or a quote over 900 characters fails validation. Unknown layouts remain prose.
+
 ### Compare answer prompts on Windows
 
 From the Python service directory, save the local replay above and preview one case with each prompt. Use the same report for all versions. These commands require the verified local corpus and make no provider calls.
@@ -423,8 +463,9 @@ $run | ConvertTo-Json -Depth 30 | Set-Content -Encoding UTF8 -LiteralPath $file
 .\.venv\Scripts\python.exe -m evaluation.answer_validation $file 08 --prompt-version v2
 .\.venv\Scripts\python.exe -m evaluation.answer_validation $file 08 --prompt-version v3
 .\.venv\Scripts\python.exe -m evaluation.answer_validation $file 08 --prompt-version v4
+.\.venv\Scripts\python.exe -m evaluation.answer_validation $file 08 --prompt-version v5
 ```
 
 Verify the date and ordered chunk IDs match. Questions come from the checked-in wording set. The evaluator resolves five distinct IDs against the local dated training scope. After separate approval, adding `--live` to one preview can send that question and up to five passages to the configured chat provider once. Check usage before repeating. No embeddings or searches are requested. Grade the answer and each citation against the [comparison](WEEK2_EVALUATION_PLAN.md#w274-prompt-comparison).
 
-The standalone `src.rag.retriever` command defaults to v2 and accepts `--prompt-version v3` or `--prompt-version v4` independently of the chatbot setting. It uses normal dense retrieval when live. V2 and v3 ask the model to copy quotations. V4 uses [numbered source lines](WEEK2_IMPLEMENTATION_PLAN.md#w2101-evidence-grounded-answers). Review `reason` and `failure_detail` for an ambiguous request, invalid range, uncited required document, unknown source, inline reference, mismatched quote or unsupported number. Rejected statements stay out of the report.
+The standalone `src.rag.retriever` command defaults to v2 and accepts `--prompt-version v3`, `--prompt-version v4` or `--prompt-version v5` independently of the chatbot setting. It uses normal dense retrieval when live. V2 and v3 ask the model to copy quotations. V4 uses [numbered source lines](WEEK2_IMPLEMENTATION_PLAN.md#w2101-evidence-grounded-answers). V5 uses [structured evidence](#prepare-structured-evidence). Review `reason` and `failure_detail` for an ambiguous request, invalid range, uncited required document, unknown source, inline reference, mismatched quote or unsupported number. Rejected statements stay out of the report.
