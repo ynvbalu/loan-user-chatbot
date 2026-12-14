@@ -1,6 +1,6 @@
 # Week 2 evaluation plan
 
-**30 labeled questions, three initial retrieval checks and four distinct live answer cases.** The question is whether the assistant can find the applicable rule, explain its conditions and leave loan records unchanged when asked for advice. These tests supplement the [existing browser regressions](TESTING.md).
+**30 labeled questions, 15 live hybrid retrieval cases and four distinct live answer cases.** The question is whether the assistant can find the applicable rule, explain its conditions and leave loan records unchanged when asked for advice. These tests supplement the [existing browser regressions](TESTING.md).
 
 ## Define the reference answers first
 
@@ -105,6 +105,142 @@ Every mode found three of five required anchors. Mean per-question Recall@5 was 
 In case 08 the manual choice used the supplied scenario context. The question alone named no eligible filter. A first model suggestion failed the literal-mention check before embedding. The corrected command skipped inference and preserved the eight dated candidates. That case informed development. The two accepted suggestions for 05 and 25 were replayed offline after adding the ambiguity check.
 
 The live checks used three query embeddings (56 reported prompt tokens), nine read-only Qdrant queries and three filter calls. The two accepted filter responses reported 744 total tokens together. Usage from the rejected call is unavailable. No chat answers were generated.
+
+## Hybrid retrieval comparison
+
+**2026-12-13 · W2.7.** [Windows comparison](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-hybrid-search-on-windows) from the W2.6 baseline `8e5c239`. Used the existing section-aware corpus, default visibility and each case's supplied date. Ranked up to 20 eligible passages per method with no extra metadata constraints. One query embedding per case served both dense retrieval and fusion. Only question text went to Mistral. No answer generation, inferred filters, database writes or cross-encoder calls.
+
+| Ranking | Mean Recall@5 | Required anchors found in top five |
+| --- | ---: | ---: |
+| Qdrant cosine similarity with Mistral Embed | 59.0% | 18/37 |
+| Local BM25 | 52.9% | 19/37 |
+| Equal-weight reciprocal rank fusion | **62.9%** | **21/37** |
+
+Recall averages each question's fraction of required anchors. The last column counts anchors across all questions. The sample includes previously inspected cases. The other 15 questions are unscored here. The earlier three-question filter experiment used a different sample, so its 77.8% is not a like-for-like baseline.
+
+| Case | Required | Dense | BM25 | Fusion | In candidate union |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 01 | 3 | 1 | 0 | 1 | 2 |
+| 02 | 1 | 0 | 0 | 0 | 0 |
+| 03 | 2 | 2 | 1 | 2 | 2 |
+| 04 | 2 | 1 | 0 | 0 | 1 |
+| 05 | 1 | 1 | 0 | 1 | 1 |
+| 08 | 1 | 1 | 1 | 1 | 1 |
+| 09 | 5 | 3 | 3 | 3 | 5 |
+| 10 | 4 | 1 | 1 | 2 | 3 |
+| 16 | 1 | 1 | 1 | 1 | 1 |
+| 17 | 2 | 2 | 2 | 2 | 2 |
+| 20 | 1 | 1 | 1 | 1 | 1 |
+| 23 | 3 | 1 | 2 | 1 | 3 |
+| 24 | 4 | 1 | 3 | 2 | 3 |
+| 25 | 3 | 1 | 2 | 2 | 3 |
+| 28 | 4 | 1 | 2 | 2 | 3 |
+
+Fusion improved cases 10, 24, 25 and 28 over dense search and regressed on case 04. In case 25 the OPS-006 example reached rank five. The second LOAD-010 anchor remained outside the top five. In case 04 fusion dropped the absence rule that dense search placed fifth. Case 08 preserved the historical passage at rank one.
+
+The union held 8 to 34 distinct passages per question and 31 of 37 required anchors overall. Ten anchors were available but missed the fused top five. A reranker could potentially recover those. Six anchors were absent from the union, which limits mean recall to at most 82.8% even with ideal selection. Investigate missing candidates before relying on reranking to reach the provisional 90% target. The run used 15 read-only searches and 241 reported embedding prompt tokens.
+
+## Candidate depth and reranking
+
+**2026-12-13 · W2.7 follow-up.** On the same 15 questions, the best mean Recall@5 was **75.1%**. This is 12.2 percentage points above fusion and 14.9 points below the 90% target. The [Windows experiment](WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-reranking-on-windows) reused the section-aware index and labels from the hybrid comparison. No chatbot changes.
+
+### Where the six missing passages went
+
+All six were eligible and indexed. Each fell below the original top 20 dense results. None had a positive BM25 score. The query and passage used different terms, such as “five minutes” and “300 seconds”. The expiry rule occurs twice because two questions require it.
+
+| Case | Missing evidence | Dense rank | MiniLM rank at depth 80 |
+| --- | --- | ---: | ---: |
+| 01 | CHAT-004 §2, confirmation expiry | 24 | 30 |
+| 02 | CHAT-004 §2, confirmation expiry | 21 | 1 |
+| 04 | LOAN-POL-001 §1, eligibility | 52 | 41 |
+| 10 | CHAT-004 §5, recovery window | 32 | 58 |
+| 24 | LOAD-010 §2, reaching the limit | 38 | 94 |
+| 28 | CTRL-013 §3, second review | 73 | 97 |
+
+### Results on identical pools
+
+One fresh Mistral embedding and one read-only Qdrant query per question retrieved the complete permitted order. That was 157 passages for each current question and eight for the historical question. Total usage was 15 embeddings, 241 reported tokens and 15 searches. Replayed prefixes of each dense and keyword list locally, deduplicated by chunk ID and compared fusion with MiniLM on each identical union. Depth is the limit **per list**. Coverage is the mean fraction of labeled evidence available before selecting five. Recall@5 is the mean fraction actually selected.
+
+| Depth | Distinct candidates | In pool | Coverage | Fusion Recall@5 | MiniLM Recall@5 | CPU median / p95 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 | 8–34 | 31/37 | 82.8% | 62.9% (21/37) | 68.4% (24/37) | 409 / 1,427 ms |
+| 40 | 8–64 | 35/37 | 95.0% | 62.9% (21/37) | 75.1% (25/37) | 768 / 2,826 ms |
+| 80 | 8–112 | 37/37 | 100% | 62.9% (21/37) | 75.1% (25/37) | 1,300 / 4,510 ms |
+
+Both local runs returned identical top-five IDs and ranks for each method and depth. Times above come from the isolated replay on Windows. They include tokenization and reranking only. Model setup took another 346 ms. The earlier run overlapped other checks and had medians of 894, 1,671 and 2,163 ms respectively. With only 15 observations, nearest-rank p95 is the maximum. No input was truncated. No chat generation, inferred filters, index writes or paid reranking calls.
+
+MiniLM read each question paired with the document ID, title, heading and passage. The CPU run used four threads and batches of eight. References were used only for scoring. Below are full MiniLM ranks by reference in answer-key order. A dash indicates evidence absent from the pool. Only ranks 1–5 count.
+
+| Case | Depth 40 | Depth 80 |
+| --- | --- | --- |
+| 01 | 1, 8, 29 | 1, 8, 30 |
+| 02 | 1 | 1 |
+| 03 | 5, 1 | 5, 1 |
+| 04 | –, 7 | 41, 7 |
+| 05 | 2 | 2 |
+| 08 | 1 | 1 |
+| 09 | 10, 1, 9, 3, 2 | 10, 1, 9, 3, 2 |
+| 10 | 5, 44, 14, 1 | 5, 58, 14, 1 |
+| 16 | 2 | 2 |
+| 17 | 2, 1 | 2, 1 |
+| 20 | 3 | 3 |
+| 23 | 10, 3, 4 | 10, 3, 4 |
+| 24 | 3, 53, 1, 4 | 3, 94, 1, 4 |
+| 25 | 3, 18, 2 | 3, 18, 2 |
+| 28 | 1, 2, –, 4 | 1, 2, 97, 4 |
+
+**What changed.** Compared with depth-20 fusion, depth-40 MiniLM improved cases 02, 23, 24 and 28. Case 09 traded one required passage for another. The historical result in 08 stayed first. In 04, operational questions and examples occupied the top five while the status rule fell to seventh. In 25, both the capacity table and example survived, but the exact-limit rule ranked 18th.
+
+**Decision.** Use depth 40 as the next experimental baseline. Depth 80 recovered every candidate yet placed the same required passages in the top five. Test whether prioritizing rule sections alongside examples improves multi-part coverage. These are inspected development questions. Check fresh paraphrases and missing-evidence behavior before adopting a ranking method. The other 15 questions were outside this comparison.
+
+## Rule selection and wording validation
+
+**2026-12-13 · W2.7.** Starting at `8e5c239` with the same verified section-aware corpus and the same 37 required evidence references, [compare three rankings](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-rule-selection-and-fresh-wording) on identical candidates. The primary comparison depth is 40 per list from D17. Depths 20 and 80 show how the result changes with candidate supply.
+
+**Method.** The [selector](../loan-user-agentic-python-service/evaluation/rule_ranking.py) works only inside the eligible MiniLM pool. The Riverglass manuals put core rules in PDF sections 1–3 and non-FAQ guide sections 1–5. The selector treats worked examples and sections 7–8 as illustrations and sections 9–10 as navigation. It uses the versioned inventory for section roles and links.
+
+1. Find the rule ranked highest by either dense search or MiniLM. If neither places a rule in the top five, retain the MiniLM order.
+2. Include up to three distinct rule sections from that edition, starting with the strongest match and its nearest sections. Consider one rule from another source. Prefer a strong MiniLM result, then a reviewed link named in the selected text with independent retrieval support, then a strong dense result.
+3. In the revised selector, prefer the opening chunk of each selected rule if it is already in the pool. Prefer examples from the selected manuals, including continuations of a strong split example. Then fill available slots in MiniLM order. No passage outside the permitted pool can be introduced.
+
+**Validation design.** The original 15 questions informed development, including how to break ties, use links and retain examples. We froze the initial selector before running [15 alternative phrasings](../loan-user-agentic-python-service/evaluation/paraphrases.json). These test the same intents under different wording. They do not cover new topics or the other 15 benchmark cases. Only the evaluation metrics use the reference labels. Each percentage averages the fraction of required anchors found per question. Counts in parentheses sum anchors across questions.
+
+The first paraphrase result is the independent wording check. We then inspected the misses and revised the selector. Both sets are now development data. The revised scores below include that tuning.
+
+| Wording | Depth | In pool / 37 | MiniLM | Initial selector | Revised selector | Median selection ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| original | 20 | 31 | 68.4% (24/37) | 81.1% (30/37) | 81.1% (30/37) | 0.139 |
+| original | 40 | 35 | 75.1% (25/37) | 93.3% (34/37) | 93.3% (34/37) | 0.158 |
+| original | 80 | 37 | 75.1% (25/37) | 98.3% (36/37) | 98.3% (36/37) | 0.201 |
+| paraphrases | 20 | 31 | 71.0% (23/37) | 73.7% (27/37) | 82.0% (29/37) | 0.123 |
+| paraphrases | 40 | 34 | 71.0% (23/37) | 73.7% (27/37) | 85.0% (31/37) | 0.145 |
+| paraphrases | 80 | 37 | 71.0% (23/37) | 75.3% (28/37) | 86.7% (32/37) | 0.199 |
+
+### Evidence found in five passages after revision
+
+| Case | Required | Original 40 | Original 80 | Paraphrase 40 | Paraphrase 80 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 01 | 3 | 3 | 3 | 3 | 3 |
+| 02 | 1 | 1 | 1 | 1 | 1 |
+| 03 | 2 | 2 | 2 | 1 | 1 |
+| 04 | 2 | 1 | 2 | 0 | 0 |
+| 05 | 1 | 1 | 1 | 1 | 1 |
+| 08 | 1 | 1 | 1 | 1 | 1 |
+| 09 | 5 | 5 | 5 | 5 | 5 |
+| 10 | 4 | 3 | 3 | 3 | 3 |
+| 16 | 1 | 1 | 1 | 1 | 1 |
+| 17 | 2 | 2 | 2 | 2 | 2 |
+| 20 | 1 | 1 | 1 | 1 | 1 |
+| 23 | 3 | 3 | 3 | 3 | 3 |
+| 24 | 4 | 4 | 4 | 2 | 3 |
+| 25 | 3 | 3 | 3 | 3 | 3 |
+| 28 | 4 | 3 | 4 | 4 | 4 |
+
+**What the second pass fixed.** In the paraphrased eligibility question (05), the initial selector retained a continuation and lost the rule at the start of the section. Preferring the opening also helped the chat and API comparison (09). During replay we found that prioritizing procedures from the leading manual could displace the FAQ illustration in 25. Strong examples now have priority over additional procedures. This choice is specific to the reviewed training collection.
+
+**Remaining failures.** At depth 80 all 37 references were available in both sets. The fresh wording for 04 described an absent teammate and files. A risk rule outranked the coverage rules. In 10, recovery wording changed which manual won. Additional depth cannot fix those errors by itself. Inspect the relevance of the leading manual before promoting adjacent sections, and measure how often unrelated rules enter the final five. The historical desk remained first in 08.
+
+**Usage and limits.** The original dense rankings came from the local cache. Capturing the second set used 15 new Mistral embeddings with 315 reported tokens and 15 read-only Qdrant searches. All subsequent runs reused cached IDs. No generation, index updates or business writes. Selection time excludes retrieval, MiniLM inference and loading. The revised results measure development progress. A fresh evaluation is required to judge generalization. [D18](DECISION_LOG.md#d18--require-fresh-wording-checks-before-integration) keeps the chatbot unchanged.
 
 ## Compare one variable at a time
 

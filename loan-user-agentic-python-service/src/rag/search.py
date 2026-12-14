@@ -5,6 +5,7 @@ import json
 import logging
 import math
 import sys
+from dataclasses import dataclass
 from datetime import date
 
 import httpx
@@ -43,11 +44,41 @@ def _eligible(metadata: dict, when: str, reference: str) -> bool:
     )
 
 
+@dataclass(frozen=True, repr=False)
+class SearchScope:
+    when: str
+    model: str
+    collection_size: int
+    points: dict[str, VectorPoint]
+    chunks: dict[str, dict]
+
+
+def prepare_scope(question: str, as_of: str | None) -> SearchScope:
+    """Resolve visibility and effective dates once for every ranking method."""
+    if not isinstance(question, str) or not question.strip() or len(question.encode()) > MAX_INPUT_BYTES:
+        raise EmbeddingError(f"Provide a nonblank question of at most {MAX_INPUT_BYTES} UTF-8 bytes")
+    bundle, chunks = load_corpus()
+    reference = bundle["manifest"]["as_of"]
+    when = _effective_date(as_of, reference)
+    points = policy_points(bundle)
+    allowed = {key: p for key, p in points.items() if _eligible(p.payload, when, reference)}
+    ids = {p.payload["chunk_id"] for p in allowed.values()}
+    local = {c["chunk_id"]: c for c in chunks if c["chunk_id"] in ids}
+    return SearchScope(when, bundle["returned_model"], len(points), allowed, local)
+
+
+def passage(chunk: dict) -> dict:
+    return {key: chunk[key] for key in (
+        "chunk_id", "document_id", "title", "version", "department", "status", "section", "heading",
+        "page", "path", "effective_from", "effective_until", "text",
+    )}
+
+
 def _rank(store: SearchStore, vector: list[float], allowed: dict[str, VectorPoint],
-          chunks: dict[str, dict]) -> list[dict]:
+          chunks: dict[str, dict], limit: int) -> list[dict]:
     direction = unit_direction(vector)
-    hits = store.search(vector, list(allowed), TOP_K)
-    if len(hits) != min(TOP_K, len(allowed)):
+    hits = store.search(vector, list(allowed), limit)
+    if len(hits) != min(limit, len(allowed)):
         raise VectorStoreError("Incomplete search results. Verify the policy index")
     ranked = []
     seen = set()
@@ -65,52 +96,49 @@ def _rank(store: SearchStore, vector: list[float], allowed: dict[str, VectorPoin
             raise VectorStoreError("Similarity score differs from the local embedding")
         previous = hit.score
         chunk = chunks[expected.payload["chunk_id"]]
-        ranked.append({
-            "rank": rank, "score": hit.score,
-            **{key: chunk[key] for key in (
-                "chunk_id", "document_id", "title", "version", "department", "status", "section", "heading",
-                "page", "path", "effective_from", "effective_until", "text",
-            )},
-        })
+        ranked.append({"rank": rank, "score": hit.score, **passage(chunk)})
     return ranked
+
+
+def dense_rankings(question: str, scope: SearchScope, groups: dict[str, dict[str, VectorPoint]],
+                   limit: int, *, mistral_transport=None, qdrant_transport=None) -> tuple[dict, int | None]:
+    """Embed once and verify each Qdrant result against the same trusted corpus."""
+    with connect(transport=qdrant_transport) as store:
+        info = check_collection(store)
+        if info.points is not None and info.points < scope.collection_size:
+            raise VectorStoreError("Policy collection appears incomplete. Verify the index")
+        with httpx.Client(transport=mistral_transport, trust_env=False) as client:
+            batch = embed_batch(client, embedding_key(), [question.strip()])
+        if batch.model != scope.model:
+            raise EmbeddingError("Query and policy embedding models differ")
+        rankings = {name: _rank(store, batch.vectors[0], allowed, scope.chunks, limit)
+                    for name, allowed in groups.items()}
+    return rankings, batch.prompt_tokens
 
 
 def run_variants(question: str, variants: dict[str, Filters], *, as_of: str | None = None,
                  live: bool = False, mistral_transport=None, qdrant_transport=None) -> dict:
     """Share the dated scope and one query embedding across retrieval comparisons."""
-    if not isinstance(question, str) or not question.strip() or len(question.encode()) > MAX_INPUT_BYTES:
-        raise EmbeddingError(f"Provide a nonblank question of at most {MAX_INPUT_BYTES} UTF-8 bytes")
-    bundle, chunks = load_corpus()
-    reference = bundle["manifest"]["as_of"]
-    when = _effective_date(as_of, reference)
-    points = policy_points(bundle)
-    scope = {key: p for key, p in points.items() if _eligible(p.payload, when, reference)}
+    scope = prepare_scope(question, as_of)
     report = {
-        "mode": "live" if live else "preview", "as_of": when, "scope_size": len(scope),
-        "model": bundle["returned_model"], "limit": TOP_K, "requests_to_mistral": 0,
+        "mode": "live" if live else "preview", "as_of": scope.when, "scope_size": len(scope.points),
+        "model": scope.model, "limit": TOP_K, "requests_to_mistral": 0,
         "prompt_tokens": None, "variants": {},
     }
     groups = {}
     for name, options in variants.items():
-        allowed, details = narrow(scope, options, question, when, live=live)
+        allowed, details = narrow(scope.points, options, question, scope.when, live=live)
         report["variants"][name] = {"eligible": len(allowed), "filters": details, "results": []}
         if allowed:
             groups[name] = allowed
     if not live or not groups:
         return report
 
-    with connect(transport=qdrant_transport) as store:
-        info = check_collection(store)
-        if info.points is not None and info.points < len(points):
-            raise VectorStoreError("Policy collection appears incomplete. Verify the index")
-        with httpx.Client(transport=mistral_transport, trust_env=False) as client:
-            batch = embed_batch(client, embedding_key(), [question.strip()])
-        if batch.model != bundle["returned_model"]:
-            raise EmbeddingError("Query and policy embedding models differ")
-        report.update(requests_to_mistral=1, prompt_tokens=batch.prompt_tokens)
-        local = {c["chunk_id"]: c for c in chunks}
-        for name, allowed in groups.items():
-            report["variants"][name]["results"] = _rank(store, batch.vectors[0], allowed, local)
+    rankings, tokens = dense_rankings(question, scope, groups, TOP_K, mistral_transport=mistral_transport,
+                                     qdrant_transport=qdrant_transport)
+    report.update(requests_to_mistral=1, prompt_tokens=tokens)
+    for name, hits in rankings.items():
+        report["variants"][name]["results"] = hits
     return report
 
 

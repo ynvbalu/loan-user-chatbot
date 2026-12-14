@@ -294,3 +294,68 @@ The [filter logic](../loan-user-agentic-python-service/src/rag/metadata_filters.
 The model cannot select a new policy date. Supply `--as-of YYYY-MM-DD` explicitly for historical queries, even if the question mentions a month. A preview skips inference. In live mode, `filters.skipped` is `no_named_filter` when there is no eligible literal mention. See `filters.requests` and `filters.tokens` for extraction usage separately from embedding and answer generation. A cited answer can use one extraction call and one answer call.
 
 The [comparison](../loan-user-agentic-python-service/evaluation/compare_filters.py) uses one embedding per question across three modes. Running it with `--live` can make up to three chat extractions, three embeddings and nine read-only searches. It never generates answers. See [measured results](WEEK2_EVALUATION_PLAN.md#metadata-filter-comparison).
+
+## Compare hybrid search on Windows
+
+From `loan-user-agentic-python-service`, update the virtual environment and use the verified local chunks and complete embedding bundle from [indexing](#index-policy-vectors-on-windows). The first two Python commands use local files only. No service startup or index rebuild is needed.
+
+```powershell
+uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
+.\.venv\Scripts\python.exe -m src.rag.hybrid_search "Can an officer covering 18 active loans take two more under LOAD-010?"
+.\.venv\Scripts\python.exe -m evaluation.compare_hybrid
+```
+
+The [hybrid command](../loan-user-agentic-python-service/src/rag/hybrid_search.py) builds BM25 from eligible passages in memory. It searches the document ID, title, heading and text. It preserves hyphenated IDs and normalizes thousands separators. A passage with no matching term receives no keyword rank. The same date, visibility and optional [metadata filters](#filter-policy-search-on-windows) apply before both rankings.
+
+**Live comparison uses credits.** Each synthetic question uses one Mistral embedding and one read-only Qdrant search when there are eligible passages. The commands below do not generate chat answers. Adding `--infer-filters` to the single-question command can incur a separate filter call.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.hybrid_search "Can an officer covering 18 active loans take two more under LOAD-010?" --live
+.\.venv\Scripts\python.exe -m evaluation.compare_hybrid --live
+```
+
+The first command shows up to five results per method. In `results.rrf`, compare `dense_rank` and `bm25_rank`. A null rank means the passage was absent from that candidate list. LangChain combines the top 20 from each method using equal weights and deduplicates by chunk ID. A fused rank is an ordering, so the cited-answer cosine threshold cannot be applied to it.
+
+The [evaluation command](../loan-user-agentic-python-service/evaluation/compare_hybrid.py) runs 15 fixed cases. It reports candidate counts, top-five chunk IDs, evidence ranks and Recall@5. See the [recorded comparison](WEEK2_EVALUATION_PLAN.md#hybrid-retrieval-comparison). Stop and check usage before repeating an interrupted live run. The default search and cited-answer commands continue using dense retrieval.
+
+## Evaluate reranking on Windows
+
+Run from `loan-user-agentic-python-service` with the [verified training index](#index-policy-vectors-on-windows). This optional experiment uses CPU inference and a temporary uv package environment. The chatbot does not load this model.
+
+**One-time download.** Install the pinned [MiniLM cross-encoder](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/233902d25c440f23af6f7d6e94d2946bac0bee0a) files under ignored `var`. The [local scorer](../loan-user-agentic-python-service/evaluation/minilm.py) checks both SHA-256 digests before loading. The first uv invocation may download its two optional packages and dependencies.
+
+```powershell
+$base = 'https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/resolve/233902d25c440f23af6f7d6e94d2946bac0bee0a'
+New-Item -ItemType Directory -Force -Path .\var\minilm | Out-Null
+Invoke-WebRequest "$base/tokenizer.json" -UseBasicParsing -OutFile .\var\minilm\tokenizer.json
+Invoke-WebRequest "$base/onnx/model.onnx" -UseBasicParsing -OutFile .\var\minilm\model.onnx
+$runtime = @('run', '--no-project', '--python', '.\.venv\Scripts\python.exe', '--with', 'onnxruntime==1.23.2', '--with', 'tokenizers==0.22.1', 'python')
+uv @runtime -c "from evaluation.minilm import MiniLM; MiniLM()"
+```
+
+**Initial ranking capture uses credits.** Only after approval, run `uv @runtime -m evaluation.compare_reranking --live`. Each missing case uses one Mistral question embedding and one read-only Qdrant search across the eligible training passages. At most 15 of each. This diagnostic requires a nonempty scope of at most 200 passages. No chat requests or writes to Qdrant. If interrupted, check usage before resuming.
+
+**Local replay.** After setup and capture, reuse the same PowerShell array and run the [comparison](../loan-user-agentic-python-service/evaluation/compare_reranking.py) with downloads disabled.
+
+```powershell
+uv --offline @runtime -m evaluation.compare_reranking
+```
+
+The ignored `var/rrf/<case>.json` files contain ordered chunk IDs, original token counts and a fingerprint of the question fixture, date, model and allowed point IDs. Replays validate the fingerprint and the complete ID set, then load passage text from the verified corpus. Missing cache entries stop offline evaluation. A mismatched entry stops both modes. Preserve old files separately before intentionally starting a fresh approved capture.
+
+Compare `dense_ranks` and `bm25_ranks` against each depth's `pool_ranks` and `minilm_ranks` in label order. A null pool rank means neither list supplied that passage. A rank above five means the passage was available but excluded from the final five. See the [measured results](WEEK2_EVALUATION_PLAN.md#candidate-depth-and-reranking).
+
+### Check rule selection and fresh wording
+
+The same command now includes a third ranking, `rules`. Compare its selected IDs and `rule_ranks` with the MiniLM results. The [selection code](../loan-user-agentic-python-service/evaluation/rule_ranking.py) uses the reviewed Riverglass layout. A differently structured collection would need its own reviewed section roles.
+
+Use the [15 paraphrases](../loan-user-agentic-python-service/evaluation/paraphrases.json) separately from development questions. They keep the original dates and evidence labels. Each set needs its own one-time capture. Only after separate approval, run `uv @runtime -m evaluation.compare_reranking --paraphrases --live` to fill missing paraphrase rankings. This can use up to 15 additional embeddings and read-only searches.
+
+After both captures, use the PowerShell setup above and replay without new provider requests.
+
+```powershell
+uv --offline @runtime -m evaluation.compare_reranking
+uv --offline @runtime -m evaluation.compare_reranking --paraphrases
+```
+
+Confirm `wording` matches the chosen set and each replay shows zero `embedding_requests`. The second set uses `var/rrf/paraphrases/`. Both runs compute candidate coverage, top-five recall and local timing for the same three depths. See the [rule selection results](WEEK2_EVALUATION_PLAN.md#rule-selection-and-wording-validation).
