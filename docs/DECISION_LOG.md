@@ -2,6 +2,14 @@
 
 Status as of 2026-12-13. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D25 · Recognize copied policy fragments
+
+**Adopted · 2026-12-13.** Two short PDF phrases missed literal skill triggers. For otherwise unmatched input, check the active training library for a unique phrase or heading. Use it only as a hint. Revalidate current visibility and source text before a scoped vector search. Show a direct quotation when supported. Existing business skills keep priority over this fallback. Avoid a new model call for every unrelated message. See [examples and limits](../loan-user-agentic-python-service/README.md#read-only-policy-chat).
+
+## D24 · Use one structured request for chat and evidence
+
+**Adopted · 2026-12-13.** Request the answer and citations together. A second request for sources could repeat work or a business action. Preserve the plain-text API for existing clients. Show only validated display fields on successful policy replies. If source data is malformed, keep the original message and omit the expandable rows. See [browser checks](TESTING.md#testing-policy-citations).
+
 ## D23 · Allow opt-in policy chat for learning
 
 **Adopted · 2026-12-13.** The owner approved W2.8 as a local integration experiment after the [answer comparison](https://github.com/ynvbalu/loan-user-chatbot/pull/33). This supersedes the hold on local integration only. Retain the quality targets, dense search and v2 prompt. Leave experimental ranking, v3 and production rollout separate. The default is off.

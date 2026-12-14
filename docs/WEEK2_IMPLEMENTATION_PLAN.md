@@ -1,5 +1,7 @@
 # Week 2 implementation plan
 
+**2026-12-13 · W2.9 evidence display.** The widget uses one structured request. [Expandable source rows](../loan-user-frontend/src/components/PolicySources.tsx) show the document, version, section, optional page and supporting passage. [D24](DECISION_LOG.md#d24--use-one-structured-request-for-chat-and-evidence) records the API choice. W2.10 covers the evaluation report.
+
 **2026-12-13 · W2.8 local integration.** [Read-only policy chat](../loan-user-agentic-python-service/README.md#read-only-policy-chat) is available behind `RAG_ENABLED`. The owner approved learning with dense retrieval and the default v2 prompt while quality work continues. Both experimental selectors reached [88.7% mean Recall@5](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) on fresh wording and stay outside chat. Default enablement and production deployment remain deferred.
 
 **2026-12-13 · W2.7.4 answer quality.** The [v3 comparison](WEEK2_EVALUATION_PLAN.md#w274-prompt-comparison) found six complete answers and one material policy error in 15 cases. Keep v2 as the standalone default. The subsequent W2.8 decision permits local trials only.

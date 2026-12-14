@@ -61,6 +61,17 @@ def _citation(passage: dict, source: str, index: int, quote: str, field: str = "
     }
 
 
+def passage_quote(passage: dict, source: str, quote: str) -> dict:
+    """Display an exact local excerpt as evidence, without a model paraphrase."""
+    if not 12 <= len(quote) <= 900 or quote not in passage["text"]:
+        return abstain("invalid_citation", detail="quote_mismatch")
+    return {
+        "status": "answered", "method": "passage_quote",
+        "answer": f'{passage["heading"]} [1]\n{quote}',
+        "citations": [_citation(passage, source, 1, quote)],
+    }
+
+
 def locate(question: str, evidence: dict[str, dict]) -> dict | None:
     """Resolve a named heading from verified metadata without asking chat to infer a page."""
     match = _LOCATION.fullmatch(_normalized(question))

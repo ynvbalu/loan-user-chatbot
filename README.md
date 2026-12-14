@@ -62,15 +62,15 @@ If you say **"Transfer his loans to Linda"** after discussing Alex, the chatbot 
 
 ## Structured chat responses
 
-The widget still uses plain text. API clients can send the same request body to `POST /api/v1/process/structured` to receive a validated message, status, tool name and data. See the [PowerShell example and response contract](loan-user-agentic-python-service/README.md#structured-chat-responses).
+The widget sends each submission once to `POST /api/v1/process/structured`. With [policy chat enabled](loan-user-agentic-python-service/README.md#read-only-policy-chat), ask **Which desk handles coverage questions?** and expand the numbered entry under **Policy sources** to read the supporting quote. The original `POST /api/v1/process` remains available to plain-text clients. See the [response contract](loan-user-agentic-python-service/README.md#structured-chat-responses).
 
 ## Token usage per request
 
-Open the [local API docs](http://localhost:8000/docs) and submit a loan lookup to `POST /api/v1/process/structured`. The `metadata` field shows how many times the model ran and how many input and output tokens it reported. Check [usage status](loan-user-agentic-python-service/README.md#token-usage) before interpreting incomplete counts. The existing widget still receives plain text.
+Open the [local API docs](http://localhost:8000/docs) and submit a loan lookup to `POST /api/v1/process/structured`. The `metadata` field shows how many times the model ran and how many input and output tokens it reported. Check [usage status](loan-user-agentic-python-service/README.md#token-usage) before interpreting incomplete counts.
 
 ## Estimated AI cost
 
-Check `metadata.estimated_cost_usd` and `metadata.cost_status` in the structured API, or inspect the `X-AI-Cost-Status` and `X-AI-Estimated-Cost-Usd` response headers in the browser. [Pricing and examples](loan-user-agentic-python-service/README.md#estimated-cost-per-request) explain which models are covered and when a price is unavailable.
+Check `metadata.estimated_cost_usd` and `metadata.cost_status` in the structured API. Plain-text clients can inspect the `X-AI-Cost-Status` and `X-AI-Estimated-Cost-Usd` headers. [Pricing and examples](loan-user-agentic-python-service/README.md#estimated-cost-per-request) explain which models are covered and when a price is unavailable.
 
 ## Local AI metrics
 
@@ -82,7 +82,7 @@ Open the [AI metrics summary](http://127.0.0.1:8000/api/v1/metrics/summary) to v
 
 ## Chat request timing
 
-The structured response includes `latency_ms`, `model_latency_ms`, `tool_latency_ms` and `tool_calls`. In the browser, inspect the `process` response headers under **Network**. Use [request timing](loan-user-agentic-python-service/README.md#request-timing) to interpret overlapping model and tool work.
+The structured response includes `latency_ms`, `model_latency_ms`, `tool_latency_ms` and `tool_calls`. In the browser, select `structured` under **Network** and inspect `metadata` in **Response**. Use [request timing](loan-user-agentic-python-service/README.md#request-timing) to interpret overlapping model and tool work.
 
 ## Handling slow requests
 

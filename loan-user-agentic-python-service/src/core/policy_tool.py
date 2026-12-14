@@ -94,7 +94,7 @@ class SearchLoanPolicies(BaseTool):
     return_direct: bool = True
 
     @measure_tool()
-    def _run(self, input_str: str) -> str:
+    def _run(self, input_str: str, copied: bool = False) -> str:
         turn = current_turn.get()
         if not settings.RAG_ENABLED or not turn or turn.text != input_str:
             return _result(self.name, "REJECTED", "Please ask a policy question directly.")
@@ -105,9 +105,12 @@ class SearchLoanPolicies(BaseTool):
         backend.remaining()
         data = None
         try:
-            from src.rag import retriever
-
-            report = retriever.run(question, live=True)
+            if copied:
+                from src.rag.phrases import lookup
+                report = lookup(input_str)
+            else:
+                from src.rag import retriever
+                report = retriever.run(question, live=True)
             if report["status"] == "answered":
                 message, data = _format_answer(report)
                 status = "SUCCESS"

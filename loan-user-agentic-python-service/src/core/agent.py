@@ -1,3 +1,4 @@
+import logging
 import re
 from functools import lru_cache
 
@@ -49,10 +50,16 @@ def create_agent():
     policy = tuple(s for s in skills if s.meta.name == "policy-intelligence")
     catalog = tuple(s for s in skills if s not in policy)
     policy_enabled = settings.RAG_ENABLED
+    phrases = ()
     if policy_enabled:
         if len(policy) != 1 or policy[0].meta.allowed_tools != (search_loan_policies.name,):
             raise SkillError("Policy chat requires an exclusively read-only policy skill")
         tools_list.append(search_loan_policies)
+        try:
+            from src.rag.phrases import catalog as phrase_catalog
+            phrases = phrase_catalog()
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Policy phrase routing unavailable (%s)", type(exc).__name__)
     summary = "Available skills:\n" + "\n".join(
         f"- {s.meta.name} ({s.meta.version}): {s.meta.description}" for s in catalog
     )
@@ -108,6 +115,12 @@ def create_agent():
             # call may change the question or turn evidence into an action.
             return AgentAction(tool=search_loan_policies.name, tool_input={"input_str": text}, log="")
         selected = select_skills(catalog, text)
+        if phrases and not selected:
+            from src.rag.phrases import find
+            phrase = find(text, phrases)
+            if phrase:
+                return AgentAction(tool=search_loan_policies.name,
+                                   tool_input={"input_str": text, "copied": True}, log="")
         history = data.get("chat_history", [])
         if not selected and len(history) >= 2 and re.fullmatch(
             r"(?:what about|how about|and|how many)(?: [\w.-]+)?[?!.]?", text.strip(), re.I

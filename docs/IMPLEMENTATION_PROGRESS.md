@@ -1,5 +1,17 @@
 # Implementation progress
 
+## 2026-12-13 · Copied policy phrases
+
+Both reported phrases bypassed retrieval. Added a [fallback for unique fragments](DECISION_LOG.md#d25--recognize-copied-policy-fragments) when no other skill matches. It rechecks the active source and returns a cited excerpt from the verified search results. Ambiguous, stale or weak evidence cannot produce a direct quote.
+
+**Verification.** Both approved FastAPI checks reached Qdrant. “Calculate project work load” found LOAD-010 section 5, page 4, including the instruction to add incoming active files to current workload. “Half day correction?” found SLA-009 section 6, page 5, including the instruction to count the day. Two Mistral embeddings and two read-only searches, zero model generation calls, Spring calls or database writes. The Windows suite passed all 318 Python tests under each simulated provider, including stale evidence, duplicate matches, continuation chunks and false approvals. No frontend changes for this routing fix.
+
+## 2026-12-13 · W2.9 policy sources in chat
+
+Started from [merged PR #34](https://github.com/ynvbalu/loan-user-chatbot/pull/34) at `30a05e7`. The [widget](../loan-user-frontend/src/components/ChatbotWidget.tsx) now uses one structured POST per submission. [Policy sources](../loan-user-frontend/src/components/PolicySources.tsx) expand locally to show the quote for each reference. Tab history preserves the displayed sources. New Chat clears them. The plain-text endpoint remains available.
+
+**Windows verification.** Frontend lint and production build passed after correcting a Material UI prop. Vite reported a large bundle warning. The initial browser launch overlapped the build and hit Vite's project lock. Running the [offline browser suite](TESTING.md#testing-policy-citations) separately passed all 27 tests including three new citation cases. Inspected an expanded source in the production build with a synthetic reply and confirmed one POST. No paid calls, live RAG checks or standalone backend unit runs for this UI change. The earlier live API results are recorded below.
+
 ## 2026-12-13 · W2.8 read-only policy chat
 
 From `main` at `06252b2`, added [opt-in policy chat](../loan-user-agentic-python-service/README.md#read-only-policy-chat). [D23](DECISION_LOG.md#d23--allow-opt-in-policy-chat-for-learning) permits local learning before the accuracy goals are reached. The [W2.7.4 comparison](https://github.com/ynvbalu/loan-user-chatbot/pull/33) is a separate PR. The chatbot uses v2 with dense retrieval. Plain replies include source locations. Structured responses include validated quotes. Policy turns clear pending approvals and bypass business generation.
