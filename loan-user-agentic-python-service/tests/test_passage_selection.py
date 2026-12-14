@@ -81,11 +81,13 @@ class PassageTests(unittest.TestCase):
         refs = [dict(h, anchor=h["text"]) for h in hits[-2:]]
         with patch.object(bench, "rank_documents", return_value=([], [], hits)) as run, \
                 patch.object(bench, "prioritize", return_value=hits), \
-                patch.object(bench, "select_passages", return_value=hits[:4] + [hits[5], hits[4]]):
+                patch.object(bench, "select_passages", return_value=hits[:4] + [hits[5], hits[4]]), \
+                patch.object(bench, "refine", return_value=hits[:5]):
             row = bench.measure_documents("Synthetic", [], [], [], {}, None, refs)
         run.assert_called_once()
         self.assertEqual(row["found"], row["passages"]["found"])
         self.assertEqual((row["passages"]["added"], row["passages"]["lost"]), (1, 1))
+        self.assertEqual((row["refined"]["added"], row["refined"]["lost"]), (1, 1))
 
     def test_new_wording_is_distinct_and_offline_by_default(self):
         questions = json.loads((bench.ROOT / "passage_validation.json").read_bytes())

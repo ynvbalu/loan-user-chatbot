@@ -20,7 +20,7 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 1. Use `v1.0.0` as the Week 1 regression baseline. Keep the existing Windows setup working.
 2. Keep the [historical and current desk checks](WEEK2_EVALUATION_PLAN.md#historical-answer-recheck) in the regression set. Measure generated answers and direct quotations separately.
-3. Review the [remaining passage and document misses](WEEK2_EVALUATION_PLAN.md#passage-selection-within-the-same-manuals) and validate the 90% mean Recall@5 goal on fresh questions before integrating hybrid retrieval. Keep policy access read-only during W2.8 agent integration.
+3. Review the [independent wording check](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) before W2.8. Both approaches scored 88.7%, below the 90% mean Recall@5 goal. Keep hybrid retrieval outside the chatbot while the goal remains unmet.
 
 ### Reading the earlier phases
 

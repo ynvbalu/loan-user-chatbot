@@ -108,8 +108,10 @@ class DocumentTests(unittest.TestCase):
                         "candidates": 4, "ranking_ms": 6, "recall_at_5": 1}}
         for row in rows.values():
             row["passages"] = dict(row, added=0, lost=0, selection_ms=0.4)
+            row["refined"] = row["passages"].copy()
         report = bench.document_summary(rows)
         self.assertEqual(report["passages"]["mean_recall_at_5"], .75)
+        self.assertEqual(report["refined"]["mean_recall_at_5"], .75)
         self.assertEqual(report["manuals_found"], 2)
         self.assertEqual(report["mean_recall_at_5"], .75)
         self.assertEqual(report["median_candidates"], 3)

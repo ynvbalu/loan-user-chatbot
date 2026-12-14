@@ -1,0 +1,17 @@
+{
+  "01": "If I use the chat window to switch loan owners, what checks and confirmations apply?",
+  "02": "It's been exactly five minutes since the bot offered to move the loans. Am I still in time to confirm?",
+  "03": "Can I ask the bot to move loan number 42 without moving the employee's other loans?",
+  "04": "An employee is away from work. How should we arrange for a coworker to cover the loan files?",
+  "05": "Which section in LOAN-POL-001 spells out when a handoff is permitted?",
+  "08": "Who took reassignment coverage inquiries on the last day before the December 1 change?",
+  "09": "How is choosing loan IDs for a manual transfer different from asking the chatbot to change the owner?",
+  "10": "After I approved the transfer the chat window went blank. How do I check the outcome before I retry?",
+  "16": "Which role gets a standard risk file for exactly USD 350,000 for review?",
+  "17": "Who is the lowest authorized reviewer for a standard-risk request of 350,001 dollars?",
+  "20": "For a fully documented home loan today, what's the deadline for the initial review?",
+  "23": "What needs to be in the home loan file, and at what point does its review clock start?",
+  "24": "A senior loan officer is carrying 29 loans right now. Is there room for another two?",
+  "25": "By the rules in LOAD-010, can we give two extra loans to an officer who's handling 18 already?",
+  "28": "Could a training demo use a screenshot that contains genuine customer information?"
+}

@@ -14,6 +14,8 @@ Use this page for ideas worth revisiting. An idea here carries no approval to bu
 
 ## 2026-12-13 · Ideas to test
 
+The [accuracy review](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) found no gain on unseen phrasing. Before another tuning cycle, consider testing more independent business questions. When a comparison needs two manuals, should the evaluation also measure whether the final five include both? How often do revision notes crowd out governing tables?
+
 The [passage selection experiment](WEEK2_EVALUATION_PLAN.md#passage-selection-within-the-same-manuals) separated confirmation from recovery on the earlier misses. Would comparing each manual's relevance with the leading passage prevent unrelated procedures from displacing evidence? Can numeric matching distinguish a starting workload from a projected total?
 
 | Idea | Smallest useful experiment | When to decide |

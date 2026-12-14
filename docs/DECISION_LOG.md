@@ -114,6 +114,10 @@ The original 15 questions cleared 90% mean Recall@5. The first independent wordi
 
 **Experimental · 2026-12-13.** Keep the candidate pool unchanged to isolate selection quality. [Paired results](WEEK2_EVALUATION_PLAN.md#passage-selection-within-the-same-manuals) recovered all seven available references missed during W2.7.1 validation. A fresh set improved from 86.4% to 87.8%. Keep the new selector in evaluation only. Review why a strongly ranked rule from a different manual can consume several slots, and test that separately from shortlist changes.
 
+## D21 · Retain the baseline pending independent improvement
+
+**Evaluated · 2026-12-13.** The final [retrieval accuracy comparison](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) fixed six known misses but did not improve fresh-wording recall over the existing selector. Both reached 88.7%. Keep the experiment reproducible and leave the chatbot unchanged. Review question coverage and the missing-evidence behavior before any adoption decision. Avoid selecting a new default solely on inspected paraphrases.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.

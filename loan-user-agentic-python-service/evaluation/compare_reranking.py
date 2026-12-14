@@ -14,6 +14,7 @@ from evaluation.compare_hybrid import CASES, ROOT
 from evaluation.document_retrieval import rank_documents
 from evaluation.minilm import MiniLM, rerank
 from evaluation.passage_selection import select_passages
+from evaluation.retrieval_accuracy import refine
 from evaluation.rule_ranking import prioritize
 from src.rag import hybrid_search as hybrid
 from src.rag import search
@@ -93,6 +94,17 @@ def summarize(rows: dict, depth: int) -> dict:
     }
 
 
+def _change(previous, selected, refs, elapsed):
+    result = score(selected, refs)
+    pairs = list(zip(previous["ranks"], result["ranks"], strict=True))
+    return {
+        **result, "chunk_ids": [h["chunk_id"] for h in selected],
+        "added": sum(a is None and b is not None for a, b in pairs),
+        "lost": sum(a is not None and b is None for a, b in pairs),
+        "selection_ms": round(elapsed, 3),
+    }
+
+
 def measure_documents(question, chunks, dense, lexical, sources, scorer, refs):
     start = perf_counter()
     chosen, targets, candidates = rank_documents(question, chunks, dense, lexical, sources, scorer)
@@ -102,27 +114,35 @@ def measure_documents(question, chunks, dense, lexical, sources, scorer, refs):
     start = perf_counter()
     selected = select_passages(question, candidates, ranked, sources, openings)[:search.TOP_K]
     selection_ms = (perf_counter() - start) * 1000
+    start = perf_counter()
+    refined = refine(question, candidates, selected, chunks, sources)
+    refine_ms = (perf_counter() - start) * 1000
     expected = {(r["document_id"], r["version"]) for r in refs}
     top = ranked[:search.TOP_K]
-    before, after = score(top, refs), score(selected, refs)
-    pairs = list(zip(before["ranks"], after["ranks"], strict=True))
+    before = score(top, refs)
+    passages = _change(before, selected, refs, selection_ms)
+    editions = {(h["document_id"], h["version"]) for h in refined}
     return {
         "manuals": chosen, "faq_targets": targets, "required_manuals": len(expected),
         "manuals_found": len(expected.intersection(chosen)), "candidates": len(ranked),
         "ranking_ms": round(elapsed, 2), "chunk_ids": [r["chunk_id"] for r in top],
         **before,
-        "passages": {
-            **after, "chunk_ids": [h["chunk_id"] for h in selected],
-            "added": sum(a is None and b is not None for a, b in pairs),
-            "lost": sum(a is not None and b is None for a, b in pairs),
-            "selection_ms": round(selection_ms, 3),
-        },
+        "passages": passages,
+        "refined": {**_change(passages, refined, refs, refine_ms),
+                    "additional_editions": sorted(editions.difference(chosen))},
+    }
+
+
+def _stage_summary(stage):
+    return {
+        "mean_recall_at_5": mean(p["recall_at_5"] for p in stage),
+        "median_selection_ms": median(p["selection_ms"] for p in stage),
+        **{field: sum(p[field] for p in stage) for field in ("found", "required", "added", "lost")},
     }
 
 
 def document_summary(rows):
     times = sorted(row["ranking_ms"] for row in rows.values())
-    passages = [row["passages"] for row in rows.values()]
     return {
         "mean_recall_at_5": mean(row["recall_at_5"] for row in rows.values()),
         "found": sum(row["found"] for row in rows.values()),
@@ -131,24 +151,22 @@ def document_summary(rows):
         "required_manuals": sum(row["required_manuals"] for row in rows.values()),
         "median_candidates": median(row["candidates"] for row in rows.values()),
         "ranking_ms": {"median": median(times), "p95": times[math.ceil(.95 * len(times)) - 1]},
-        "passages": {
-            "mean_recall_at_5": mean(p["recall_at_5"] for p in passages),
-            "median_selection_ms": median(p["selection_ms"] for p in passages),
-            **{field: sum(p[field] for p in passages) for field in ("found", "required", "added", "lost")},
-        },
+        "passages": _stage_summary([row["passages"] for row in rows.values()]),
+        "refined": _stage_summary([row["refined"] for row in rows.values()]),
     }
 
 
 def compare(*, live: bool = False, paraphrases: bool = False, documents: bool = False,
-            validation: bool = False, passage_validation: bool = False) -> dict:
-    if sum((validation, paraphrases, passage_validation)) > 1:
+            validation: bool = False, passage_validation: bool = False,
+            accuracy_validation: bool = False) -> dict:
+    datasets = {"paraphrases": paraphrases, "document_validation": validation,
+                "passage_validation": passage_validation, "accuracy_validation": accuracy_validation}
+    if sum(datasets.values()) > 1:
         raise ValueError("Choose only one wording set")
     questions = {q["id"]: q for q in json.loads((ROOT / "questions.json").read_bytes())}
     labels = json.loads((ROOT / "expected_evidence.json").read_bytes())
     if any(key not in questions or not labels[key]["evidence"] for key in CASES):
         raise ValueError("Missing evaluation fixtures")
-    datasets = {"paraphrases": paraphrases, "document_validation": validation,
-                "passage_validation": passage_validation}
     dataset = next((name for name, enabled in datasets.items() if enabled), "original")
     cache = CACHE if dataset == "original" else CACHE / dataset
     seen = {questions[k]["question"] for k in CASES}
@@ -197,13 +215,15 @@ if __name__ == "__main__":
     wording.add_argument("--paraphrases", action="store_true", help="Use the second development wording set")
     wording.add_argument("--validation", action="store_true", help="Use the W2.7.1 validation wording set")
     wording.add_argument("--passage-validation", action="store_true", help="Use fresh W2.7.2 wording")
+    wording.add_argument("--accuracy-validation", action="store_true", help="Use fresh W2.7.3 wording")
     parser.add_argument("--documents", action="store_true", help="Shortlist manuals before ranking passages")
     args = parser.parse_args()
     logging.disable(logging.CRITICAL)
     try:
         print(json.dumps(compare(live=args.live, paraphrases=args.paraphrases,
                                  documents=args.documents, validation=args.validation,
-                                 passage_validation=args.passage_validation), indent=2))
+                                 passage_validation=args.passage_validation,
+                                 accuracy_validation=args.accuracy_validation), indent=2))
     except (ImportError, FileNotFoundError):
         raise SystemExit("Check the optional CPU packages, model files and local ranking cache.") from None
     except Exception as exc:

@@ -1,6 +1,6 @@
 # Week 2 implementation plan
 
-**2026-12-13 · W2.7.2 passage selection.** The [hybrid comparison PR](https://github.com/ynvbalu/loan-user-chatbot/pull/30) supplies the baseline. [Selecting passages within the same manuals](WEEK2_EVALUATION_PLAN.md#passage-selection-within-the-same-manuals) reached 87.8% mean Recall@5 on fresh phrasing. Keep dense retrieval for cited answers. W2.8 remains on hold.
+**2026-12-13 · W2.7.3 accuracy review.** The [document and passage retrieval PR](https://github.com/ynvbalu/loan-user-chatbot/pull/31) supplies the baseline. Both selectors reached [88.7% mean Recall@5](WEEK2_EVALUATION_PLAN.md#retrieval-accuracy-on-unseen-wording) on the same fresh wording. Keep dense retrieval for cited answers. W2.8 remains on hold.
 
 ## Project brief
 
@@ -73,6 +73,7 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.7 · Rule selection | `evaluation/rule_ranking.py`, `evaluation/paraphrases.json` | Prioritize operating rules while preserving useful examples. Check wording sensitivity separately before changing the agent. |
 | W2.7.1 · Document retrieval | `evaluation/document_retrieval.py`, `evaluation/document_validation.json`, `tests/test_document_retrieval.py` | Compare retrieval of the correct edition with selection of its supporting passages. Validate on new wording. |
 | W2.7.2 · Passage selection | `evaluation/passage_selection.py`, `evaluation/passage_validation.json`, `evaluation/compare_reranking.py`, `tests/test_passage_selection.py` | Compare top-five evidence gains and losses on identical shortlisted passages. Keep scoring labels separate and validate on fresh wording. |
+| W2.7.3 · Retrieval accuracy | `evaluation/retrieval_accuracy.py`, `evaluation/accuracy_validation.json`, `tests/test_retrieval_accuracy.py` | Check the six prior misses, preserve eligible editions and compare against the frozen baseline on new wording. |
 | W2.8 · Agent integration | `src/skills/policy-intelligence/SKILL.md`, `src/core/agent.py`, `src/core/tools.py`, `src/core/models.py`, `src/api/routes.py` | Expose `search_loan_policies` for read-only questions. Test tool routing, mixed facts, approvals, timeouts and disabled retrieval. |
 | W2.9 · Evidence display | `loan-user-frontend/src/components/ChatbotWidget.tsx`, `e2e/tests/chatbot.spec.ts` from repository root | Show document, version, section and supporting text. Preserve plain-text clients and request IDs. Render safely and submit each turn once. |
 | W2.10 · Report | `evaluation/`, proposed `docs/WEEK2_EVALUATION_REPORT.md` and existing metrics | Record evidence quality, failures, latency and cost. Run [Windows checks](../AGENTS.md#windows-verification) and the [browser suite](TESTING.md). |
