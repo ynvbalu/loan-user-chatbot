@@ -20,6 +20,7 @@ LOAN_TRANSFER_API_URL = f"{BASE_API_URL}/api/loans/transfer"
 
 LLM_PROVIDER = Provider.parse(os.getenv("LLM_PROVIDER", "openai"))
 PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v1")
+RAG_ENABLED = os.getenv("RAG_ENABLED", "false").strip().casefold() == "true"
 LLM_MODEL = os.getenv(f"{LLM_PROVIDER.name}_MODEL", LLM_PROVIDER.default_model).strip()
 if not LLM_MODEL:
     raise ValueError(f"{LLM_PROVIDER.name}_MODEL cannot be empty")

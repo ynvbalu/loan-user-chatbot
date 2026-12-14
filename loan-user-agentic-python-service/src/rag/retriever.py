@@ -95,6 +95,10 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], sys
     if not required.issubset({hit["document_id"] for hit in evidence.values()}):
         return abstain("missing_policy")
 
+    # A timed-out HTTP turn may have left its retrieval worker running.
+    from src.core.backend_client import remaining
+
+    remaining()
     try:
         reply = model.invoke(messages, response_format={"type": "json_object"})
     except Exception:

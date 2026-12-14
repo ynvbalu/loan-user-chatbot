@@ -4,7 +4,7 @@
 
 ## Project guide
 
-Week 1 runs locally on Windows with sample loans. Start with the [setup instructions](#first-run-on-windows) or the [browser tests](docs/TESTING.md). Policy retrieval is planned for Week 2. The current chatbot uses live Spring Boot records and has no policy index.
+Week 1 runs locally on Windows with sample loans. Start with the [setup instructions](#first-run-on-windows) or the [browser tests](docs/TESTING.md). Week 2 adds [optional read-only policy chat](loan-user-agentic-python-service/README.md#read-only-policy-chat). It is disabled by default. Business tools still use live Spring Boot records.
 
 | Question | Where to look |
 | --- | --- |
@@ -47,6 +47,8 @@ The [skill loader](loan-user-agentic-python-service/src/core/skills.py) discover
 See [how skills are selected](loan-user-agentic-python-service/README.md#agent-skills) for the supported wording, tool restrictions and how to add a skill.
 
 ## The five custom tools
+
+These five business tools are available without an index. When enabled, the separate `search_loan_policies` tool answers training questions such as **Which desk handles coverage questions?** with numbered sources. A policy answer cannot move loans or create a proposal.
 
 | Tool | Example request | Action |
 | --- | --- | --- |

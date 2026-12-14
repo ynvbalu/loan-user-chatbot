@@ -4,15 +4,17 @@ from functools import lru_cache
 from langchain_classic.agents import AgentExecutor
 from langchain_classic.agents.format_scratchpad.tools import format_to_tool_messages
 from langchain_classic.agents.output_parsers.tools import parse_ai_message_to_tool_action
-from langchain_core.agents import AgentFinish
+from langchain_core.agents import AgentAction, AgentFinish
 from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import RunnableLambda
 from .context import budget, serialize
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from src.config import settings
 from src.config.settings import AGENT_MAX_ITERATIONS, PROMPT_VERSION
+from .policy_tool import is_policy_request, search_loan_policies
 from .prompt_loader import load_prompts
-from .skills import discover_skills, select_skills
+from .skills import SkillError, discover_skills, select_skills
 from .tools import transfer_loan, get_user_count, check_user_ooo, check_user_loans, set_user_ooo, llm
 
 
@@ -41,7 +43,16 @@ def create_agent():
     tools_list = [transfer_loan, get_user_count, check_user_ooo, check_user_loans, set_user_ooo]
 
     registry = {tool.name: convert_to_openai_tool(tool) for tool in tools_list}
-    catalog = discover_skills(set(registry))
+    skills = discover_skills(set(registry) | {search_loan_policies.name})
+    # Policy routing is exclusive. Never advertise retrieval to the business model,
+    # including through inherited follow-up skills.
+    policy = tuple(s for s in skills if s.meta.name == "policy-intelligence")
+    catalog = tuple(s for s in skills if s not in policy)
+    policy_enabled = settings.RAG_ENABLED
+    if policy_enabled:
+        if len(policy) != 1 or policy[0].meta.allowed_tools != (search_loan_policies.name,):
+            raise SkillError("Policy chat requires an exclusively read-only policy skill")
+        tools_list.append(search_loan_policies)
     summary = "Available skills:\n" + "\n".join(
         f"- {s.meta.name} ({s.meta.version}): {s.meta.description}" for s in catalog
     )
@@ -54,6 +65,7 @@ def create_agent():
         for skill in selected:
             names.update(skill.meta.allowed_tools)
             sections.append(skill.instructions)
+        names.discard(search_loan_policies.name)
         if read_only:
             names.difference_update({transfer_loan.name, set_user_ooo.name})
         instructions = "\n\n".join(sections)
@@ -88,6 +100,13 @@ def create_agent():
 
     def route(data):
         text = data["input"]
+        if is_policy_request(text, policy):
+            if not policy_enabled:
+                return AgentFinish(return_values={"output": "Policy search is disabled. No changes were made."},
+                                   log="Policy search disabled")
+            # The answer generator already uses a model. No planning or rewriting
+            # call may change the question or turn evidence into an action.
+            return AgentAction(tool=search_loan_policies.name, tool_input={"input_str": text}, log="")
         selected = select_skills(catalog, text)
         history = data.get("chat_history", [])
         if not selected and len(history) >= 2 and re.fullmatch(
