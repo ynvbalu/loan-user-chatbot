@@ -27,7 +27,7 @@ def corpus():
         metadata = {
             "chunk_id": str(i), "document_id": "TEST-001", "section": str(i + 1),
             "page": None if old else 2, "path": "guide.md" if old else "guide.pdf",
-            "heading": "Eligibility", "version": "1.0" if old else "2.0",
+            "title": "Sample guide", "heading": "Eligibility", "version": "1.0" if old else "2.0",
             "status": "archived" if old else "active",
             "effective_from": "2026-09-01" if old else "2026-12-01",
             "effective_until": "2026-12-01" if old else None,
@@ -114,6 +114,7 @@ class PolicySearchTest(unittest.TestCase):
         self.assertEqual(hits[0]["text"], "Local passage 5")
         self.assertEqual(hits[0]["page"], 2)
         self.assertEqual(hits[0]["document_id"], "TEST-001")
+        self.assertEqual(hits[0]["title"], "Sample guide")
         self.assertNotIn("embedding", hits[0])
 
     def test_effective_interval_excludes_end_date(self):

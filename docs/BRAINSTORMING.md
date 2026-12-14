@@ -33,6 +33,10 @@ Use this page for ideas worth revisiting. An idea here carries no approval to bu
 
 ### Ideas with a recorded direction
 
+[D14](DECISION_LOG.md#d14--clarify-dated-contact-questions) covers narrow routing questions. Would a larger sample of historical questions show the same effect from separating the date and subject? Track generated answers, direct quotes and false refusals separately.
+
+[D13](DECISION_LOG.md#d13--verify-each-claim-before-displaying-an-answer) separates location lookups from generated answers. In [case 08](WEEK2_EVALUATION_PLAN.md#cited-answer-checks), would selecting a supporting sentence first reduce false refusals? Compare with the same two passages and include unrelated questions to measure unwarranted answers.
+
 [D12](DECISION_LOG.md#d12--filter-by-reviewed-point-ids-before-ranking) uses the local library to constrain search. In [case 04](WEEK2_EVALUATION_PLAN.md#three-live-searches), operational examples ranked above the reassignment rule. Would hybrid ranking or a larger candidate pool recover both required passages without lowering precision on policy IDs?
 
 [D11](DECISION_LOG.md#d11--verify-the-full-policy-index-and-insert-only-missing-points) records the insert-only approach for 165 passages. When should full collection checks give way to a staged index per revision with rollback?

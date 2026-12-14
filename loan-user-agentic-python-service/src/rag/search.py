@@ -67,7 +67,7 @@ def _rank(store: SearchStore, vector: list[float], allowed: dict[str, VectorPoin
         ranked.append({
             "rank": rank, "score": hit.score,
             **{key: chunk[key] for key in (
-                "chunk_id", "document_id", "version", "status", "section", "heading",
+                "chunk_id", "document_id", "title", "version", "status", "section", "heading",
                 "page", "path", "effective_from", "effective_until", "text",
             )},
         })

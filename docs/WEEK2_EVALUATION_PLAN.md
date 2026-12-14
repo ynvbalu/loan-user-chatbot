@@ -1,6 +1,6 @@
 # Week 2 evaluation plan
 
-**30 labeled questions, three live retrieval checks.** The question is whether the assistant can find the applicable rule, explain its conditions and leave loan records unchanged when asked for advice. These tests supplement the [existing browser regressions](TESTING.md).
+**30 labeled questions, three initial retrieval checks and four distinct live answer cases.** The question is whether the assistant can find the applicable rule, explain its conditions and leave loan records unchanged when asked for advice. These tests supplement the [existing browser regressions](TESTING.md).
 
 ## Define the reference answers first
 
@@ -62,6 +62,33 @@ The fixed window split the HTTP 409 key conflict row in LOAN-API-002 section 06.
 Mean per-question Recall@5 was **83.3%** across these three cases. Three of four individual anchors were present. The other 27 questions remain unscored. The sample cannot establish whether the full set meets the target. No answers were generated.
 
 Case 04 ranked an OPS-006 handover example first. A plausible match about absence omitted a required reassignment condition. Keep this case for testing how W2.5 handles partial evidence and for the later ranking comparison.
+
+## Cited answer checks
+
+**2026-12-13 · W2.5.** Tested the [standalone command](WEEK2_KNOWLEDGE_BASE_PLAN.md#ask-a-policy-question-on-windows) on Windows from the W2.4.4 baseline `3bcbabc`. Used `mistral-embed`, Qdrant and `mistral-small-latest` with the developing v1 prompt. The two runs used different cases and logic. They do not establish an overall accuracy score.
+
+| Case | First observation | Follow-up |
+| --- | --- | --- |
+| 05 · Eligibility location | Chat declined despite the correct section. | A unique document and heading match returned LOAN-POL-001 v2.0 §1, page 2 directly from metadata. This verifies the location only. |
+| 04 · Handoff | Chat gave a partial answer with the absence rule but no primary reassignment rule. | The dependency check detected the missing LOAN-POL-001 and withheld the answer before chat. Retrieval still misses the rule. |
+| 29 · Undocumented mortgage rate | No passage met the provisional similarity floor. Correctly abstained before chat. | No repeat. |
+| 08 · Historical desk | First tested in the follow-up on November 30 evidence. Two passages passed the floor. The model declined despite LOAN-POL-001 v1.0 §3 naming Desk A. | Two generation-only checks reused those local passages. Clarifying the date and adding a positive example both produced another refusal. A scripted response with the correct quote passed validation. |
+
+The two original live runs and two isolated prompt checks used six embeddings (101 reported prompt tokens) and five chat requests (4,036 reported total chat tokens). No complete model-generated answer was verified in this initial run. The correct location came from the reviewed heading.
+
+## Historical answer recheck
+
+**2026-12-13 · W2.5 v2.** Kept the search model, cosine floor and database unchanged. The original historical wording still produced an empty draft with effective dates and the revised prompt. The next live checks used Mistral and read-only Qdrant.
+
+| Question | Verified outcome |
+| --- | --- |
+| Historical coverage desk, November 30 | A direct quote supplied Desk A after an empty draft. LOAN-POL-001 v1.0 §3, page 1. |
+| Current coverage desk | Mistral generated Desk B and quoted LOAN-POL-001 v2.0 §3, page 3. |
+| Undocumented mortgage rate | Withheld before chat because the similarity floor excluded all candidates. |
+
+In a final generation-only check, asking “Which desk handles coverage questions?” with the same two November 30 passages and the date in the system message produced Desk A directly from Mistral with the expected quote and citation. The final code builds that wording from the matching heading. An offline replay confirmed that the original question produces identical LangChain messages. The full live path was not repeated after this last wording change.
+
+These checks used three embeddings (41 reported prompt tokens) and four chat calls (3,146 reported total chat tokens). This small comparison identifies one wording-sensitive failure. It cannot establish reliability for other question types.
 
 ## Compare one variable at a time
 
