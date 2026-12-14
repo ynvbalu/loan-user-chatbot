@@ -242,6 +242,66 @@ The first paraphrase result is the independent wording check. We then inspected 
 
 **Usage and limits.** The original dense rankings came from the local cache. Capturing the second set used 15 new Mistral embeddings with 315 reported tokens and 15 read-only Qdrant searches. All subsequent runs reused cached IDs. No generation, index updates or business writes. Selection time excludes retrieval, MiniLM inference and loading. The revised results measure development progress. A fresh evaluation is required to judge generalization. [D18](DECISION_LOG.md#d18--require-fresh-wording-checks-before-integration) keeps the chatbot unchanged.
 
+## Document retrieval and fresh wording
+
+**2026-12-13 · W2.7.1.** The [standalone experiment](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-document-retrieval-on-windows) uses the W2.7 index, reference labels and dates from commit `0644b8e`. We fixed the selection logic using the two development sets before scoring [15 new phrasings](../loan-user-agentic-python-service/evaluation/document_validation.json). All three sets cover the same 15 intents and 37 evidence references. Each requires 22 manual editions summed across questions. These results measure wording sensitivity within those intents.
+
+**How the shortlist works.** MiniLM scores a profile built from each eligible edition's headings and short rule or FAQ excerpts. Dense search, BM25 and profile scoring each contribute `1 / (1 + rank)` for the first occurrence of an edition. This prevents long manuals from collecting extra votes. When the top manual is an FAQ and both retrieval lists put the same entry in their top five, its explicit references can bring up to two eligible editions into the shortlist. Ambiguous revisions are skipped. A confirmed pointer can supply the lead rule when direct ranking finds none in its top five.
+
+Rank the passages in up to three selected editions with the existing fusion, MiniLM and rule selector. Compare with the two earlier per-list depths. The count in parentheses sums matched evidence references. Percentages average recall equally across questions.
+
+| Set | W2.7 depth 40 | W2.7 depth 80 | W2.7.1 | Manuals found | Median passages | Local ranking median / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original development | 93.3% (34) | 98.3% (36) | 98.3% (36) | 22/22 | 39 | 854 / 1,025 ms |
+| Paraphrase development | 85.0% (31) | 86.7% (32) | 93.3% (34) | 22/22 | 39 | 878 / 949 ms |
+| Fresh wording | 80.9% (27) | 84.8% (29) | 84.8% (29) | 21/22 | 40 | 912 / 1,065 ms |
+
+On fresh wording, selection matched depth 80 using a median of 40 passages compared with 105, plus up to 12 manual profiles. The gain over depth 40 came from cases 01 and 24. Local times include profile construction and scoring, fusion, passage reranking and rule selection. They exclude initial retrieval, loading and answer generation. With 15 observations p95 is the maximum.
+
+### Misses on the fresh set
+
+| Case | Found | What was missing |
+| --- | ---: | --- |
+| 04 | 1/2 | The shortlist excluded the reassignment manual and its eligibility rule. |
+| 09 | 4/5 | The API preflight check fell outside the final five. |
+| 10 | 1/4 | Confirmation rules displaced lost-reply guidance, recovery limits and the incident example. |
+| 23 | 2/3 | The timing rule ranked above the intake checklist. |
+| 24 | 3/4 | The applicable capacity decision example was absent. |
+| 28 | 3/4 | The selected example fragment lacked the required evidence. |
+
+The other nine cases had full recall. Seven of eight misses were inside selected manuals. Prioritize passage selection within the correct manual, especially recovery questions. Keep the fresh result as recorded. If future changes use these failures, evaluate them on another untouched set.
+
+**Usage.** The original and paraphrase runs reused local caches. The new questions used 15 Mistral embeddings, 341 reported tokens and 15 read-only Qdrant searches. The W2.7 comparison on those questions used the same saved ranking IDs without new calls. No chat calls, index writes or business changes. Mean Recall@5 remains below 90% on fresh wording.
+
+## Passage selection within the same manuals
+
+**2026-12-13 · W2.7.2.** The [paired Windows comparison](WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-passage-selection-on-windows) reuses the same three-manual shortlist and the same MiniLM candidate order for both selectors. The index, eligibility dates and 37 evidence references per set are unchanged. The selector never sees answer keys. The scorer checks each reference against the final five passages and reports additions and losses separately.
+
+**Selection logic.** For questions about a lost response or retry, prioritize recovery headings. Keep the existing rule block and consider the top keyword rule from a represented manual. Look within the first ten MiniLM hits for examples and procedures matching a quantity in the question, and for rules supported by both dense and keyword rankings. Favor the opening of a split example when it also ranked in the first five. These are English-language heuristics. A matching number can describe a different condition, and an unexpected expression for a failed request can still be missed.
+
+| Wording, 15 questions each | W2.7.1 Recall@5 | W2.7.2 Recall@5 | Found before and after | Added | Lost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 98.3% | 100.0% | 36 → 37 | 1 | 0 |
+| Paraphrases | 93.3% | 96.7% | 34 → 36 | 2 | 0 |
+| Document validation, now used for development | 84.8% | 96.7% | 29 → 36 | 7 | 0 |
+| Fresh passage validation | 86.4% | 87.8% | 30 → 31 | 1 | 0 |
+
+Recall averages the fraction of required evidence found for each question. The count columns give individual references. The first three sets informed the ranking design. We froze the selector before testing the [fourth set](../loan-user-agentic-python-service/evaluation/passage_validation.json), which changes wording while preserving the same 15 intents. The fresh result falls short of the 90% target.
+
+**Where the seven earlier misses went.** On the W2.7.1 wording, case 10 recovered all three missing recovery passages. Cases 09, 23, 24 and 28 gained the preflight check, intake checklist, decision table and example opening respectively. Case 04 still lacks the reassignment manual in its shortlist.
+
+**Fresh wording.** Case 09 gained the manual preflight check. Ten questions had all required evidence. Six references remained outside the top five.
+
+| Case | Found | Remaining issue |
+| --- | ---: | --- |
+| 04 | 1/2 | The shortlist excluded the reassignment manual. |
+| 10 | 3/4 | The shortlist excluded the manual API recovery rule. |
+| 23 | 2/3 | The intake guide was selected but its missing-items rule was omitted. |
+| 24 | 3/4 | A different example included the same number in another context. |
+| 28 | 2/4 | API procedures displaced the evidence handling rule and review checklist. |
+
+**Usage.** The fresh run used 15 Mistral embeddings, 358 reported tokens and 15 read-only Qdrant searches. The local selection step added a median 0.108 ms in that run. The two selectors shared all provider calls. No chat generation or business writes. Use a new independent set to evaluate changes informed by these failures.
+
 ## Compare one variable at a time
 
 1. Freeze the corpus revision, question set, reference labels, user scope and sample records. Use additional development questions for tuning. If report cases influenced tuning, disclose it.

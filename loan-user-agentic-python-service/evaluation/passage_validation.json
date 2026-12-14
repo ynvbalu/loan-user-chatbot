@@ -1,0 +1,17 @@
+{
+  "01": "Walk me through the requirements for handing off someone's loans through chat. When do I have to approve the handoff?",
+  "02": "The transfer suggestion has been sitting there for five minutes. Will a Yes still work now?",
+  "03": "I need a new owner for just one account, loan 42. Is that possible from the chat window?",
+  "04": "A colleague is out of office. What steps let another team member look after their loans while they're away?",
+  "05": "In LOAN-POL-001, where should I look for the eligibility criteria?",
+  "08": "Which support desk was responsible for loan coverage at the end of November, before the policy changed?",
+  "09": "Could you contrast a chat handoff with a manual API request that names specific loans?",
+  "10": "I sent Yes to authorize the reassignment and got no response. How do I find out what happened without doing it twice?",
+  "16": "Whose sign-off is needed to review a standard-risk application worth 350,000 USD?",
+  "17": "I have a $350,001 application in the standard risk category. Which reviewer can handle it?",
+  "20": "How many business days does the team currently have to start reviewing a complete home loan submission?",
+  "23": "For a home loan, what paperwork makes a submission complete and starts the review period?",
+  "24": "Our senior loan officer has 29 active assignments. Would another two stay within the allowed workload?",
+  "25": "A loan officer has 18 live files and is being offered two more. Would this be acceptable under LOAD-010?",
+  "28": "Is showing real borrower details in a screenshot for a demonstration allowed?"
+}

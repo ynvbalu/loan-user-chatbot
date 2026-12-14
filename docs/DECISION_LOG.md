@@ -106,6 +106,14 @@ Before W2.8, test how to prioritize rules when examples occupy multiple slots. V
 
 The original 15 questions cleared 90% mean Recall@5. The first independent wording check reached only 73.7% at depth 40 and 75.3% at 80. Both sets now inform development. Keep integration on hold. Check a fresh set after improving source selection, review weak matches and verify missing-evidence behavior before using the ranking for answers.
 
+## D19 · Evaluate a manual shortlist separately
+
+**Experimental · 2026-12-13.** [W2.7.1](WEEK2_EVALUATION_PLAN.md#document-retrieval-and-fresh-wording) matched depth-80 recall on new wording with fewer passages scored. A manual shortlist can exclude a relevant policy. The experiment still requires a complete dense order, so it has only been evaluated on the small training index. Keep it outside chat. Revisit after improving passage selection and meeting 90% on an independent check.
+
+## D20 · Compare passage selection with a fixed shortlist
+
+**Experimental · 2026-12-13.** Keep the candidate pool unchanged to isolate selection quality. [Paired results](WEEK2_EVALUATION_PLAN.md#passage-selection-within-the-same-manuals) recovered all seven available references missed during W2.7.1 validation. A fresh set improved from 86.4% to 87.8%. Keep the new selector in evaluation only. Review why a strongly ranked rule from a different manual can consume several slots, and test that separately from shortlist changes.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.
