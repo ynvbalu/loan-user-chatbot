@@ -1,8 +1,12 @@
 # Cohort roadmap
 
+**W2.10.3 rewrite v2.** Keep v1 for comparison. Put the question after the catalog and distinguish missing topics from missing evidence. Check all 14 decisions before ranking. Require clarification only for F04, keep for F05, and a relevant expansion for at least one short workload probe. Compare top-five section ranks with rewriting off. Keep routing, filters and defaults unchanged. [V2 results](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) passed the clarification check but missed the target heading twice.
+
 This project follows [Mastering Agentic AI on Maven](https://maven.com/aishwarya-srinivasan/mastering-ai-agents). The sequence below is a proposed engineering plan for this repository. Week 1 is the [reviewed baseline](WEEK1_IMPLEMENTATION.md). Phase 4 covers agent improvements. Later cohort milestones remain open.
 
 For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows-verification), and record outcomes in [progress](IMPLEMENTATION_PROGRESS.md) before starting another feature.
+
+**W2.10.3 evaluation.** Check that rewriting preserves answerable searches and recognizes ambiguity. [V1 requested clarification for all 14 inputs](WEEK2_EVALUATION_PLAN.md#live-query-rewriting-results). Keep rewriting off by default and isolate the decision error before retesting retrieval.
 
 ## Six-week direction
 

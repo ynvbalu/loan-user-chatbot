@@ -2,6 +2,10 @@
 
 Use this page for ideas worth revisiting. An idea here carries no approval to build it. Move decisions to the [decision log](DECISION_LOG.md) and results to [progress](IMPLEMENTATION_PROGRESS.md).
 
+## 2026-12-14 · Can a heading make a good search worse?
+
+[Both workload probes](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) selected a procedure instead of the role table. Consider keeping a strong original ranking or comparing original and expanded candidates. A second search costs another embedding and vector query. Would fresh, independently labeled questions justify that cost?
+
 ## 2026-12-14 · How should short policy questions be expanded?
 
 Free-form model rewrites can lose negation, add an assumption or replace a named document. Handwritten synonyms require continual updates. [D28](DECISION_LOG.md#d28--expand-the-search-from-scoped-headings) limits added terms to eligible headings and retains the request. How often does extra terminology improve the top five results? How often does it bias them toward the wrong section? Measure both before enabling it broadly.

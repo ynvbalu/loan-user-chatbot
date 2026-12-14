@@ -12,7 +12,7 @@ from src.core.prompt_loader import load_rewrite_prompt
 from .chat import AnswerError, valid_completion
 from .mistral_embeddings import MAX_INPUT_BYTES
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 Rewriter = Callable[[str, str, Iterable[tuple[str, str]]], tuple[str | None, dict]]
 
 
@@ -66,7 +66,7 @@ def rewrite(question: str, when: str, headings: Iterable[tuple[str, str]], *,
     details = {"prompt_version": PROMPT_VERSION, "requests": 0, "tokens": None}
     messages = [
         SystemMessage(content=load_rewrite_prompt(PROMPT_VERSION).format(as_of=when)),
-        HumanMessage(content=serialize({"question": question, "catalog": catalog})),
+        HumanMessage(content=serialize({"catalog": catalog, "question": question})),
     ]
     try:
         budget.remaining_tokens(messages)
