@@ -246,3 +246,27 @@ The default date is the library reference date, 2026-12-13. Expect 157 eligible 
 Read the first five matches in descending cosine similarity. Each includes the original local text, document ID, version, path, section, heading and PDF page where applicable. A score measures similarity and cannot establish that a passage answers the question. Compare the [three live examples](WEEK2_EVALUATION_PLAN.md#three-live-searches). There is no answer generation or chat integration in this step.
 
 If a query fails, check the local build and run the read-only index preview before retrying. A failure after embedding may already have consumed credits. Search checks the returned matches and does not rescan the entire remote collection.
+
+## Ask a policy question on Windows
+
+Run the [standalone answer command](../loan-user-agentic-python-service/src/rag/retriever.py) in `loan-user-agentic-python-service` after [checking search](#search-policy-passages-on-windows). Start with an offline preview. It checks the local prompt and corpus and reports the eligible count. It does not test the providers.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.retriever "Where is the eligibility rule in LOAN-POL-001?"
+```
+
+**Live calls may consume credits.** Use only synthetic questions. Configure the existing Mistral embedding and Qdrant settings plus `LLM_PROVIDER` and the corresponding chat key. Each command can send one question to Mistral for embedding, one vector query to Qdrant and the question with up to five training passages to the selected chat provider. Chat may use Mistral or OpenAI. The command has no agent tools, session state or write path.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.retriever "Where is the eligibility rule in LOAN-POL-001?" --live
+.\.venv\Scripts\python.exe -m src.rag.retriever "Someone is away. How can a colleague cover their cases?" --live
+.\.venv\Scripts\python.exe -m src.rag.retriever "Which desk handled coverage the day before the December 1 revision?" --as-of 2026-11-30 --live
+.\.venv\Scripts\python.exe -m src.rag.retriever "Which desk handles coverage questions?" --live
+```
+
+- **Exact location.** The first question matches a unique document and heading. Python returns Loan reassignment v2.0, section 1, Eligibility, page 2. The citation quotes the heading. This path skips chat.
+- **Generated answer.** The [v2 prompt](../loan-user-agentic-python-service/src/prompts/rag/v2/answer.txt) requests one passage ID and a verbatim quote per statement. The [validator](../loan-user-agentic-python-service/src/rag/citations.py) checks references against the passages actually sent and fills in the source details. Match each numbered statement to its quote. A valid reference alone cannot prove the interpretation is correct.
+- **Historical check.** Compare the last two commands. Expect Desk A in LOAN-POL-001 v1.0 §3, page 1 on November 30 and Desk B in v2.0 §3, page 3 for the current snapshot. For “the day before the December 1 revision,” supply the correct historical date explicitly. The question cannot select archived material by itself. A mismatch with the selected date or edition end returns `date_mismatch`.
+- **Answer method.** `generated` identifies a validated chat answer, `location` a heading lookup, and `routing_quote` a direct quotation after an empty claims array. The last method requires an unambiguous routing sentence and matching heading in the selected evidence. See the [live checks](WEEK2_EVALUATION_PLAN.md#historical-answer-recheck).
+- **Insufficient evidence.** An empty citation list and a reason such as `missing_policy`, `weak_or_missing_evidence`, `context_limit`, `missing_support`, `invalid_response` or `invalid_citation` signal that the answer was withheld. For case 04 the handoff guide was missing. Compare with `src.rag.search` if needed, bearing in mind that live search embeds the question again.
+- **Provider failures.** Check local settings and usage before retrying. There is no automatic replay. The CLI reports embedding prompt tokens and total chat tokens separately when available. A null count alone cannot establish whether a request was billed.

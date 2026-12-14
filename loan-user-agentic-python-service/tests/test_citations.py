@@ -1,0 +1,60 @@
+"""A provider reply cannot supply source metadata or cite a passage it never saw."""
+
+import json
+import unittest
+
+from src.rag.citations import resolve
+
+
+class CitationTests(unittest.TestCase):
+    def setUp(self):
+        passage = {
+            "document_id": "RULE-001", "title": "Training rules", "path": "guide.pdf",
+            "version": "2.0", "section": "3", "heading": "Time limits", "page": 4,
+            "chunk_id": "abc", "text": "A request expires\n after 5 minutes. Other text.",
+        }
+        self.evidence = {
+            "E1": passage,
+            "E2": dict(passage, chunk_id="def", page=None, path="guide.md", text="Check the record first."),
+        }
+        self.claim = {"statement": "Requests expire after 5 minutes.", "source": "E1",
+                      "quote": "A request expires after 5 minutes."}
+
+    def check_claims(self, *claims):
+        return resolve(json.dumps({"claims": claims}), self.evidence)
+
+    def test_numbered_claims_resolve_to_local_pdf_and_markdown(self):
+        first = {"statement": "Check first.", "source": "E2", "quote": "Check the record first."}
+        result = self.check_claims(first, self.claim)
+        self.assertEqual(result["answer"], "Check first. [1] Requests expire after 5 minutes. [2]")
+        md, pdf = result["citations"]
+        self.assertIsNone(md["page"])
+        self.assertEqual(md["chunk_id"], "def")
+        self.assertEqual(pdf["reference"], 2)
+        self.assertEqual(pdf["title"], "Training rules")
+        self.assertEqual(pdf["page"], 4)
+        self.assertEqual(pdf["version"], "2.0")
+        self.assertNotIn("Other text", json.dumps(result))
+
+    def test_bad_claim_rejects_entire_draft(self):
+        for change in ({"source": "E3"}, {"source": "E2"}, {"quote": "Invented quote"},
+                       {"quote": "A"}, {"quote": " " * 15}, {"page": 99}, {"source": 1},
+                       {"statement": "See [9]"}, {"statement": "See section 4."},
+                       {"statement": "See FAKE-333"}, {"statement": "It takes 55 minutes."},
+                       {"statement": "Go to https://example.invalid"}):
+            with self.subTest(change=change):
+                result = self.check_claims(self.claim, dict(self.claim, **change))
+                self.assertEqual(result["status"], "insufficient_evidence")
+                self.assertEqual(result["citations"], [])
+                self.assertNotIn(self.claim["statement"], result["answer"])
+
+    def test_untrusted_or_malformed_reply_is_never_echoed(self):
+        for raw in ("private", '{"claims":[],"claims":[]}', '["private"]', None,
+                    '{"claims":[],"answer":"private"}', '{"claims":null}', "x" * 16001):
+            result = resolve(raw, self.evidence)
+            self.assertEqual(result["reason"], "invalid_response")
+            self.assertNotIn("private", json.dumps(result))
+        self.assertEqual(self.check_claims(*([self.claim] * 6))["reason"], "invalid_response")
+
+    def test_model_can_explicitly_abstain(self):
+        self.assertEqual(self.check_claims()["reason"], "missing_support")

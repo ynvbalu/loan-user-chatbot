@@ -1,5 +1,21 @@
 # Implementation progress
 
+## 2026-12-13 · W2.5 historical answer correction
+
+The [v2 answer path](WEEK2_KNOWLEDGE_BASE_PLAN.md#ask-a-policy-question-on-windows) supplies effective intervals, checks the requested revision against the selected date and clarifies direct contact questions using the matched heading. If the model returns an empty claims array, a narrowly matched routing instruction can be quoted directly. No extra model request, change to the similarity floor or expansion of document access.
+
+**Windows verification.** All 226 Python tests passed under each simulated provider with external connections blocked. Five additional tests cover date mismatches, a different topic at a leap-year boundary, conflicting or conditional instructions, invalid replies and the empty-draft path. Skipped Java, UI, browser and live OpenAI checks. No chatbot integration changes.
+
+**Live verification.** The [historical answer recheck](WEEK2_EVALUATION_PLAN.md#historical-answer-recheck) returned Desk A through a direct quote, Desk B through generation and no unsupported rate. The clearer question also produced Desk A through Mistral on fixed historical evidence. Verified the final prompt equivalence offline. Unrecognized wording can still lead to abstention. See [D14](DECISION_LOG.md#d14--clarify-dated-contact-questions).
+
+## 2026-12-13 · W2.5 standalone cited answers
+
+Started from the [W2.4.4 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/27) at `3bcbabc`. The [Windows command](WEEK2_KNOWLEDGE_BASE_PLAN.md#ask-a-policy-question-on-windows) previews locally and supports a single read-only search followed by at most one generation call. Added a separate v1 prompt, source titles, whole-passage budgeting and claim-level citation checks. Agent startup, browser chat, dependencies and business actions are unchanged.
+
+**Offline verification.** All 221 Python tests passed under each simulated provider, including 18 new tests. The first provider contract test mocked the wrong HTTP library. Switched to the same HTTPX2 transport as the existing chat tests. Final runs blocked external connections and recorded no attempts. The Windows preview showed 157 eligible passages and zero provider calls. Skipped Java, frontend, browser, live OpenAI and agent chat tests for this standalone feature.
+
+**Initial live results.** [Four synthetic cases](WEEK2_EVALUATION_PLAN.md#cited-answer-checks) exercised Mistral and read-only Qdrant. The corrected lookup found the exact heading, and the missing-policy and undocumented-rate cases withheld answers. Historical case 08 initially declined a supported fact. The provisional similarity floor and dependency checks can over-reject. See [D13](DECISION_LOG.md#d13--verify-each-claim-before-displaying-an-answer).
+
 ## 2026-12-13 · W2.4.4 standalone semantic search
 
 Started from the [W2.4.3 merge](https://github.com/ynvbalu/loan-user-chatbot/pull/26) at `f5889c5`. [Preview or search policies on Windows](WEEK2_KNOWLEDGE_BASE_PLAN.md#search-policy-passages-on-windows). Trusted local metadata limits the search before ranking. Results include similarity scores, reviewed text and source references. No chatbot, dependency or index changes.

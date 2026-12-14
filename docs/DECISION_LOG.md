@@ -68,6 +68,18 @@ The [Windows checks](WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows)
 
 This keeps the search read-only and requires no new payload indexes. Revisit the ID list and local bundle validation when the corpus grows or before serving concurrent chat requests. The training classification is specific to this synthetic library. Real access rules would need an authenticated source.
 
+## D13 · Verify each claim before displaying an answer
+
+**Adopted for W2.5 · 2026-12-13.** Keep the first answer path standalone and read-only. Reuse the token budget and LangChain chat factory. Give the model request-local IDs and require a supporting quote per statement in one completion. Resolve citations from the reviewed chunks. An unknown ID or altered quote invalidates the entire draft. Exact document and heading lookups can use metadata alone.
+
+The provisional cosine floor of 0.70 keeps both historical candidates observed above that score in case 08. It has not been calibrated across the corpus. Named documents and recognized mandatory references must be present and cited. This conservative check can reject an unrelated dependency and cannot recognize every phrasing. Revisit both checks with the full dataset. The [live checks](WEEK2_EVALUATION_PLAN.md#cited-answer-checks) also show that quote validation cannot establish completeness or prevent false refusals.
+
+## D14 · Clarify dated contact questions
+
+**Adopted for W2.5 · 2026-12-13.** [Replaying the same two passages](WEEK2_EVALUATION_PLAN.md#historical-answer-recheck) showed that Mistral could name the historical desk when the date and question were separated. Keep the user's wording for search. Check “the day before” against the explicit policy date and exclusive end of the selected edition. Clarify the contact question for generation only when its topic matches a unique direct routing rule.
+
+Lowering the score floor would add unrelated material. Retrying chat would add cost. Instead, allow a direct quotation after an empty draft for this limited lookup. Preserve explicit refusals, incomplete retrieval and citation failures. Test conditional rules, other phrasing and conflicting evidence before broadening this behavior.
+
 ## Recording the next decision
 
 Append a dated entry with a stable ID, status, problem, alternatives, reason, consequences and evidence or revisit condition. When replacing a decision, mark the old entry superseded and link both entries. Keep prior reasoning available.

@@ -1,0 +1,151 @@
+"""Validate claim references and resolve citations only from the supplied local passages."""
+
+import json
+import re
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Claim(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+
+    statement: str = Field(min_length=1, max_length=400)
+    source: str = Field(pattern=r"^E[1-5]$")
+    quote: str = Field(min_length=12, max_length=900)
+
+
+class Draft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    claims: list[Claim] = Field(max_length=5)
+
+
+def abstain(reason: str) -> dict:
+    return {
+        "status": "insufficient_evidence",
+        "reason": reason,
+        "answer": "I couldn't verify a complete answer from the available policy passages.",
+        "citations": [],
+    }
+
+
+def _unique_fields(pairs: list[tuple]) -> dict:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate response field")
+    return result
+
+
+def _normalized(text: str) -> str:
+    return " ".join(text.split())
+
+
+# Only the application may add citation labels and source locations.
+_INLINE_REFERENCE = re.compile(
+    r"[\[\]<>]|https?://|\bE\d+\b|\b[A-Z]+(?:-[A-Z]+)*-\d+\b|"
+    r"\b(?:page|section|version|v)\s*\d|§", re.IGNORECASE
+)
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*%?")
+_LOCATION = re.compile(
+    r"where (?:is|can i find) (?:the )?(.+?) in ([a-z]+(?:-[a-z]+)*-\d+)\??", re.IGNORECASE
+)
+
+
+def _citation(passage: dict, source: str, index: int, quote: str, field: str = "text") -> dict:
+    return {
+        "reference": index, "source": source, "quote": quote, "quote_field": field,
+        **{key: passage[key] for key in (
+            "document_id", "title", "version", "section", "heading", "page", "path", "chunk_id",
+        )},
+    }
+
+
+def locate(question: str, evidence: dict[str, dict]) -> dict | None:
+    """Resolve a named heading from verified metadata without asking chat to infer a page."""
+    match = _LOCATION.fullmatch(_normalized(question))
+    if not match:
+        return None
+    topic, document = match.groups()
+    matches = {}
+    for label, hit in evidence.items():
+        heading = _normalized(hit["heading"]).casefold()
+        if (hit["document_id"] == document.upper()
+                and topic.casefold() in {heading, f"{heading} rule", f"{heading} section"}):
+            matches.setdefault((hit["version"], hit["section"], hit["page"]), (label, hit))
+    if len(matches) != 1:
+        return None
+    label, hit = next(iter(matches.values()))
+    page = f', page {hit["page"]}' if hit["page"] is not None else ""
+    return {
+        "status": "answered", "method": "location",
+        "answer": (f'See {hit["title"]} ({hit["document_id"]} v{hit["version"]}), '
+                   f'section {hit["section"]}, {hit["heading"]}{page}. [1]'),
+        "citations": [_citation(hit, label, 1, hit["heading"], "heading")],
+    }
+
+
+_CONTACT = re.compile(
+    r"(?:which|what) (desk|team|unit|office) (handles|handled|receives|received) "
+    r"([a-z][a-z -]{0,70})[?.]?", re.IGNORECASE,
+)
+_ROUTE = re.compile(
+    r"(?:For this fictional exercise, )?(?:route|send|direct|forward) "
+    r"([a-z][a-z -]{0,70}) to (desk|team|unit|office) [a-z0-9-]{1,24}\.(?= |$)",
+    re.IGNORECASE,
+)
+
+
+def routing_lookup(question: str, evidence: dict[str, dict]) -> tuple[str, dict | None]:
+    """Use a unique heading to clarify a contact lookup and retain its direct quote."""
+    match = _CONTACT.fullmatch(_normalized(question))
+    if not match:
+        return question, None
+    role, verb, topic = match.groups()
+    headings = {topic.casefold(), f"{topic.casefold()} questions"}
+    matches = [(key, row) for key, row in evidence.items()
+               if _normalized(row["heading"]).casefold() in headings]
+    if len(matches) != 1:
+        return question, None
+    label, hit = matches[0]
+    text = _normalized(hit["text"])
+    route = _ROUTE.match(text)
+    if (not route or route[1].casefold() != _normalized(hit["heading"]).casefold()
+            or route[2].casefold() != role.casefold()
+            or re.search(r"\b(?:except|unless|instead|however|only if|otherwise)\b", text, re.IGNORECASE)
+            or len(re.findall(rf"\b(?i:{role}) [A-Z0-9][\w-]*\b", text)) != 1):
+        return question, None
+    # The topic is restricted to the requested words plus an optional "questions".
+    # Keep the recipient out of the question and leave date selection to the caller.
+    present = "receives" if verb.lower().startswith("receiv") else "handles"
+    clarified = f"Which {role.lower()} {present} {route[1].lower()}?"
+    quote = route[0]
+    return clarified, {
+        "status": "answered", "method": "routing_quote", "answer": f"{quote} [1]",
+        "citations": [_citation(hit, label, 1, quote)],
+    }
+
+
+def resolve(content: str, evidence: dict[str, dict]) -> dict:
+    """Reject the entire answer if even one claim lacks verifiable provenance."""
+    if not isinstance(content, str) or len(content) > 16000:
+        return abstain("invalid_response")
+    try:
+        draft = Draft.model_validate(json.loads(content, object_pairs_hook=_unique_fields))
+    except (ValueError, RecursionError):
+        return abstain("invalid_response")
+    if not draft.claims:
+        return abstain("missing_support")
+
+    sentences = []
+    citations = []
+    for index, claim in enumerate(draft.claims, start=1):
+        passage = evidence.get(claim.source)
+        statement = _normalized(claim.statement)
+        quote = _normalized(claim.quote)
+        if (passage is None or _INLINE_REFERENCE.search(statement)
+                or len(quote) < 12 or quote not in _normalized(passage["text"])
+                or not set(_NUMBER.findall(statement)) <= set(_NUMBER.findall(quote))):
+            return abstain("invalid_citation")
+        sentences.append(f"{statement} [{index}]")
+        citations.append(_citation(passage, claim.source, index, quote))
+    return {"status": "answered", "method": "generated", "answer": " ".join(sentences), "citations": citations}

@@ -10,6 +10,8 @@ With a complete local embedding bundle, [preview vector indexing](../docs/WEEK2_
 
 Preview [semantic search](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#search-policy-passages-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.search "Where is the eligibility rule in LOAN-POL-001?"`. Add `--live` to embed one synthetic question using Mistral credits and retrieve up to five passages from Qdrant. Use `--as-of YYYY-MM-DD` for a historical query. Search runs separately from chat.
 
+Preview [standalone cited answers](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#ask-a-policy-question-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.retriever "Where is the eligibility rule in LOAN-POL-001?"`. With `--live`, one search can be followed by one chat request using the configured provider. Use only synthetic training questions. Review the [live results and limitations](../docs/WEEK2_EVALUATION_PLAN.md#cited-answer-checks) before interpreting an abstention.
+
 ## How one question becomes an answer
 
 1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.
