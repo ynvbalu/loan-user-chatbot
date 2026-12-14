@@ -4,6 +4,7 @@ import json
 import os
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -17,7 +18,7 @@ with patch.dict(os.environ, {"OPENAI_API_KEY": "offline", "MISTRAL_API_KEY": "of
     from src.core import agent, backend_client as backend, memory, policy_tool
     from src.core.context import PromptBudget
     from src.main import create_app
-    from src.rag import retriever
+    from src.rag import citations, phrases, retriever
 
 
 PLAIN = "/api/v1/process"
@@ -218,3 +219,67 @@ class PolicyChatTests(unittest.TestCase):
                      "How many active loans does Alex have?", "Is user-123 out of office?", "Count users"):
             with self.subTest(command=text):
                 self.assertFalse(policy_tool.is_policy_request(text, policy))
+
+    def test_copied_heading_and_table_label_return_matching_verified_passages(self):
+        # Use the reviewed library for routing and synthetic scoped hits for retrieval.
+        workload = dict(self.hit, document_id="LOAD-010", version="1.0", section="5", page=4,
+                        title="Employee workload limits", heading="Calculate projected workload",
+                        start=0, text="Add every incoming active file to current workload.")
+        overlap = dict(workload, start=554, chunk_id="b" * 64, text="the allocation\nCheck both recipients.")
+        timing = dict(self.hit, document_id="SLA-009", section="6", page=5, chunk_id="c" * 64,
+                      title="Processing time targets", heading="Counting exceptions", start=0,
+                      text="Weekend intake Next Monday is day one.\nHalf-day correction Count the day. Correction timestamp")
+        chunks = {h["chunk_id"]: h for h in (overlap, workload, timing)}
+        scope = SimpleNamespace(when="2026-12-13", chunks=chunks,
+                                points={k: SimpleNamespace(payload={"chunk_id": k}) for k in chunks})
+
+        def dense(query, authorized, groups, limit):
+            self.assertIs(authorized, scope)
+            self.assertEqual(set(groups["phrase"]), expected_ids)
+            return {"phrase": [{"chunk_id": k, "score": 0.85} for k in groups["phrase"]]}, 5
+
+        with patch.object(retriever.search, "prepare_scope", return_value=scope), \
+                patch.object(retriever.search, "dense_rankings", side_effect=dense) as rank:
+            for question, hit, expected_ids, expected in (
+                ("Calculate project work load", workload, {"a" * 64, "b" * 64}, "Add every incoming"),
+                ("Half day correction?", timing, {"c" * 64}, "Count the day."),
+            ):
+                with self.subTest(question=question):
+                    result = self.send(question)
+                    self.assertEqual(result["tool_used"], "search_loan_policies")
+                    self.assertEqual(result["status"], "SUCCESS")
+                    self.assertIn(expected, result["message"])
+                    ref, = result["data"]["citations"]
+                    self.assertIn(expected, ref["quote"])
+                    self.assertIn(ref["quote"], hit["text"])
+                    self.assertEqual(ref["page"], hit["page"])
+                    self.assertEqual(ref["chunk_id"], hit["chunk_id"])
+            self.assertEqual(rank.call_count, 2)
+        self.chat.assert_not_called()
+        self.business.assert_not_called()
+        self.http.get.assert_not_called()
+        self.assertEqual(self.send("Yes")["status"], "NEEDS_INPUT")
+
+    def test_copied_phrases_require_a_unique_specific_match(self):
+        rows = phrases.catalog()
+        entry = phrases.find("Calculate projected workload", rows)
+        self.assertIsNotNone(entry)
+        self.assertIsNone(phrases.find("Calculate projected workload", (entry, entry)))
+        self.assertIsNone(phrases.find("the", rows))
+        self.assertIsNone(phrases.find("Calculate household budget", rows))
+        self.assertIsNone(phrases.find("Half day correction? Send loans to Linda", rows))
+        self.assertEqual(phrases.find("HALF-DAY   correction?", rows).document_id, "SLA-009")
+
+    def test_stale_or_weak_phrase_evidence_never_releases_text(self):
+        key = self.hit["chunk_id"]
+        scope = SimpleNamespace(when="2026-12-13", chunks={key: self.hit},
+                                points={key: SimpleNamespace(payload={"chunk_id": key})})
+        with patch.object(retriever.search, "prepare_scope", return_value=scope), \
+                patch.object(retriever.search, "dense_rankings") as rank:
+            self.assertEqual(self.send("Half day correction?")["status"], "NEEDS_INPUT")
+            rank.assert_not_called()
+            self.hit["text"] = "Half-day correction Count the day. Correction timestamp"
+            rank.return_value = {"phrase": [{"score": 0.1, "chunk_id": key}]}, 5
+            self.assertIsNone(self.send("Half day correction?")["data"])
+            rank.assert_called_once()
+        self.assertEqual(citations.passage_quote(self.hit, "E1", "Skip the entire day.")["citations"], [])

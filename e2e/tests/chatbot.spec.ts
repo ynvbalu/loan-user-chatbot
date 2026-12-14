@@ -212,7 +212,7 @@ test('OOO update refreshes the dashboard and subsequent status checks', async ({
 test('lost chat response warns the user without resubmitting', async ({ page }) => {
   await openChat(page);
   let attempts = 0;
-  await page.route('**/api/v1/process', async route => {
+  await page.route('**/api/v1/process/structured', async route => {
     attempts++;
     await route.abort();
   });
@@ -225,7 +225,7 @@ test('retry recovers a lost update response and a new submission gets a fresh ID
   const ids: string[] = [];
   const url = api + '/users/username/linda/ooo';
   const command = 'Mark Linda as OOO';
-  await page.route('**/api/v1/process', async route => {
+  await page.route('**/api/v1/process/structured', async route => {
     ids.push(route.request().postDataJSON().request_id);
     if (ids.length === 1) {
       // Drop the reply only after the real services have finished the write.
@@ -254,6 +254,91 @@ test('retry recovers a lost update response and a new submission gets a fresh ID
   } finally {
     expect((await request.put(url, { data: { oooStatus: false } })).ok()).toBeTruthy();
   }
+});
+
+const policyReply = {
+  status: 'SUCCESS', tool_used: 'search_loan_policies',
+  message: [
+    'Training policy as of 2026-12-13', 'Check the owner first. [1] Confirm the proposal in time. [2]',
+    '[1] LOAN-POL-001 v2.0, section 1, Eligibility, page 2',
+    '[2] CHAT-004 v1.0, section 2, Confirmation',
+    '', 'Current records', 'No changes were made.',
+  ].join('\n'),
+  data: {
+    as_of: '2026-12-13',
+    citations: [
+      { reference: 1, document_id: 'LOAN-POL-001', version: '2.0', section: '1', heading: 'Eligibility',
+        page: 2, quote: 'The source must be out of office at transfer time.' },
+      { reference: 2, document_id: 'CHAT-004', version: '1.0', section: '2', heading: 'Confirmation',
+        page: null, quote: 'At exactly 300 seconds it has expired.' },
+    ],
+  },
+};
+
+test('policy sources expand by keyboard, survive reload and clear with New Chat', async ({ page }) => {
+  await openChat(page);
+  const requests: string[] = [];
+  await page.route('**/api/v1/process**', async route => {
+    requests.push(new URL(route.request().url()).pathname);
+    await route.fulfill({ json: policyReply });
+  });
+  await ask(page, 'What are the transfer rules?', /Check the owner first\. \[1\].*\[2\]/);
+  const answer = page.getByLabel('Chat history').locator('pre').last();
+  await expect(answer).toContainText('No changes were made');
+  await expect(answer).not.toContainText('LOAN-POL-001');
+  const sources = page.getByRole('region', { name: 'Policy sources' });
+  const rows = sources.locator('summary');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('[1] LOAN-POL-001 v2.0');
+  await expect(rows.first()).toContainText('Section 1 · Eligibility · Page 2');
+  await expect(rows.last()).toContainText('[2] CHAT-004 v1.0');
+  await expect(rows.last()).not.toContainText('Page');
+  const quotes = sources.locator('blockquote');
+  await expect(quotes.first()).toBeHidden();
+  await rows.first().press('Enter');
+  await expect(quotes.first()).toBeVisible();
+  await expect(quotes.first()).toHaveText(policyReply.data.citations[0].quote);
+  await expect(quotes.last()).toBeHidden();
+  await page.reload();
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await rows.last().click();
+  await expect(quotes.last()).toBeVisible();
+  await expect(quotes.last()).toHaveText(policyReply.data.citations[1].quote);
+  await page.getByRole('button', { name: 'New Chat' }).click();
+  await expect(sources).toHaveCount(0);
+  expect(requests).toEqual(['/api/v1/process/structured']);
+});
+
+test('policy quotes are inert text and wrap in a narrow chat window', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 680 });
+  await openChat(page);
+  const quote = '<img src=x onerror="alert(1)"> ' + 'long'.repeat(110);
+  const source = { ...policyReply.data.citations[0], quote };
+  await page.route('**/api/v1/process/structured', route => route.fulfill({ json: {
+    ...policyReply, message: 'Read the training example. [1]', data: { citations: [source] },
+  } }));
+  await ask(page, 'Show the training policy', /training example/);
+  const history = page.getByLabel('Chat history');
+  await history.locator('summary').click();
+  await expect(history.locator('blockquote')).toHaveText(quote);
+  await expect(history.locator('img')).toHaveCount(0);
+  expect(await history.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('malformed citations and unsupported answers keep their text without another submission', async ({ page }) => {
+  await openChat(page);
+  const replies = [
+    { ...policyReply, data: { citations: [policyReply.data.citations[1]] } },
+    { ...policyReply, status: 'NEEDS_INPUT', message: 'Please clarify the policy.' },
+    { ...policyReply, tool_used: 'check_user_loans', message: 'No matching loans.' },
+  ];
+  let sent = 0;
+  await page.route('**/api/v1/process**', route => route.fulfill({ json: replies[sent++] }));
+  await ask(page, 'First question', /LOAN-POL-001/);
+  await ask(page, 'Second question', /Please clarify/);
+  await ask(page, 'Third question', /No matching loans/);
+  await expect(page.getByRole('region', { name: 'Policy sources' })).toHaveCount(0);
+  expect(sent).toBe(3);
 });
 
 test('structured loan counts match Spring and keep the plain chat contract', async ({ request }) => {

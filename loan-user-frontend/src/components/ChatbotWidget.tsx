@@ -21,6 +21,8 @@ import { useDispatch } from 'react-redux';
 import { silentFetchLoans } from '../store/slices/loanSlice';
 import { silentFetchUsers } from '../store/slices/userSlice';
 import { chatApiUrl as API_URL, metricsApi } from '../services/metrics';
+import { chatReply, readCitations, type ChatMessage } from '../services/chat';
+import PolicySources from './PolicySources';
 import { AppDispatch } from '../store';
 
 // Add type definitions for Web Speech API
@@ -62,18 +64,24 @@ interface Submission {
   created: number;
 }
 
-interface ChatMessage {
-  sender: 'user' | 'bot';
-  text: string;
-}
-
 const CHAT_KEY = 'loan-chat-v1';
 
-function initialChat() {
-  const stored = sessionStorage.getItem(CHAT_KEY);
-  if (stored) {
-    const chat = JSON.parse(stored);
-    if (Date.now() - chat.savedAt < 3600000) return chat;
+function initialChat(): { id: string; messages: ChatMessage[] } {
+  try {
+    const chat = JSON.parse(sessionStorage.getItem(CHAT_KEY) ?? 'null');
+    if (typeof chat?.id === 'string' && Date.now() - chat.savedAt < 3600000 && Array.isArray(chat.messages)) {
+      const messages: ChatMessage[] = [];
+      for (const msg of chat.messages.slice(-20)) {
+        if (typeof msg?.text !== 'string' || (msg.sender !== 'user' && msg.sender !== 'bot')) continue;
+        messages.push({
+          sender: msg.sender, text: msg.text,
+          citations: msg.sender === 'bot' ? readCitations(msg.citations) : undefined,
+        });
+      }
+      return { id: chat.id, messages };
+    }
+  } catch {
+    // Ignore malformed or unavailable tab storage.
   }
   return { id: crypto.randomUUID(), messages: [] };
 }
@@ -132,9 +140,13 @@ const ChatbotWidget: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    sessionStorage.setItem(CHAT_KEY, JSON.stringify({
-      id: sessionId, messages: chatHistory.slice(-20), savedAt: Date.now(),
-    }));
+    try {
+      sessionStorage.setItem(CHAT_KEY, JSON.stringify({
+        id: sessionId, messages: chatHistory.slice(-20), savedAt: Date.now(),
+      }));
+    } catch {
+      // The conversation can still run in memory if the browser blocks storage.
+    }
   }, [sessionId, chatHistory]);
 
   const handleNewChat = async () => {
@@ -174,11 +186,11 @@ const ChatbotWidget: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/process`, {
+      const response = await fetch(`${API_URL}/process/structured`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          accept: '*/*',
+          accept: 'application/json',
         },
         body: JSON.stringify({ text: submission.text, session_id: sessionId, request_id: submission.id }),
       });
@@ -187,11 +199,10 @@ const ChatbotWidget: React.FC = () => {
         return;
       }
       if (!response.ok) throw new Error('API error');
-      const text = (await response.text()).trim();
-      if (!text) throw new Error('Empty chatbot response');
+      const reply = chatReply(await response.json());
       setChatHistory((prev) => [
         ...prev,
-        { sender: 'bot', text: previous ? 'Reply to your earlier request. Check the dashboard for current records.\n' + text : text },
+        previous ? { ...reply, text: 'Reply to your earlier request. Check the dashboard for current records.\n' + reply.text } : reply,
       ]);
       dispatch(silentFetchLoans());
       dispatch(silentFetchUsers());
@@ -322,15 +333,17 @@ const ChatbotWidget: React.FC = () => {
                     px: 2,
                     py: 1,
                     borderRadius: 2,
-                    maxWidth: '80%',
+                    maxWidth: msg.citations ? '100%' : '80%',
+                    minWidth: 0,
                     fontSize: 15,
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-word',
                     overflowWrap: 'break-word',
-                    fontFamily: msg.sender === 'bot' ? 'monospace' : 'inherit',
+                    fontFamily: msg.sender === 'bot' && !msg.citations ? 'monospace' : 'inherit',
                   }}
                 >
-                  {msg.sender === 'bot' ? <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{msg.text}</pre> : msg.text}
+                  {msg.sender === 'bot' ? <pre style={{ margin: 0, font: 'inherit', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{msg.text}</pre> : msg.text}
+                  {msg.citations && <PolicySources citations={msg.citations} />}
                 </Box>
               </Box>
             ))}

@@ -38,6 +38,10 @@ If Edge is unavailable, set `$env:E2E_BROWSER = 'chrome'` for installed Chrome. 
 
 The [model stub](../e2e/model_stub.py) intercepts the SDK's HTTP transport for streamed tool calls and field extraction. The AI Metrics scenario checks the SQLite-backed API and provider filter after a chat. A separate mobile scenario simulates a failed summary request and incomplete reports to test recovery. Spring business responses come from the running service. The lost-response scenario intentionally aborts a browser request. The [suite](../e2e/tests/chatbot.spec.ts) checks the rendered dashboard, empty input, user and loan lookups, follow-ups, refresh, session separation, reset, history limits, cancellations, status changes and single-use transfers. The history tests count prior user messages in the outgoing prompt. Transfer tests check loan IDs directly against Spring. The scripted model exercises application behavior without measuring a real model's reasoning quality.
 
+### Testing policy citations
+
+Run `.\Run-E2E-Tests.cmd -g "policy sources|policy quotes|malformed citations"` with `E2E_LIVE` unset. The browser receives synthetic structured responses. These checks cover keyboard access, narrow screens, inert quote text, reload, reset, incomplete citations and a single submission per turn. They require no index or paid calls. For a manual check with [policy chat enabled](../loan-user-agentic-python-service/README.md#read-only-policy-chat), expand a source and confirm that no second POST appears under **Network**.
+
 ### Testing a follow-up after history eviction
 
 Run `.\Run-E2E-Tests.cmd -g "verified user"`. This scenario verifies ALEX through Spring, sends ten unrelated exchanges, and checks that the original question has left the model prompt. The stub reads the verified username from the prompt to request a fresh loan count. New Chat must remove that reference and cause the same question to request clarification.

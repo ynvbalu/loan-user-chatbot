@@ -12,11 +12,15 @@ W2.8 is an opt-in experiment for synthetic data. Keep `RAG_ENABLED=false` for or
 | --- | --- |
 | Where is the eligibility rule in LOAN-POL-001? | Section 1, Eligibility, page 2. A unique heading lookup skips generation. |
 | Which desk handles coverage questions? | Desk B in the current training edition, with a numbered citation. |
+| Calculate project work load | The opening of “Calculate projected workload” in LOAD-010, section 5, page 4. |
+| Half day correction? | The SLA-009 table on page 5 says to count the day. |
 | Can Alex's loans go to Linda under the policy? | Training guidance plus separate current Spring checks. No transfer or proposal. |
 | Which rules apply now? | A request for the topic or document. |
 | How many loans does Alex have? | The existing Spring lookup. |
 
 The [skill](src/skills/policy-intelligence/SKILL.md) uses literal phrases, document IDs and a small set of named handoff questions. The LangChain executor runs one terminal policy tool. It uses the v2 prompt and dense search. It does not pass the answer back to the business model. Policy turns consume any pending approval and stay out of business history. Use a complete question each time. Mixed checks recognize explicit named handoffs and a source returning to work. Other policy answers state that current records were not checked. Use the standalone command with an explicit date for historical research.
+
+**Copied passages.** When policy chat is enabled, the agent also checks otherwise unmatched input against active training sections loaded at startup. Restart Python after a library refresh. This fallback accepts distinctive phrases of at least three words and 12–400 normalized characters. It tolerates hyphenation and spacing, including split compounds in headings. A unique section match narrows the search. Current authorized chunks must still match and pass the Qdrant score threshold. The chatbot quotes the source directly without a generation call. This lookup does not calculate an employee's current workload. Use a full policy question for ambiguous phrases.
 
 Both POST formats keep the existing session and request IDs. `/api/v1/process` returns the answer with source locations. `/api/v1/process/structured` also returns `tool_used` set to `search_loan_policies` and, on success, `data.as_of` and `data.citations` with source metadata and quotes. Review the cited text. A valid quote alone cannot guarantee the model interpreted a rule correctly. An unavailable index or insufficient evidence never triggers a write.
 
@@ -46,7 +50,7 @@ Use [the W2.7.3 accuracy check](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-re
 
 ## How one question becomes an answer
 
-1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process` with the question and a unique `session_id`. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.
+1. **The dashboard sends the question.** FastAPI receives `POST /api/v1/process/structured` with the question, session ID and submission ID. [The route](src/api/routes.py) passes the question and the session's recent messages to LangChain.
 2. **The model chooses a tool.** A tool is a Python function the model can ask LangChain to run. The model sees the question, relevant skill instructions and permitted tools. For this question, it can request `check_user_ooo` and pass the question as `input_str`.
 3. **The tool looks up Alex.** LangChain runs the Python code in [tools.py](src/core/tools.py). The tool asks the model to extract a username as JSON, for example `{"username":"Alex"}`. Python then calls `GET /api/users/username/alex` and reads `oooStatus` from the user record.
 4. **The model explains the result.** LangChain sends the tool result back to the model. If the backend returned `oooStatus: true`, the dashboard might show **"Yes, Alex is currently out of office."**
@@ -306,7 +310,7 @@ The structured API reports elapsed milliseconds in `metadata`. The plain-text AP
 
 **Use `latency_ms` for the total.** A model call inside a tool contributes to both component timings. Adding them would count extraction twice. Work still running at timeout is measured only up to the request snapshot. An identical cached replay measures its own lookup time with zero model and tool work.
 
-For a manual check, run the [PowerShell example](#structured-chat-responses) twice with the same request body. Compare the timing fields. For a browser check, inspect the `process` response headers in the Network tab.
+For a manual check, run the [PowerShell example](#structured-chat-responses) twice with the same request body. Compare the timing fields. For a browser check, inspect `metadata` in the `structured` response under Network.
 
 ## Duplicate requests
 
