@@ -35,7 +35,7 @@ Both POST formats keep the existing session and request IDs. `/api/v1/process` r
 
 ### Policy search strategies
 
-**W2.10.5 is available through the chat API.** A request can select one strategy for document lookups, including copied headings and the policy portion of an eligibility check. Spring reads, transfers and approvals follow the existing paths. The chatbot dropdown and retrieval details are planned separately.
+**W2.10.5 is available through the chat API.** A request can select one strategy for document lookups, including copied headings and the policy portion of an eligibility check. Spring reads, transfers and approvals follow the existing paths. The optional [chatbot dropdown](#chatbot-search-dropdown) uses this same API. Retrieval details remain planned separately.
 
 | `search_strategy` | What runs |
 | --- | --- |
@@ -118,6 +118,16 @@ In the [12-question Mistral comparison](../docs/WEEK2_EVALUATION_PLAN.md#live-v5
 Try “Workload for a senior loan officer?” and expand **Policy sources**. If the model selects the senior row, its quote should include the heading “Maximum active” and the value “30 loans”. The 24 active files in the example are a separate value. The quote can include intervening rows because the application displays a continuous passage. Numbers in those neighboring rows cannot validate the selected row.
 
 The [evidence preparation code](src/rag/evidence.py) groups paragraphs, list items and recognized table rows before the model call. The [v5 prompt](src/prompts/rag/v5/answer.txt) asks the model to use one block per claim. Unrecognized layouts stay in the original text. There is no separate ingestion step for v5. See [supported formats](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#prepare-structured-evidence) and the [offline comparison](../docs/WEEK2_EVALUATION_PLAN.md#w2102-structured-evidence-checks).
+
+## Chatbot search dropdown
+
+**W2.10.5.1 is off by default.** After following the [Windows setup](#policy-search-strategies), add `RAG_SEARCH_SELECTOR_ENABLED=true` to the ignored Python service `.env`. Keep `RAG_ENABLED=true` and configure two or more strategies. Save pending work before restarting Python, which clears active sessions and approvals. Reload the frontend and open the chatbot.
+
+1. Find **Search strategy** above the input. Select **Keyword Search** and ask “What is the maximum workload for a senior loan officer?” Live questions can consume provider credits.
+2. Change to **Hybrid Search**. No message is sent until you submit the question again. Compare the two replies and their sources. In Chrome’s Network panel, check `search_strategy` on each structured request. A retry preserves the original request ID and method.
+3. Select **New Chat** to return to **Semantic Search**. Each tab holds its own selection in memory. Reloading also restores the default. The selector has no effect on Spring lookups or transfers.
+
+`GET /api/v1/policy/search-strategies` returns only the configured strategy identifiers and default. It performs no search, model load or credential checks. With either feature flag off it returns an empty list and a null default. If fewer than two choices are available, the list is invalid or the request fails, the widget hides the selector and omits `search_strategy`. Disabling the selector alone leaves the API choices available. The server validates the chosen method on every message.
 
 ## Field and paragraph selection
 

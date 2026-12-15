@@ -4,6 +4,13 @@ from typing import Dict, Any, Literal, Optional
 
 from src.rag.strategy import SearchStrategy
 
+
+class PolicySearchOptions(BaseModel):
+    """Public choices for the optional document search selector."""
+    default: SearchStrategy | None = None
+    strategies: list[SearchStrategy] = Field(default_factory=list)
+
+
 class UserInput(BaseModel):
     """Input model for processing natural language requests."""
     search_strategy: SearchStrategy | None = Field(

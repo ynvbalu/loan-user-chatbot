@@ -8,6 +8,8 @@ Status as of 2026-12-15. **Adopted** describes current practice or an agreed dir
 
 ## D30 · Compare search strategies in the chatbot
 
+**Selector adopted · 2026-12-15.** A separate, default-off Python setting controls browser discovery. This keeps existing API-only installations unchanged and avoids duplicating the server allowlist in frontend environment files. The dropdown captures the strategy when sending a message. A retry reuses that choice. Changing the selection never replays a request. Missing or unusable discovery data preserves the original chat format.
+
 **Backend adopted · 2026-12-15.** Enable alternatives explicitly via `RAG_SEARCH_STRATEGIES`. Carry one validated choice with each turn and include it in replay checks. The retrieval layer applies the vector similarity floor before fusion because keyword scores and ranks use different scales. MiniLM runs only on request and shares its verified CPU scorer with evaluation. A missing scorer gives an error so comparisons never silently change methods. The dropdown and evidence panel remain planned.
 
 **Adopted for planning · 2026-12-14.** [W2.10.5](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions) will offer one strategy per policy question through an optional dropdown. Showing ranked evidence and timings beside each answer lets a tester compare the same wording across methods. Running all four on every send would add work and potentially increase provider costs. Keep semantic search as the default and the controls hidden in production unless enabled. Implementation and paid testing remain separate decisions.

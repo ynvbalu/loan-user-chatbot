@@ -107,6 +107,32 @@ class PolicyChatTests(unittest.TestCase):
             retriever.search, "dense_rankings", return_value=({"search": [dict(self.hit, rank=1)]}, 12)
         ))
 
+    def test_search_selector_requires_both_flags_and_only_exposes_configured_strategies(self):
+        url = "/api/v1/policy/search-strategies"
+        for enabled, selector in ((False, False), (False, True), (True, False)):
+            with (self.subTest(enabled=enabled, selector=selector),
+                  patch.object(settings, "RAG_ENABLED", enabled),
+                  patch.object(settings, "RAG_SEARCH_SELECTOR_ENABLED", selector)):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), {"default": None, "strategies": []})
+
+        with (patch.object(settings, "RAG_SEARCH_SELECTOR_ENABLED", True),
+              patch.object(minilm, "load_scorer") as load):
+            for modes in (["semantic"], ["semantic", "hybrid_reranked"],
+                          ["semantic", "keyword", "hybrid", "hybrid_reranked"]):
+                with self.subTest(modes=modes), patch.object(settings, "RAG_SEARCH_STRATEGIES", frozenset(modes)):
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.headers["cache-control"], "no-store")
+                    self.assertEqual(response.json(), {"default": "semantic", "strategies": modes})
+            load.assert_not_called()
+        self.model.invoke.assert_not_called()
+        self.business.assert_not_called()
+        self.search.assert_not_called()
+        self.http.get.assert_not_called()
+        self.http.post.assert_not_called()
+
     def test_strategy_is_per_turn_and_all_paths_return_validated_citations(self):
         dense = self.use_local_scope()
         scorer = Mock(return_value=[0.82])
