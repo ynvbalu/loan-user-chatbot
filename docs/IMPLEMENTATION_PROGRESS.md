@@ -1,5 +1,9 @@
 # Implementation progress
 
+## 2026-12-15 · PR #41 merged with a deferred search bug
+
+[PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41) merged at `18e9f0e`. The [offline reproduction and open checks](WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input) show how adding a heading changed an unmatched query from zero to five hits in each affected strategy. Keep rewriting off for comparisons. The fix remains open.
+
 ## 2026-12-15 · W2.10.5.1 chatbot search dropdown
 
 **Change.** [PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41) contains the backend strategies and optional v6 answers. The dependent branch `feature/week2-chat-search-selector` adds a [default-off dropdown](../loan-user-agentic-python-service/README.md#chatbot-search-dropdown). FastAPI returns the enabled names and default. The widget captures the choice with the submission, keeps it on retry and resets on New Chat. It omits the field when discovery is unusable. No search, approval or prompt defaults changed.

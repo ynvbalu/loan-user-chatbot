@@ -108,6 +108,8 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 
 ## W2.10.5 Search strategies for policy questions
 
+**Deferred P2 · 2026-12-15.** [Reproduce the query rewriting bug and verify the later fix](WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input). Keep the original question for BM25 and MiniLM when implementing the fix. Only the embedding should use expanded terms.
+
 **Implementation checks · 2026-12-15.** Use a server allowlist in `src/config/settings.py` and a validated per-turn choice. Check that keyword mode skips Mistral embeddings and Qdrant, hybrid modes perform one vector lookup alongside BM25, and only the reranked mode uses a verified local scorer. Apply the same scope to copied headings in `src/rag/phrases.py`. Keep the cosine threshold specific to vector matches. Test missing model files, expired turns, session isolation and conflicting retries offline.
 
 **Goal.** Ask “What is the maximum workload for a senior loan officer?” under different search strategies and see which passages explain each answer. The existing router still decides whether the question needs documents, current records or an action. The selection applies only to document retrieval inside `search_loan_policies`. In a mixed eligibility question, Spring still supplies the current facts.

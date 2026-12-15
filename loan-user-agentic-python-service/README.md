@@ -101,11 +101,13 @@ After a successful availability or loan lookup, a short follow-up with another u
 
 ### Optional policy query rewriting
 
+**Known issue (P2).** Keep `RAG_QUERY_REWRITE=false` for keyword, hybrid and reranked hybrid searches. Expanded headings currently reach BM25 and MiniLM and can introduce matches absent from the original question. See the [offline reproduction and pending fix checks](../docs/WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input).
+
 **W2.10.3 is off by default.** With policy chat configured, set `RAG_QUERY_REWRITE=true` in the ignored service `.env` and restart Python. Restarting clears sessions and pending approvals. Remove the setting or set it to `false` and restart to disable it. The setting is independent of `RAG_ANSWER_VERSION`. Live use can add one paid chat call per eligible policy lookup.
 
 The [v2 rewrite prompt](src/prompts/rag/v2/rewrite.txt) keeps detailed questions intact and asks for one heading for a short fragment. In the [live evaluation](../docs/WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) both workload searches ranked the role table lower. Leave rewriting off for ordinary use.
 
-Try “Senior loan officer work load?” in a new chat. After routing, the configured model can choose “Employee workload limits” and “Capacity by role” from the eligible policy headings. Python appends these terms only to the embedding input. The answer model receives the user's original question and retrieved evidence. The chatbot can also ask which policy you mean before searching. The model can pick an unhelpful topic or miss an ambiguity.
+With semantic search, try “Senior loan officer work load?” in a new chat. After routing, the configured model can choose “Employee workload limits” and “Capacity by role” from the eligible policy headings. Python appends these terms only to the embedding input. The answer model receives the user's original question and retrieved evidence. The chatbot can also ask which policy you mean before searching. The model can pick an unhelpful topic or miss an ambiguity.
 
 The feature does not change routing, copied-passage lookups or the separate checks for named transfer participants. It uses only the current policy question and the dated catalog. See the [Windows previews](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows) and [evaluation](../docs/WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks).
 
