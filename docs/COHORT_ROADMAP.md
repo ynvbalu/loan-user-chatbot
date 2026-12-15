@@ -22,6 +22,8 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 ### Where to resume
 
+**PR #39 review.** Verify that ambiguous handoffs make zero policy or Spring calls. A short follow-up to a successful dynamic availability or loan lookup must use the same read tool with a fresh target, without carrying forward observations or write permissions.
+
 **W2.10.4.** Start from [PR #38](https://github.com/ynvbalu/loan-user-chatbot/pull/38). Test [read-only routing](WEEK2_IMPLEMENTATION_PLAN.md#w2104-dynamic-tool-selection) with rewriting off. A model choice must never authorize a write or supply an approval. Measure correct tool selection separately from retrieval and answer completeness. Hybrid retrieval remains a later step.
 
 **W2.10.3 review follow-up.** A prompt that exceeds the rewrite budget may fall back to the original question only while its turn is active. Require zero embedding requests if the turn has expired, including during the Qdrant collection check.

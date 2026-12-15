@@ -102,6 +102,8 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 
 ## W2.10.4 Dynamic tool selection
 
+**PR #39 review checks.** Bind eligibility roles to the original question in `policy_tool.py`. Swapped, indirect, incomplete or conflicting selections must ask for clarification before any policy search or Spring request. In `memory.py`, `routes.py` and `agent.py`, retain only the successful user lookup type for a direct follow-up. Verify fresh reads for a new name, isolation, replay and expiry after intervening turns with simulated services.
+
 **Available for local evaluation.** [Enable model routing](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection) separately from rewriting. The [first live selection trial](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks) matched 9/12 decisions. Keep the default unchanged. R02, R10 and R11 are now regression cases.
 
 **Goal.** Distinguish a workload ceiling in a policy from the number of loans an employee currently owns. Allow clarification and supported transfer eligibility checks. The existing action workflow remains the only way to change records.

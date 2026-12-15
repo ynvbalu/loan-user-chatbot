@@ -131,10 +131,10 @@ def create_agent():
                 return AgentAction(tool=search_loan_policies.name,
                                    tool_input={"input_str": text, "copied": True}, log="")
         history = data.get("chat_history", [])
-        if not selected and len(history) >= 2 and re.fullmatch(
-            r"(?:what about|how about|and|how many)(?: [\w.-]+)?[?!.]?", text.strip(), re.I
-        ):
-            # A short follow-up can inherit a lookup topic, never a write permission.
+        followup = re.fullmatch(
+            r"(?:what about|how about|and|how many)(?: ([\w.-]+?))?[?!.]?", text.strip(), re.I
+        ) if not selected and len(history) >= 2 else None
+        if followup and not choose_read:
             return pipeline(select_skills(catalog, history[-2].content), read_only=True)
         if choose_read and (policy_match or not is_change_command(text)):
             # Policy results already return directly. Finish a business read with
@@ -142,6 +142,8 @@ def create_agent():
             if data["intermediate_steps"]:
                 _, observation = data["intermediate_steps"][-1]
                 return AgentFinish(return_values={"output": observation}, log="")
+            if followup and not policy_match:
+                return choose_read(text, followup_target=followup[1] or "")
             return choose_read(text)
         return pipeline(selected, read_only=False)
 

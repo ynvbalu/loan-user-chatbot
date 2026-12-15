@@ -9,7 +9,7 @@ from langchain_core.tools import BaseTool
 from src.config import settings
 from src.config.settings import BASE_API_URL
 from src.core import backend_client as backend
-from src.core.memory import current_turn
+from src.core.memory import INDIRECT_REFERENCES, current_turn
 from src.core.models import PolicyCitation, PolicyData
 from src.core.skills import Skill, select_skills
 from src.core.token_usage import measure_tool
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 # Names must come from an explicit, narrow question in this turn. Neither
 # generated text nor a previous transfer can supply participants.
-_NAME = r"[\w-][\w.-]{0,63}"
+_NAME = r"[\w-](?:[\w.-]{0,62}[\w-])?"
 _HANDOFF = re.compile(
     rf"(?:can|could|may) (?:({_NAME})'s loans (?:go|move|be transferred) to"
     rf"|(?:i )?(?:transfer|move|reassign) (?:all )?loans from ({_NAME}) to) "
@@ -30,13 +30,42 @@ _RETURN = re.compile(rf"is (?:the )?transfer (?:still )?allowed after ({_NAME}) 
 _DOCUMENT = re.compile(r"\b(?:LOAN-(?:POL|API)|OOO|CHAT|OPS|AUTH|RISK|SLA|LOAD|ESC|DOC|CTRL)-\d{3}\b", re.I)
 
 
-def _participants(text: str) -> tuple[str | None, str | None]:
-    question = " ".join(text.casefold().replace("’", "'").split())
+# These forms validate the selector's arguments only. They never select a tool.
+# Match a whole clause so an alternative, negation or second owner cannot be
+# silently dropped. A possessive attached to files does not name a participant.
+_ITEMS = r"(?:loans|cases|files|portfolio|workload)"
+_ACTIVE = re.compile(
+    rf"(?:can|could|may|is) ({_NAME}) (?:(?:eligible|allowed|able) to )?"
+    rf"(?:hand(?: off| over)?|pass|transfer|move|reassign) "
+    rf"(?:all )?(?:(?:the|his|her|their) )?{_ITEMS}(?: over)? to ({_NAME})"
+)
+_PASSIVE = re.compile(
+    rf"(?:can|could|may) ({_NAME})'s {_ITEMS} be (?:transferred|moved|reassigned)"
+    rf"(?: to ({_NAME}))?"
+)
+_FROM_TO = re.compile(
+    rf"(?:can|could|may) (?:all )?{_ITEMS} be (?:transferred|moved|reassigned) "
+    rf"from ({_NAME}) to ({_NAME})"
+)
+
+
+def _participants(text: str, *, dynamic: bool = False) -> tuple[str | None, str | None]:
+    question = " ".join(text.lower().replace("’", "'").split())
     match = _HANDOFF.fullmatch(question)
     if match:
         return match[1] or match[2], match[3]
     returned = _RETURN.fullmatch(question)
-    return (returned[1], None) if returned else (None, None)
+    if returned:
+        return returned[1], None
+    if dynamic:
+        question = re.sub(r"^given (?:today's|(?:the )?current) records,? ", "", question)
+        question = re.sub(r" (?:today|now|given (?:his|her|their) current situation)$", "",
+                          question.rstrip("?.!"))
+        for pattern in (_ACTIVE, _PASSIVE, _FROM_TO):
+            match = pattern.fullmatch(question)
+            if match:
+                return match[1], match[2]
+    return None, None
 
 
 def fixed_policy_request(text: str) -> bool:
@@ -106,18 +135,16 @@ class SearchLoanPolicies(BaseTool):
             return _result(self.name, "REJECTED", "Please ask a policy question directly.")
         if re.fullmatch(r"(?:which|what) (?:rules|policies) apply(?: now)?[?.!]?", input_str, re.I):
             return _result(self.name, "NEEDS_INPUT", "Which policy topic or document do you mean?")
-        if source is not None or destination is not None:
-            # The selector cannot supply names from history or its own examples.
-            names = [source] if destination is None else [source, destination]
-            if (not settings.RAG_DYNAMIC_ROUTING or copied or not source
-                    or any(not re.fullmatch(_NAME, name) or not turn.mentions(name)
-                           or name.casefold() in {"he", "she", "they", "him", "her", "them", "his", "their"}
-                           for name in names)):
-                return _result(self.name, "NEEDS_INPUT", "Please name the transfer participants explicitly.")
-            source = source.lower()
-            destination = destination.lower() if destination else None
-        else:
-            source, destination = _participants(input_str)
+        dynamic = source is not None or destination is not None
+        participants = _participants(input_str, dynamic=dynamic)
+        if dynamic:
+            selection = (source and source.lower(), destination and destination.lower())
+            if not settings.RAG_DYNAMIC_ROUTING or copied or not source or selection != participants:
+                return _result(self.name, "NEEDS_INPUT",
+                               "Please specify who owns the loans and who should receive them.")
+        source, destination = participants
+        if source and (source == destination or INDIRECT_REFERENCES.intersection(participants)):
+            return _result(self.name, "NEEDS_INPUT", "Please name the transfer participants explicitly.")
         question = "What does LOAN-POL-001 require for a chat transfer?" if source else input_str
         backend.remaining()
         data = None

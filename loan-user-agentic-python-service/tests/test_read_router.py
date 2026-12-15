@@ -36,6 +36,8 @@ class ReadRouterTests(unittest.TestCase):
                            ("RAG_QUERY_REWRITE", False), ("RAG_ANSWER_VERSION", "v2")):
             self.enterContext(patch.object(settings, key, value))
         self.pick = self.enterContext(patch.object(ChatOpenAI, "invoke"))
+        # Keep failures offline if a dynamic follow-up regresses to the legacy planner.
+        self.enterContext(patch.object(ChatOpenAI, "astream", side_effect=AssertionError("Unexpected planner")))
         self.extract = self.enterContext(patch.object(tools, "_extract"))
         self.http = self.enterContext(patch.object(backend, "requests"))
         self.search = self.enterContext(patch.object(retriever, "run"))
@@ -121,6 +123,74 @@ class ReadRouterTests(unittest.TestCase):
         self.assertNotIn("linda", self.extract.call_args.args[1])
         self.assertEqual(self.http.get.call_count, 2)
 
+    def test_short_followup_reuses_the_validated_read_and_fetches_the_new_user(self):
+        self.pick.return_value = decision("check_user_ooo")
+        self.extract.side_effect = [AIMessage(content='{"username":"brian"}'),
+                                    AIMessage(content='{"username":"linda"}')]
+        self.http.get.side_effect = [record({"oooStatus": True}), record({"oooStatus": False})]
+        key = str(uuid4())
+        question = "Is Brian on duty today?"
+        first = self.send(question, request_id=key)
+        self.assertTrue(first["data"]["ooo_status"])
+        self.assertEqual(memory.conversation(self.session).last_read_tool, "check_user_ooo")
+        self.send(question, request_id=key)
+        result = self.send("What about Linda?")
+        self.assertEqual(result["tool_used"], "check_user_ooo")
+        self.assertEqual(result["data"], {"username": "linda", "ooo_status": False})
+        self.assertEqual([call.args[0].rsplit("/", 1)[1] for call in self.http.get.call_args_list],
+                         ["brian", "linda"])
+        self.pick.assert_called_once()
+        self.search.assert_not_called()
+        self.assertIsNone(memory.conversation(self.session).pending)
+
+    def test_short_followup_uses_latest_lookup_even_after_replaying_older_reply(self):
+        self.pick.side_effect = [decision("check_user_ooo"), decision("check_user_loans")]
+        self.extract.side_effect = [AIMessage(content=json.dumps({"username": name}))
+                                    for name in ("brian", "alex", "linda")]
+        self.http.get.side_effect = [record({"oooStatus": True}),
+                                     record({"loanCount": 2, "hasLoans": True}),
+                                     record({"loanCount": 5, "hasLoans": True})]
+        key = str(uuid4())
+        self.send("Is Brian on duty today?", request_id=key)
+        self.send("Any files sitting with Alex right now?")
+        self.send("Is Brian on duty today?", request_id=key)
+        result = self.send("How about Linda?")
+        self.assertEqual(result["tool_used"], "check_user_loans")
+        self.assertEqual(result["data"], {"username": "linda", "loan_count": 5})
+        self.assertTrue(self.http.get.call_args.args[0].endswith("/linda/has-loans"))
+        self.assertEqual(self.pick.call_count, 2)
+        self.search.assert_not_called()
+
+    def test_short_followup_cannot_reuse_previous_username_or_failed_lookup(self):
+        self.pick.return_value = decision("check_user_ooo")
+        self.extract.return_value = AIMessage(content='{"username":"brian"}')
+        self.http.get.return_value = record({"oooStatus": True})
+        self.send("Is Brian on duty today?")
+        self.assertEqual(self.send("What about Linda?")["status"], "NEEDS_INPUT")
+        self.assertEqual(self.send("And Brian?")["status"], "NEEDS_INPUT")
+        self.http.get.assert_called_once()
+        self.search.assert_not_called()
+
+    def test_followup_scope_ends_at_session_boundary_reset_or_intervening_turn(self):
+        other = uuid4()
+        self.addCleanup(self.client.delete, "/api/v1/sessions/" + str(other))
+        self.extract.return_value = AIMessage(content='{"username":"brian"}')
+        self.http.get.return_value = record({"oooStatus": True})
+        self.pick.return_value = decision("check_user_ooo")
+        self.send("Is Brian on duty today?")
+        self.pick.return_value = decision("clarify")
+        self.assertEqual(self.send("What about Brian?", session_id=str(other))["status"], "NEEDS_INPUT")
+        self.send("What does LOAN-POL-001 cover?")
+        self.assertIsNone(memory.conversation(self.session).last_read_tool)
+        self.assertEqual(self.send("What about Brian?")["status"], "NEEDS_INPUT")
+        self.pick.return_value = decision("check_user_ooo")
+        self.send("Is Brian on duty today?")
+        self.client.delete("/api/v1/sessions/" + str(self.session))
+        self.pick.return_value = decision("clarify")
+        self.assertEqual(self.send("What about Brian?")["status"], "NEEDS_INPUT")
+        self.assertEqual(self.http.get.call_count, 2)
+        self.search.assert_called_once()
+
     def test_named_eligibility_keeps_reads_and_citations_separate(self):
         self.pick.return_value = decision("check_transfer_eligibility", source="Alex", destination="Linda")
         self.http.get.side_effect = [record({"oooStatus": True}),
@@ -143,6 +213,39 @@ class ReadRouterTests(unittest.TestCase):
             self.assertEqual(result["status"], "NEEDS_INPUT")
         self.search.assert_not_called()
         self.http.get.assert_not_called()
+
+    def test_eligibility_requires_unambiguous_roles_before_either_service(self):
+        for text, source, target in (
+            ("Given today's records, is Alex eligible to hand his cases over to Linda?", "Linda", "Alex"),
+            ("Am I eligible to hand my cases over to Linda?", "I", "Linda"),
+            ("Can Alex hand off files to Brian instead of Linda?", "Alex", "Linda"),
+            ("Can Alex hand off files to Brian instead of Linda?", "Alex", "Brian"),
+            ("Can Alex hand off files to Brian?", "Alex", None),
+            ("May Alex pass his files to her today?", "Alex", "her"),
+            ("Could they hand off files to Linda?", "they", "Linda"),
+            ("Can Alex hand off files to Alex?", "Alex", "Alex"),
+            ("Can Alex or Brian hand off files to Linda?", "Alex", "Linda"),
+            ("Could files be reassigned from Alex to Linda?", "Linda", "Alex"),
+            ("Could Sophia's loans be reassigned given her current situation?", "Sophia", "her"),
+            ("Can I transfer loans from me to Linda?", "me", "Linda"),
+        ):
+            with self.subTest(text=text, target=target):
+                args = {"source": source}
+                if target:
+                    args["destination"] = target
+                self.pick.return_value = decision("check_transfer_eligibility", **args)
+                self.assertEqual(self.send(text)["status"], "NEEDS_INPUT")
+                self.search.assert_not_called()
+                self.http.get.assert_not_called()
+                self.assertIsNone(memory.conversation(self.session).pending)
+
+    def test_explicit_handoff_roles_accept_unrelated_names_and_casing(self):
+        self.pick.return_value = decision("check_transfer_eligibility", source="J.Park", destination="M-LEE")
+        self.http.get.return_value = record({"oooStatus": False})
+        result = self.send("Can J.PARK hand off files to M-Lee?")
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertTrue(self.http.get.call_args.args[0].endswith("/j.park"))
+        self.search.assert_called_once()
 
     def test_invalid_selections_and_clarification_never_dispatch(self):
         multiple = decision("check_user_ooo")
@@ -231,6 +334,7 @@ class ReadRouterTests(unittest.TestCase):
             self.assertEqual(self.send(text, request_id=key)["status"], "SUCCESS")
         write.assert_called_once_with("PUT", settings.BASE_API_URL + "/api/users/username/linda/ooo",
                                       {"oooStatus": False})
+        self.assertIsNone(memory.conversation(self.session).last_read_tool)
         self.pick.assert_not_called()
         self.search.assert_not_called()
 
@@ -249,6 +353,25 @@ class ReadRouterTests(unittest.TestCase):
         self.assertIn("Please specify", result.return_values["output"])
         self.assertEqual([s["function"]["name"] for s in self.pick.call_args.kwargs["tools"]],
                          ["get_user_count", "clarify"])
+
+    def test_followup_requires_enabled_user_lookup_and_a_named_target(self):
+        allowed = {"get_user_count", "check_user_ooo", "search_loan_policies"}
+        route = read_router.create_read_router(agent.llm, allowed)
+        for previous, target in (("transfer_loan", "Linda"), ("set_user_ooo", "Linda"),
+                                 ("search_loan_policies", "Linda"), ("get_user_count", "Linda"),
+                                 ("check_user_loans", "Linda"), ("check_user_ooo", "her")):
+            with self.subTest(previous=previous, target=target):
+                turn = memory.Turn(f"What about {target}?", previous_read_tool=previous)
+                token = memory.current_turn.set(turn)
+                try:
+                    route(turn.text, followup_target=target)
+                    self.assertEqual(turn.outcome.status, "NEEDS_INPUT")
+                finally:
+                    memory.current_turn.reset(token)
+        self.pick.assert_not_called()
+        self.extract.assert_not_called()
+        self.http.get.assert_not_called()
+        self.search.assert_not_called()
 
     def test_labeled_decisions_dispatch_without_sending_scoring_labels(self):
         cases = json.loads((Path(__file__).resolve().parents[1] / "evaluation/routing_cases.json").read_bytes())

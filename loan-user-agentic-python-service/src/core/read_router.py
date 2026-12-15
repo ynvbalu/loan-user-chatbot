@@ -5,7 +5,7 @@ from langchain_core.exceptions import ModelAuthenticationError
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from .context import budget, serialize
-from .memory import current_turn
+from .memory import INDIRECT_REFERENCES, USER_LOOKUPS, current_turn
 from .models import ChatResponse
 from .prompt_loader import load_router_prompt
 from .turn_deadline import remaining
@@ -49,7 +49,17 @@ def create_read_router(model, allowed: set[str]):
     tool_tokens = budget.count(serialize(schemas))
     instructions = SystemMessage(content=load_router_prompt("v1").format(choices=", ".join(choices)))
 
-    def select(text: str) -> AgentAction | AgentFinish:
+    def select(text: str, *, followup_target: str | None = None) -> AgentAction | AgentFinish:
+        if followup_target is not None:
+            remaining()
+            turn = current_turn.get()
+            name = turn.previous_read_tool if turn else None
+            if (not turn or name not in USER_LOOKUPS or name not in choices
+                    or not followup_target or followup_target.lower() in INDIRECT_REFERENCES):
+                return _stop()
+            turn.followup_username = followup_target.lower()
+            return AgentAction(tool=name, tool_input={"input_str": text}, log="")
+
         messages = [instructions, HumanMessage(content=text)]
         budget.remaining_tokens(messages, tool_tokens)
         remaining()
@@ -76,7 +86,7 @@ def create_read_router(model, allowed: set[str]):
             return AgentAction(tool="search_loan_policies", tool_input={"input_str": text, **args}, log="")
         if args:
             return _stop()
-        if name in {"check_user_ooo", "check_user_loans"}:
+        if name in USER_LOOKUPS:
             # Supply a verified pronoun reference only to the username extractor.
             # The router itself never receives history or Spring observations.
             turn = current_turn.get()

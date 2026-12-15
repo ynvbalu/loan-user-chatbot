@@ -537,6 +537,8 @@ Score factual completeness and case-specific requirements out of ten, both contr
 
 ## W2.10.4 routing checks
 
+**PR #39 regression checks · 2026-12-14.** Run the [scripted FastAPI tests](../loan-user-agentic-python-service/tests/test_read_router.py) with both flags enabled. Reverse R09's participants, substitute a pronoun, omit the recipient or supply competing recipients. Each must yield `NEEDS_INPUT` with zero policy and Spring calls. Follow R04 with “What about Linda?” and require a second availability read for Linda with a different status. Repeat with loan counts. Check that a replay preserves the current topic and a reset, failed lookup or intervening policy turn ends it. These checks measure application behavior with simulated selections. The live result below measures model decisions only.
+
 **2026-12-14 · First live routing evaluation.** Fixed the [12 synthetic questions and expected choices](../loan-user-agentic-python-service/evaluation/routing_cases.json) and [v1 instructions](../loan-user-agentic-python-service/src/prompts/rag/v1/route.txt) before the trial. Sent each question once to `mistral-small-latest` at temperature 0 using the application's LangChain client. Only the current question, instructions and six function definitions were supplied. A local harness intercepted the selection before execution. It compared the selected function and, where relevant, both participant fields with the key, ignoring letter case. No answers, tool execution, retries, embeddings, Spring requests, vector searches or writes.
 
 | Expected decision | Cases | Correct | Review |

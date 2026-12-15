@@ -11,13 +11,20 @@ from uuid import UUID
 from langchain_core.chat_history import InMemoryChatMessageHistory
 from langchain_core.messages import AIMessage, HumanMessage
 
-from src.core.models import ChatResponse
+from src.core.models import AvailabilityData, ChatResponse, LoanCountData
 
 MAX_EXCHANGES = 10
 MAX_SESSIONS = 256
 IDLE_SECONDS = 3600
 CONFIRM_SECONDS = 300
 MAX_REPLIES = 128
+USER_LOOKUPS = frozenset({"check_user_ooo", "check_user_loans"})
+INDIRECT_REFERENCES = frozenset((
+    "i me my mine myself we us our ours ourselves you your yours yourself yourselves "
+    "he him his himself she her hers herself they them their theirs themselves it its itself "
+    "someone somebody anyone anybody everyone everybody nobody who whom whoever either neither "
+    "this that these those"
+).split())
 
 
 @dataclass(frozen=True)
@@ -48,12 +55,17 @@ class Turn:
     write_request: tuple[str, str] | None = None
     write_answer: str | None = None
     outcome: ChatResponse | None = None
+    previous_read_tool: str | None = None
+    followup_username: str | None = None
 
     def mentions(self, username: str, *, previous: bool = False) -> bool:
         text = self.previous_question if previous else self.text
         return bool(re.search(rf"(?<![\w.-]){re.escape(username)}(?![\w-]|\.\w)", text, re.I))
 
     def can_read(self, username: str) -> bool:
+        if self.followup_username is not None:
+            # A named follow-up must not silently recheck the previous person.
+            return username == self.followup_username and self.mentions(username)
         if self.mentions(username) or self.business.username == username:
             return True
         # A preceding question may help a read-only follow-up, never a write.
@@ -81,6 +93,15 @@ class Turn:
         else:
             self.ambiguous = True
 
+    def successful_user_lookup(self) -> str | None:
+        result = self.outcome
+        if (result and result.status == "SUCCESS" and result.tool_used in USER_LOOKUPS
+                and isinstance(result.data, (AvailabilityData, LoanCountData))
+                and not self.ambiguous and not self.proposal and not self.write_request
+                and self.resolved == {result.data.username}):
+            return result.tool_used
+        return None
+
     def next_business(self) -> BusinessContext:
         if self.ambiguous or self.proposal or len(self.resolved) > 1:
             return BusinessContext()
@@ -103,6 +124,7 @@ class Reply:
 class Conversation:
     history: InMemoryChatMessageHistory = field(default_factory=InMemoryChatMessageHistory)
     business: BusinessContext = field(default_factory=BusinessContext)
+    last_read_tool: str | None = None
     pending: Transfer | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     last_used: float = field(default_factory=monotonic)
@@ -176,6 +198,7 @@ async def clear_conversation(session_id: UUID) -> None:
             chat.history.clear()
             chat.replies.clear()
             chat.business = BusinessContext()
+            chat.last_read_tool = None
             chat.pending = None
             if chat.participants == 1 and _sessions.get(session_id) is chat:
                 del _sessions[session_id]

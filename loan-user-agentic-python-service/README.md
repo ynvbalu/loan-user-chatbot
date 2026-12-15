@@ -49,12 +49,15 @@ Each eligible question can add one paid selection call to the configured chat pr
 | --- | --- |
 | How full may a senior officer's queue get before new files must be declined? | Search policy documents and show verified sources when supported. |
 | Is Brian on duty today? | Check availability in Spring. |
+| What about Linda? (immediately after Brian) | Look up Linda's availability using a fresh Spring request. |
 | Any files sitting with Alex right now? | Check Alex's current loan count in Spring. |
 | Given today's records, is Alex eligible to hand his cases over to Linda? | Explain the training rule and report live checks separately. No proposal or transfer. |
 
 In the browser's Network panel, inspect the structured response for `tool_used`, `status` and `data`. Mixed eligibility uses `search_loan_policies` with separate Spring reads. A clarification has no successful tool data. The examples show intended behavior. The live selection trial stopped before tool execution.
 
-The [router](src/core/read_router.py) receives one question with the [read-only choices](src/prompts/rag/v1/route.txt). The service validates the choice and requires any handoff participants to appear literally in the current message. It keeps retrieved content, Spring results and pending approvals out of the router. Verified references can still help the existing username extractor. Explicit document IDs, supported named handoffs, copied passages, short follow-ups and actionable commands retain their dedicated paths. Confirmation and cancellation remain under application control.
+The [router](src/core/read_router.py) receives one question with the [read-only choices](src/prompts/rag/v1/route.txt). For an eligibility check, the service independently identifies the owner and any recipient from the original question. Both roles must agree with the selection. Indirect names, alternatives such as “Brian instead of Linda” and unsupported wording prompt clarification before either policy search or Spring access. To clarify, ask “Can Alex's loans go to Brian under the policy?”
+
+After a successful availability or loan lookup, a short follow-up with another username can reuse that lookup type once. The extractor must confirm the new name. Spring supplies the current answer. A different turn or New Chat clears the previous lookup, while a cached replay leaves it unchanged. The router receives no prior results, policy evidence or approval state. Explicit document IDs, supported named handoffs, copied passages and actionable commands retain their dedicated paths. Confirmation and cancellation remain under application control.
 
 ### Optional policy query rewriting
 
