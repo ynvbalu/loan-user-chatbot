@@ -6,11 +6,16 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .evidence import Selection
 
-class _Statement(BaseModel):
+
+class _Sentence(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
 
     statement: str = Field(min_length=1, max_length=400)
+
+
+class _Statement(_Sentence):
     source: str = Field(pattern=r"^E[1-5]$")
 
 
@@ -29,11 +34,22 @@ class LineClaim(_Statement):
     last_line: int = Field(ge=1)
 
 
-class LineDraft(BaseModel):
+class SelectedClaim(_Sentence):
+    id: str = Field(pattern=r"^E[1-5]\.[1-9][0-9]*$")
+
+
+class _Outcome(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     outcome: Literal["answer", "clarify", "insufficient"]
+
+
+class LineDraft(_Outcome):
     claims: list[LineClaim] = Field(max_length=5)
+
+
+class SelectedDraft(_Outcome):
+    claims: list[SelectedClaim] = Field(max_length=5)
 
 
 def numbered_lines(text: str) -> list[dict]:
@@ -167,16 +183,17 @@ def routing_lookup(question: str, evidence: dict[str, dict]) -> tuple[str, dict 
 
 
 def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False,
-            contexts: dict[str, dict[int, tuple[int, int]]] | None = None) -> dict:
+            contexts: dict[str, dict[int, tuple[int, int]]] | None = None,
+            selections: dict[str, Selection] | None = None) -> dict:
     """Reject the entire answer if even one claim lacks verifiable provenance."""
     if not isinstance(content, str) or len(content) > 16000:
         return abstain("invalid_response")
     try:
-        schema = LineDraft if use_lines else Draft
+        schema = SelectedDraft if selections is not None else LineDraft if use_lines else Draft
         draft = schema.model_validate(json.loads(content, object_pairs_hook=_unique_fields))
     except (ValueError, RecursionError):
         return abstain("invalid_response")
-    if isinstance(draft, LineDraft):
+    if isinstance(draft, _Outcome):
         if (draft.outcome == "answer") != bool(draft.claims):
             return abstain("invalid_response")
         if draft.outcome == "clarify":
@@ -189,14 +206,24 @@ def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False,
     sentences = []
     citations = []
     for index, claim in enumerate(draft.claims, start=1):
-        passage = evidence.get(claim.source)
+        if isinstance(claim, SelectedClaim):
+            selection = selections.get(claim.id)
+            if selection is None:
+                return abstain("invalid_citation", detail="unknown_selection")
+            source = selection.source
+        else:
+            source = claim.source
+        passage = evidence.get(source)
         statement = _normalized(claim.statement)
         # Only report fixed codes. Never return an unverified claim or provider text.
         if passage is None:
             return abstain("invalid_citation", detail="unknown_source")
         if _INLINE_REFERENCE.search(statement):
             return abstain("invalid_citation", detail="inline_reference")
-        if isinstance(claim, LineClaim):
+        if isinstance(claim, SelectedClaim):
+            support = selection.support
+            quote = _excerpt(passage["text"], *selection.span)
+        elif isinstance(claim, LineClaim):
             support = _excerpt(passage["text"], claim.first_line, claim.last_line)
             if not support:
                 return abstain("invalid_citation", detail="invalid_line_range")
@@ -209,14 +236,14 @@ def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False,
                 if span is None or span != spans.get(claim.last_line):
                     return abstain("invalid_citation", detail="invalid_line_range")
                 quote = _excerpt(passage["text"], *span)
-            if quote is None or len(quote) > 900 or len(_normalized(quote)) < 12:
-                return abstain("invalid_citation", detail="invalid_line_range")
         else:
             support = quote = _normalized(claim.quote)
             if len(quote) < 12 or quote not in _normalized(passage["text"]):
                 return abstain("invalid_citation", detail="quote_mismatch")
+        if quote is None or len(quote) > 900 or len(_normalized(quote)) < 12:
+            return abstain("invalid_citation", detail="invalid_line_range")
         if not set(_NUMBER.findall(statement)) <= set(_NUMBER.findall(support)):
             return abstain("invalid_citation", detail="unsupported_number")
         sentences.append(f"{statement} [{index}]")
-        citations.append(_citation(passage, claim.source, index, quote))
+        citations.append(_citation(passage, source, index, quote))
     return {"status": "answered", "method": "generated", "answer": " ".join(sentences), "citations": citations}

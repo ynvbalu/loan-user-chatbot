@@ -8,6 +8,8 @@ from hashlib import sha256
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from src.config.pricing import RATES
+from src.config import settings
+from src.rag.strategy import SearchStrategy
 from src.config.settings import LLM_MODEL, LLM_PROVIDER, PROMPT_VERSION, TURN_TIMEOUT_SECONDS
 from src.core import backend_client as backend
 from src.core.models import ChatResponse, ChatStatus, RequestMetrics, StructuredChatResponse, UserInput
@@ -134,12 +136,18 @@ async def _process(user_input: UserInput) -> Reply:
     text = user_input.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Enter a message.")
+    strategy = user_input.search_strategy or SearchStrategy.SEMANTIC
+    if user_input.search_strategy is not None and (
+        not settings.RAG_ENABLED or strategy not in settings.RAG_SEARCH_STRATEGIES
+    ):
+        raise HTTPException(status_code=422, detail="This policy search strategy is disabled.")
     try:
         chat = conversation(user_input.session_id, user_input.request_id)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail="Chat is busy. Please try again.") from exc
 
-    fingerprint = sha256(text.encode()).digest()
+    # Omitted and explicit semantic choices represent the same submission.
+    fingerprint = sha256(f"{strategy.value}\0{text}".encode()).digest()
     limit = backend.Deadline(backend.monotonic() + TURN_TIMEOUT_SECONDS)
     token = backend.deadline.set(limit)
     try:
@@ -214,6 +222,7 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
     else:
         history = list(chat.history.messages)
         turn = Turn(text, business=chat.business, operation_id=operation_id,
+                    search_strategy=user_input.search_strategy or SearchStrategy.SEMANTIC,
                     previous_read_tool=previous_read_tool,
                     previous_question=history[-2].content if history else "")
         token = current_turn.set(turn)

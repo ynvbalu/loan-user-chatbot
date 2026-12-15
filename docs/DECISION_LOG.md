@@ -1,8 +1,14 @@
 # Decision log
 
-Status as of 2026-12-14. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-15. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D31 · Select policy evidence by field or paragraph
+
+**Adopted as opt-in · 2026-12-15.** Use request-local evidence IDs in v6. The server checks numeric claims against the selected field and row key or the selected prose block, then takes the quotation from the original passage. This reduces copying and prevents using a neighboring example as numeric support for a limit. Keep v2 as the default. The [fixed-passage comparison](WEEK2_EVALUATION_PLAN.md#fixed-passages-for-v6) improved completeness but used more tokens, lost one correct answer and still produced a misleading explanation. Retain the number and reference checks.
 
 ## D30 · Compare search strategies in the chatbot
+
+**Backend adopted · 2026-12-15.** Enable alternatives explicitly via `RAG_SEARCH_STRATEGIES`. Carry one validated choice with each turn and include it in replay checks. The retrieval layer applies the vector similarity floor before fusion because keyword scores and ranks use different scales. MiniLM runs only on request and shares its verified CPU scorer with evaluation. A missing scorer gives an error so comparisons never silently change methods. The dropdown and evidence panel remain planned.
 
 **Adopted for planning · 2026-12-14.** [W2.10.5](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions) will offer one strategy per policy question through an optional dropdown. Showing ranked evidence and timings beside each answer lets a tester compare the same wording across methods. Running all four on every send would add work and potentially increase provider costs. Keep semantic search as the default and the controls hidden in production unless enabled. Implementation and paid testing remain separate decisions.
 

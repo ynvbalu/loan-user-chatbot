@@ -14,6 +14,7 @@ from src.core.models import PolicyCitation, PolicyData
 from src.core.skills import Skill, select_skills
 from src.core.token_usage import measure_tool
 from src.core.tools import _loan_count, _result
+from src.rag.strategy import StrategyUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -151,10 +152,11 @@ class SearchLoanPolicies(BaseTool):
         try:
             if copied:
                 from src.rag.phrases import lookup
-                report = lookup(input_str)
+                report = lookup(input_str, strategy=turn.search_strategy)
             else:
                 from src.rag import retriever
                 report = retriever.run(question, live=True, prompt_version=settings.RAG_ANSWER_VERSION,
+                                       strategy=turn.search_strategy,
                                        rewrite_query=settings.RAG_QUERY_REWRITE and source is None)
             if report["status"] == "answered":
                 message, data = _format_answer(report)
@@ -165,6 +167,9 @@ class SearchLoanPolicies(BaseTool):
             else:
                 message = "I couldn't verify a complete answer from the available training policies."
                 status = "NEEDS_INPUT"
+        except StrategyUnavailable:
+            status = "ERROR"
+            message = "The selected search strategy is unavailable. Choose another enabled strategy."
         except TimeoutError:
             raise
         except Exception as exc:

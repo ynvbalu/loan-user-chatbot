@@ -175,3 +175,43 @@ def prepare(hit: dict) -> tuple[list[dict], dict[int, tuple[int, int]]]:
         cursor = rows[-1][1] + 1
     prose(cursor, len(lines))
     return blocks, context
+
+
+@dataclass(frozen=True)
+class Selection:
+    """One selectable fact and the original line range to show with it."""
+
+    source: str
+    support: str
+    span: tuple[int, int]
+
+
+def choices(source: str, hit: dict) -> tuple[list[dict], dict[str, Selection]]:
+    """Give each paragraph or table field one ID local to this request."""
+    blocks, spans = prepare(hit)
+    items = []
+    selections = {}
+
+    def register(first: int, support: str) -> str:
+        identifier = f"{source}.{len(selections) + 1}"
+        selections[identifier] = Selection(source, support, spans[first])
+        return identifier
+
+    for block in blocks:
+        if "text" in block:
+            identifier = register(block["first_line"], block["text"])
+            items.append({"id": identifier, "text": block["text"]})
+            continue
+        for row in block["rows"]:
+            # Keep the row key with each value. Sibling fields (including examples)
+            # can appear in the displayed source but cannot license a number.
+            cells = iter(row["cells"].items())
+            key, subject = next(cells)
+            fields = []
+            for column, value in cells:
+                if subject and value:
+                    identifier = register(row["first_line"], f"{subject}\n{value}")
+                    fields.append({"id": identifier, "column": column, "value": value})
+            if fields:
+                items.append({"key": {key: subject}, "fields": fields})
+    return items, selections

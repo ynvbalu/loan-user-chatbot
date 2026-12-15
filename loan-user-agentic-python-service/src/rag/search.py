@@ -21,9 +21,12 @@ from .ingestion import IngestionError
 from .metadata_filters import Filters, add_arguments, from_args, narrow
 from .mistral_embeddings import MAX_INPUT_BYTES, EmbeddingError, embed_batch
 from .qdrant import connect
+from .strategy import SearchStrategy, StrategyUnavailable
 from .vector_store import SearchStore, VectorPoint, VectorStoreError, check_collection
 
 TOP_K = 5
+# Only cosine scores from the current Mistral corpus use this floor.
+MIN_SCORE = 0.70
 
 
 def _effective_date(as_of: str | None, reference: str) -> str:
@@ -124,16 +127,57 @@ def dense_rankings(question: str, scope: SearchScope, groups: dict[str, dict[str
     return rankings, batch.prompt_tokens
 
 
+def rank_groups(question: str, scope: SearchScope, groups: dict[str, dict[str, VectorPoint]],
+                strategy: SearchStrategy, **transports) -> tuple[dict, int | None]:
+    """Rank only the authorized groups. Share one embedding across vector searches."""
+    remaining()
+    strategy = SearchStrategy(strategy)
+    if strategy == SearchStrategy.SEMANTIC:
+        return dense_rankings(question, scope, groups, TOP_K, **transports)
+
+    from . import hybrid_search, minilm
+
+    scorer = minilm.load_scorer() if strategy == SearchStrategy.HYBRID_RERANKED else None
+    dense, tokens = {}, None
+    if strategy != SearchStrategy.KEYWORD:
+        remaining()
+        dense, tokens = dense_rankings(question, scope, groups, hybrid_search.DEPTH, **transports)
+    rankings = {}
+    for name, allowed in groups.items():
+        remaining()
+        chunks = [scope.chunks[point.payload["chunk_id"]] for point in allowed.values()]
+        hits = hybrid_search.bm25(question, chunks)
+        if strategy != SearchStrategy.KEYWORD:
+            # A BM25 match can still qualify independently of its vector similarity.
+            vectors = [row for row in dense[name] if row["score"] >= MIN_SCORE]
+            hits = hybrid_search.fuse(vectors, hits)
+        if scorer is not None and hits:
+            remaining()
+            try:
+                hits = minilm.rerank(question, hits, scorer)
+            except TimeoutError:
+                raise
+            except Exception as exc:
+                raise StrategyUnavailable("Local reranking failed") from exc
+        remaining()
+        rankings[name] = hits[:TOP_K]
+    return rankings, tokens
+
+
 def run_variants(question: str, variants: dict[str, Filters], *, as_of: str | None = None,
                  live: bool = False, mistral_transport=None, qdrant_transport=None,
+                 strategy: SearchStrategy = SearchStrategy.SEMANTIC,
                  rewriter: query_rewrite.Rewriter | None = None) -> dict:
     """Share the dated scope and one query embedding across retrieval comparisons."""
     if rewriter is not None and len(variants) != 1:
         raise ValueError("Query rewriting requires a single filtered scope")
+    strategy = SearchStrategy(strategy)
+    remaining()
     scope = prepare_scope(question, as_of)
     report = {
         "mode": "live" if live else "preview", "as_of": scope.when, "scope_size": len(scope.points),
-        "model": scope.model, "limit": TOP_K, "requests_to_mistral": 0,
+        "model": None if strategy == SearchStrategy.KEYWORD else scope.model,
+        "strategy": strategy.value, "limit": TOP_K, "requests_to_mistral": 0,
         "prompt_tokens": None, "variants": {},
     }
     groups = {}
@@ -157,18 +201,19 @@ def run_variants(question: str, variants: dict[str, Filters], *, as_of: str | No
         if question is None:
             return report
 
-    remaining()
-    rankings, tokens = dense_rankings(question, scope, groups, TOP_K, mistral_transport=mistral_transport,
-                                     qdrant_transport=qdrant_transport)
-    report.update(requests_to_mistral=1, prompt_tokens=tokens)
+    rankings, tokens = rank_groups(question, scope, groups, strategy, mistral_transport=mistral_transport,
+                                  qdrant_transport=qdrant_transport)
+    if strategy != SearchStrategy.KEYWORD:
+        report.update(requests_to_mistral=1, prompt_tokens=tokens)
     for name, hits in rankings.items():
         report["variants"][name]["results"] = hits
     return report
 
 
 def run(question: str, *, as_of: str | None = None, live: bool = False, filters: Filters = Filters(),
+        strategy: SearchStrategy = SearchStrategy.SEMANTIC,
         mistral_transport=None, qdrant_transport=None, rewriter: query_rewrite.Rewriter | None = None) -> dict:
-    report = run_variants(question, {"search": filters}, as_of=as_of, live=live,
+    report = run_variants(question, {"search": filters}, as_of=as_of, live=live, strategy=strategy,
                           mistral_transport=mistral_transport, qdrant_transport=qdrant_transport, rewriter=rewriter)
     report.update(report.pop("variants")["search"])
     return report

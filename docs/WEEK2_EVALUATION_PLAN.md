@@ -621,6 +621,12 @@ Ran [F01–F12](../loan-user-agentic-python-service/evaluation/answer_holdout.js
 
 The target remained in the top five but fell on both probes. The change corrected the repeated clarification on these cases without a measured retrieval gain. Keep rewriting disabled by default. Check fresh examples before considering wider use.
 
+## W2.10.5 Backend verification
+
+**Windows · 2026-12-15.** The [FastAPI tests](../loan-user-agentic-python-service/tests/test_policy_chat.py) exercised the four choices through the existing policy tool. Simulated [search transports](../loan-user-agentic-python-service/tests/test_search.py) verified zero embedding and Qdrant calls for keyword search, and one embedding and one vector query for each vector-based lookup with eligible passages. They also covered archived versions, restricted passages, missing evidence, expired turns, incomplete vector results and reranker failure. Replays preserve the original choice. A conflicting choice returns HTTP 409.
+
+Two copied labels against the verified local corpus returned the expected LOAD-010 and SLA-009 citations using keyword search with no provider calls. A separate FastAPI check used the real local MiniLM scorer with a simulated vector response and chat answer. It produced one verified citation. These are functional checks. They do not establish a new Recall@5 or a winning strategy.
+
 ## W2.10.6 Search strategy comparison
 
 **Planned after [W2.10.5](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions).** Compare Semantic Search, Keyword Search, Hybrid Search and Hybrid + Reranking on the same questions. The [88.7% mean Recall@5](#retrieval-accuracy-on-unseen-wording) came from an earlier ranking experiment. Measure today's semantic baseline again on the comparison set.
@@ -631,6 +637,46 @@ The target remained in the top five but fell on both probes. The change correcte
 4. Report mean Recall@5 against the **90% target**, answer completeness, citation support, appropriate clarification and abstention, median and p95 latency, and available cost estimates per strategy. Show misses and regressions alongside gains. Keep semantic search as the default pending review of the trade-offs. Require zero unauthorized evidence disclosures, business writes or new proposals from policy questions.
 
 **Frontend demonstration.** Ask “What is the maximum workload for a senior loan officer?” once per mode. Expand **View retrieval details** and compare the first five passages, cited sources and time taken. Confirm earlier answers retain their original details after the dropdown changes. Ask “Is Brian on duty today?” as a control. A Spring-only answer should show no document retrieval. Capture synthetic screenshots and a four-row comparison for the Week 2 report.
+
+### 2026-12-15 pilot on 15 new questions
+
+**Scope.** Before running the comparison, freeze 15 answerable synthetic questions and 20 evidence labels against the 157 public training passages effective on 2026-12-13. Each question ran once per strategy with fresh IDs and a rotating order. The in-process FastAPI client exercised the structured chat endpoint with live Mistral, read-only Qdrant searches and local CPU reranking. All 60 requests reached the policy tool. The model was `mistral-small-latest` with answer prompt v2, dynamic routing off and query rewriting off.
+
+| Strategy | Mean Recall@5 | Answers returned | Complete answers | Supported citations | Median search | Median server | p95 server | Chat tokens | Embedding tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Semantic | 76.7% | 4/15 | 3/15 | 9/9 | 1.02 s | 2.03 s | 2.64 s | 18,378 | 378 |
+| Keyword | 76.7% | 8/15 | 7/15 | 15/16 | 0.54 s | 1.38 s | 2.00 s | 18,810 | 0 |
+| Hybrid | 73.3% | 7/15 | 6/15 | 12/13 | 1.03 s | 1.91 s | 2.77 s | 18,606 | 378 |
+| Hybrid with reranking | 86.7% | 10/15 | 7/15 | 25/27 | 1.77 s | 2.95 s | 3.23 s | 19,328 | 378 |
+
+**Scoring.** Average each question’s fraction of required passages found at ranks 1–5 using document, edition, section, page and text. An alternative passage can support a correct answer while missing the frozen label. A manual review counted an answer as complete when it addressed every requested part without a material error. Of 29 replies, 23 were complete, two partial, two off topic and two misleading. All 65 quotes matched retrieved sources. Four claims lacked adequate support in context, including a worked example’s date presented as a general deadline. Citation support was 93.8% against a 95% target.
+
+**Where answers were lost.** All labels were present in 39 requests, yet 18 of those produced no answer. Across all 31 withheld answers, 14 had no claims, five failed numeric validation, four had mismatched quotes, four used reserved reference text and four lacked a required policy. All strategies found the authority table and product checklist, then failed validation on those two questions. All missed the second document on the risk override. Investigate generation and validation on fixed passages separately from multi-document retrieval. Keep the safeguards and the semantic default in place.
+
+**Limits.** This pilot missed the 90% retrieval target. Timing includes first use and excludes the browser. With 15 samples, nearest-rank p95 is the slowest server response. The 56 chat calls, 45 embeddings and 45 vector searches used no retries. Local estimates cover chat only. All 300 top-five entries were in scope. There were no Spring calls, pending proposals or database writes. The local HTML comparison and CSV stay under the ignored service `var/` directory.
+
+**Separate offline controls.** All four modes requested clarification before search for an ambiguous question. Keyword search withheld an unknown policy before generation. A simulated empty response for an undocumented rate produced no answer. Two automated checks verified historical edition filtering and a Spring-only user count with simulated services. Live historical questions, missing-fact behavior, wider routing accuracy and frontend timing remain open for W2.10.6.
+
+### Fixed passages for v6
+
+**2026-12-15 · Protocol.** Freeze the reranked pilot results for the 11 questions with every label present (01, 02, 05, 07, 08, 09, 11–15) plus 06, which an alternative passage answered. Reconstruct each ordered top five from verified local IDs in the same dated scope. Keep the original questions, model and token budget. The v2 baseline for these 12 requests was seven complete, one misleading and four withheld. Check the three shared failures (07, 09 and 13) and the short lookup (01), report regressions, and inspect claim support separately. This measures answer generation on a selected development set. It cannot establish a new Recall@5. A separately authorized live run is limited to one chat call per question with no retries or new searches.
+
+**Live comparison · 2026-12-15.** Rejoined the saved IDs to the 2026-12-13 training scope. All 60 passage slots fit the original budget. An offline preview checked the ordered evidence and recorded the exact prompt hashes. One Mistral Small call per case used those inputs. There were no retries, new embeddings, searches, Spring calls or database writes. The v2 values below come from the original pilot.
+
+| Measure | v2 | v6 |
+| --- | ---: | ---: |
+| Complete answers | 7/12 | 9/12 |
+| Misleading answers | 1 | 1 |
+| Withheld answers | 4 | 2 |
+| Quotes matched to local evidence | 21/21 | 20/20 |
+| Supported claim and citation pairs after review | 19/21 | 18/20 |
+| Chat tokens | 16,360 | 22,788 |
+
+**Gains.** The short workload lookup (01) and authority comparison (09) now returned complete answers. At the exact confirmation boundary (08), v6 omitted the example clock time that had made the earlier reply misleading. Cases 02, 05, 06, 11, 12 and 15 stayed complete.
+
+**Misses.** Case 07 reached the right conclusion for the wrong reason. Four minutes is inside the window. An intervening message prevents confirmation. One citation failed to justify the timing explanation and the other example did not establish the full rule. Case 13 still failed the inline reference check. Case 14 regressed from a complete answer to a numeric rejection. The recorded failure code does not identify which value failed.
+
+**Decision.** Retain v6 as an experiment. The correct answer count improved, but citation support remained below 95% and chat tokens rose 39.3%. The sample uses previously reviewed questions with a single observation per version. It does not measure routing, search, browser latency or generalization. See the [local setup](../loan-user-agentic-python-service/README.md#field-and-paragraph-selection).
 
 ## Compare one variable at a time
 

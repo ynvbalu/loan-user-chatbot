@@ -71,7 +71,8 @@ class ReadRouterTests(unittest.TestCase):
         self.assertEqual(result["status"], "SUCCESS")
         self.assertEqual(result["tool_used"], "search_loan_policies")
         self.assertEqual(result["data"]["citations"][0]["document_id"], "TEST-001")
-        self.search.assert_called_once_with(question, live=True, prompt_version="v2", rewrite_query=False)
+        self.search.assert_called_once_with(question, live=True, prompt_version="v2", rewrite_query=False,
+                                            strategy="semantic")
         self.assertEqual(self.send(question, request_id=key)["message"], result["message"])
         self.pick.assert_called_once()
         self.http.get.assert_not_called()
@@ -84,6 +85,16 @@ class ReadRouterTests(unittest.TestCase):
         menu = {schema["function"]["name"] for schema in self.pick.call_args.kwargs["tools"]}
         self.assertEqual(menu, {"search_loan_policies", "get_user_count", "check_user_ooo",
                                 "check_user_loans", "check_transfer_eligibility", "clarify"})
+
+    def test_search_strategy_cannot_redirect_a_spring_lookup(self):
+        self.pick.return_value = decision("get_user_count")
+        self.http.get.return_value = record(4)
+        with patch.object(settings, "RAG_SEARCH_STRATEGIES", {"semantic", "hybrid_reranked"}):
+            result = self.send("How many users?", search_strategy="hybrid_reranked")
+        self.assertEqual(result["tool_used"], "get_user_count")
+        self.assertEqual(result["data"]["user_count"], 4)
+        self.http.get.assert_called_once()
+        self.search.assert_not_called()
 
     def test_business_reads_are_terminal_without_write_schemas_or_record_history(self):
         for text, choice, data, field, expected in (

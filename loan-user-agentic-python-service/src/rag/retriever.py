@@ -15,16 +15,16 @@ from . import query_rewrite, search
 from .chat import AnswerError, client as _client, valid_completion
 from .chunking import ChunkingError
 from .citations import abstain, locate, numbered_lines, resolve, routing_lookup
-from .evidence import prepare as prepare_evidence
+from .evidence import choices, prepare as prepare_evidence
 from .ingestion import IngestionError
 from .metadata_filters import Filters, add_arguments, from_args
 from .mistral_embeddings import EmbeddingError
+from .strategy import SearchStrategy
 from .vector_store import VectorStoreError
 
 PROMPT_VERSION = "v2"
-ANSWER_VERSIONS = ("v2", "v3", "v4", "v5")
-# Provisional for the current Mistral corpus. Similarity alone cannot establish support.
-MIN_SCORE = 0.70
+ANSWER_VERSIONS = ("v2", "v3", "v4", "v5", "v6")
+MIN_SCORE = search.MIN_SCORE
 _DOCUMENT = r"\b[A-Z]+(?:-[A-Z]+)*-\d{3}\b"
 _REQUIRED = re.compile(
     rf"\b(?:must (?:satisfy|comply with|follow)|requires?|subject to|governed by)\s+({_DOCUMENT})",
@@ -37,7 +37,11 @@ _BEFORE_REVISION = re.compile(
 
 
 def _generate(question: str, report: dict, version: str, model, budget) -> dict:
-    candidates = [hit for hit in report["results"] if hit["score"] >= MIN_SCORE]
+    candidates = report["results"]
+    # Hybrid search filters its vector candidates before fusion. Lexical and
+    # fused ranks have no cosine score and still require the same cited evidence.
+    if report.get("strategy", SearchStrategy.SEMANTIC) == SearchStrategy.SEMANTIC:
+        candidates = [hit for hit in candidates if hit["score"] >= MIN_SCORE]
     return _answer_from_passages(question, report["as_of"], candidates, version, model, budget)
 
 
@@ -72,13 +76,16 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     rows = []
     use_lines = version in ("v4", "v5")
     contexts = {} if version == "v5" else None
+    selections = {} if version == "v6" else None
     instructions = SystemMessage(content=load_rag_prompt(version).format(as_of=as_of))
     for label, hit in available.items():
         row = {"source": label, **{key: hit[key] for key in (
             "document_id", "title", "version", "effective_from", "effective_until",
             "section", "heading",
         )}}
-        if contexts is not None:
+        if selections is not None:
+            row["blocks"], offered = choices(label, hit)
+        elif contexts is not None:
             row["blocks"], context = prepare_evidence(hit)
         elif use_lines:
             row["lines"] = numbered_lines(hit["text"])
@@ -93,6 +100,8 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
             break
         messages = candidate
         evidence[label] = hit
+        if selections is not None:
+            selections.update(offered)
         if contexts is not None:
             contexts[label] = context
         rows.append(row)
@@ -119,7 +128,7 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     if not valid_completion(reply):
         result = abstain("invalid_response")
     else:
-        result = resolve(reply.content, evidence, use_lines=use_lines, contexts=contexts)
+        result = resolve(reply.content, evidence, use_lines=use_lines, contexts=contexts, selections=selections)
         # Only the legacy prompts use empty claims for the verified contact fallback.
         if direct_quote and result.get("failure_detail") == "empty_claims" and len(evidence) == len(available):
             result = direct_quote
@@ -133,13 +142,14 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
 
 
 def run(question: str, *, as_of: str | None = None, live: bool = False, filters: Filters = Filters(),
-        prompt_version: str | None = None, rewrite_query: bool = False) -> dict:
+        prompt_version: str | None = None, rewrite_query: bool = False,
+        strategy: SearchStrategy = SearchStrategy.SEMANTIC) -> dict:
     """Keep previews offline. Optional filter extraction precedes answer generation."""
     version = PROMPT_VERSION if prompt_version is None else prompt_version
     load_rag_prompt(version)  # Validate and cache the template before any paid retrieval.
     model, budget = _client() if live else (None, None)
     options = {"rewriter": query_rewrite.bind(model, budget)} if rewrite_query else {}
-    retrieved = search.run(question, as_of=as_of, live=live, filters=filters, **options)
+    retrieved = search.run(question, as_of=as_of, live=live, filters=filters, strategy=strategy, **options)
     # Keep the question, raw completions and full search payload out of the report.
     report = {
         "status": "preview", "as_of": retrieved["as_of"], "eligible": retrieved["eligible"],
