@@ -20,6 +20,9 @@ from .skills import SkillError, discover_skills, select_skills
 from .tools import (transfer_loan, get_user_count, check_user_ooo, check_user_loans,
                     is_change_command, set_user_ooo, llm)
 
+_USER_FOLLOWUP = re.compile(r"(?:what about|how about|and)(?: (?P<target>[\w.-]+?))?[?!.]?", re.I)
+_LEGACY_QUANTITY = re.compile(r"how many(?: [\w.-]+)?[?!.]?", re.I)
+
 
 def _parse_reply(message):
     # Streamed replies store parsed calls on AIMessage.tool_calls.
@@ -131,11 +134,14 @@ def create_agent():
                 return AgentAction(tool=search_loan_policies.name,
                                    tool_input={"input_str": text, "copied": True}, log="")
         history = data.get("chat_history", [])
-        followup = re.fullmatch(
-            r"(?:what about|how about|and|how many)(?: ([\w.-]+?))?[?!.]?", text.strip(), re.I
-        ) if not selected and len(history) >= 2 else None
-        if followup and not choose_read:
-            return pipeline(select_skills(catalog, history[-2].content), read_only=True)
+        followup = None
+        if not selected and len(history) >= 2:
+            question = text.strip()
+            followup = _USER_FOLLOWUP.fullmatch(question)
+            # Only the legacy planner inherits a skill for quantity questions.
+            # The dynamic router needs the whole question to choose what to count.
+            if not choose_read and (followup or _LEGACY_QUANTITY.fullmatch(question)):
+                return pipeline(select_skills(catalog, history[-2].content), read_only=True)
         if choose_read and (policy_match or not is_change_command(text)):
             # Policy results already return directly. Finish a business read with
             # its validated observation instead of planning a second tool call.
@@ -143,7 +149,7 @@ def create_agent():
                 _, observation = data["intermediate_steps"][-1]
                 return AgentFinish(return_values={"output": observation}, log="")
             if followup and not policy_match:
-                return choose_read(text, followup_target=followup[1] or "")
+                return choose_read(text, followup_target=followup["target"] or "")
             return choose_read(text)
         return pipeline(selected, read_only=False)
 

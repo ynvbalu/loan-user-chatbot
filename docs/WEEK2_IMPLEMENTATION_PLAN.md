@@ -102,6 +102,8 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 
 ## W2.10.4 Dynamic tool selection
 
+**PR #39 count questions.** In `src/core/agent.py`, separate named continuations from standalone counts when dynamic routing is enabled. In `tests/test_read_router.py`, ask for the user count after two availability checks and twice in a fresh session. Each new count request must reach the model router once and use a fresh Spring count with no username extraction when the router selects `get_user_count`. Preserve the default planner and request replay.
+
 **PR #39 review checks.** Bind eligibility roles to the original question in `policy_tool.py`. Swapped, indirect, incomplete or conflicting selections must ask for clarification before any policy search or Spring request. In `memory.py`, `routes.py` and `agent.py`, retain only the successful user lookup type for a direct follow-up. Verify fresh reads for a new name, isolation, replay and expiry after intervening turns with simulated services.
 
 **Available for local evaluation.** [Enable model routing](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection) separately from rewriting. The [first live selection trial](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks) matched 9/12 decisions. Keep the default unchanged. R02, R10 and R11 are now regression cases.

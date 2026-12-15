@@ -50,6 +50,7 @@ Each eligible question can add one paid selection call to the configured chat pr
 | How full may a senior officer's queue get before new files must be declined? | Search policy documents and show verified sources when supported. |
 | Is Brian on duty today? | Check availability in Spring. |
 | What about Linda? (immediately after Brian) | Look up Linda's availability using a fresh Spring request. |
+| How many users? (after Linda, then send it again as a new message) | Each message gets a new routing decision. Expect `get_user_count` and the current Spring total in `data.user_count`. |
 | Any files sitting with Alex right now? | Check Alex's current loan count in Spring. |
 | Given today's records, is Alex eligible to hand his cases over to Linda? | Explain the training rule and report live checks separately. No proposal or transfer. |
 

@@ -4,6 +4,8 @@ Status as of 2026-12-14. **Adopted** describes current practice or an agreed dir
 
 ## D29 · Let the model select a read-only tool
 
+**Count questions · 2026-12-14.** The phrase “how many” can introduce a new topic. Dynamic routing sends the full question for selection. Only a named continuation such as “And Linda?” can inherit the previous user lookup. This avoids treating the thing being counted as a username. The default planner retains its existing handling of “How many?” after a loan lookup.
+
 **PR #39 refinement · 2026-12-14.** Matching names alone allowed reversed handoffs. Require agreement with the source and destination expressed in one unambiguous question. Unsupported forms may need a rephrase. A successful user lookup can supply its tool name to one short follow-up because the original wording may have no matching skill. Validate the new username, check the enabled menu again and fetch current records. Keep write permissions, policy evidence and prior observations out of this state.
 
 **Adopted for opt-in evaluation · 2026-12-14.** [W2.10.4](WEEK2_IMPLEMENTATION_PLAN.md#w2104-dynamic-tool-selection) gives the model a constrained read menu. The application dispatches only validated choices and owns all authorization. A mistaken choice can still produce an irrelevant lookup. Keep the feature off by default while measuring routing independently of retrieval and generation.

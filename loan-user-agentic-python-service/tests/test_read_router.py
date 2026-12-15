@@ -143,6 +143,38 @@ class ReadRouterTests(unittest.TestCase):
         self.search.assert_not_called()
         self.assertIsNone(memory.conversation(self.session).pending)
 
+    def assert_fresh_user_count(self, count):
+        self.pick.reset_mock()
+        self.extract.reset_mock()
+        self.http.get.reset_mock()
+        self.pick.return_value = decision("get_user_count")
+        self.http.get.return_value = record(count)
+        question = "How many users?"
+        result = self.send(question, request_id=str(uuid4()))
+        self.pick.assert_called_once()
+        self.assertEqual(self.pick.call_args.args[0][1].content, question)
+        self.extract.assert_not_called()
+        self.http.get.assert_called_once()
+        self.assertEqual(self.http.get.call_args.args[0], settings.BASE_API_URL + "/api/users/count")
+        self.assertEqual(result["tool_used"], "get_user_count")
+        self.assertEqual(result["data"], {"user_count": count})
+        self.search.assert_not_called()
+
+    def test_user_count_after_named_followup_returns_to_router(self):
+        self.pick.return_value = decision("check_user_ooo")
+        self.http.get.return_value = record({"oooStatus": False})
+        for question, name in (("Is Brian on duty today?", "brian"), ("What about Linda?", "linda")):
+            self.extract.return_value = AIMessage(content=json.dumps({"username": name}))
+            result = self.send(question)
+            self.assertEqual(result["tool_used"], "check_user_ooo")
+            self.assertEqual(result["data"]["username"], name)
+        self.pick.assert_called_once()
+        self.assert_fresh_user_count(4)
+
+    def test_repeated_user_count_requests_fetch_fresh_counts(self):
+        self.assert_fresh_user_count(4)
+        self.assert_fresh_user_count(5)
+
     def test_short_followup_uses_latest_lookup_even_after_replaying_older_reply(self):
         self.pick.side_effect = [decision("check_user_ooo"), decision("check_user_loans")]
         self.extract.side_effect = [AIMessage(content=json.dumps({"username": name}))

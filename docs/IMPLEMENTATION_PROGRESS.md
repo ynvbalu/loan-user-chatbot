@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-14 · W2.10.4 standalone counts after a follow-up
+
+The two new [FastAPI regressions](../loan-user-agentic-python-service/tests/test_read_router.py) failed on `462ec74`. The follow-up matcher skipped selection for “How many users?” after an availability lookup or another count. Dynamic routing now receives the full count question. “What about Linda?” still reuses the previous user lookup, and the default planner still understands “How many?” after a loan question.
+
+**Windows verification.** All 385 Python tests passed with each simulated provider and external connections blocked. Across both [count sequences](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks), each fresh count reached the router once, fetched the Spring total once and skipped username extraction. The repeated count returned four then five as the simulated records changed. All 27 offline Playwright scenarios passed with the default workflow. Skipped standalone Java and frontend checks and live provider calls. Actual tool selection still depends on the configured model.
+
+**Manual check.** Follow the [Brian and Linda example](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection), then send “How many users?” twice as separate messages. Check both structured responses for `get_user_count` and `data.user_count`.
+
 ## 2026-12-14 · W2.10.4 PR #39 review fixes
 
 Reproduced both findings on `3b16d91` with simulated FastAPI requests. Each reversed, indirect or conflicting handoff caused one policy search and three Spring reads. The R04 follow-up offered only a staff count. After the fix all three invalid handoffs returned `NEEDS_INPUT` with zero lookups. The Brian and Linda turns each used `check_user_ooo` and fetched distinct records.

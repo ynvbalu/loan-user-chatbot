@@ -174,6 +174,10 @@ class SkillBehaviorTest(unittest.TestCase):
                 "chat_history": [HumanMessage(content="Is Alex available?"), AIMessage(content="Yes")],
             })
             await executor.ainvoke({
+                "input": "How many?",
+                "chat_history": [HumanMessage(content="Does Alex have loans?"), AIMessage(content="Yes")],
+            })
+            await executor.ainvoke({
                 "input": "How many loans does he have?",
                 "reference_username": "alex",
                 "chat_history": [HumanMessage(content="Is Alex available?"), AIMessage(content="Yes")],
@@ -188,6 +192,7 @@ class SkillBehaviorTest(unittest.TestCase):
             ),
             "How many loans does he have?": ("# Loan analysis", {"check_user_loans"}),
             "What about Linda?": ("# OOO management", {"check_user_ooo"}),
+            "How many?": ("# Loan analysis", {"check_user_loans"}),
             "Count users": ("", set()),
         }
         for question, (header, names) in expected.items():
