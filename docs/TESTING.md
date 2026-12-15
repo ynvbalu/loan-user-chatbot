@@ -26,6 +26,12 @@ npm.cmd --prefix e2e run report
 
 If Edge is unavailable, set `$env:E2E_BROWSER = 'chrome'` for installed Chrome. Use one worker and one run at a time because scenarios share the disposable seed data. A new browser context isolates each conversation. Each run replaces the previous report.
 
+## Chatbot search dropdown
+
+The offline suite keeps policy search disabled on the test server. The selector scenarios simulate the list of choices and structured policy replies in the browser. They check the keyboard, separate tabs, New Chat, narrow screens, retry identity, unavailable choices and older services. The Python policy-chat tests exercise the actual FastAPI configuration and search dispatch using simulated dependencies.
+
+For a manual comparison with a configured training library, follow the [dropdown setup](../loan-user-agentic-python-service/README.md#chatbot-search-dropdown). Only send synthetic questions. Changing the dropdown alone must never submit a message.
+
 ## What runs
 
 | Component | Loopback port | Behavior |

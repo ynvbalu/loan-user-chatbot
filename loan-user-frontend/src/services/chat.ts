@@ -18,6 +18,33 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+export const strategyLabels = {
+  semantic: 'Semantic Search',
+  keyword: 'Keyword Search',
+  hybrid: 'Hybrid Search',
+  hybrid_reranked: 'Hybrid + Reranking',
+} as const;
+
+export type SearchStrategy = keyof typeof strategyLabels;
+
+export interface SearchOptions {
+  default: SearchStrategy;
+  strategies: SearchStrategy[];
+}
+
+function isStrategy(value: unknown): value is SearchStrategy {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(strategyLabels, value);
+}
+
+export function readSearchOptions(value: unknown): SearchOptions | undefined {
+  if (!isRecord(value) || !isStrategy(value.default)) return;
+  const { strategies } = value;
+  if (!Array.isArray(strategies) || strategies.length < 2 ||
+      strategies.length > Object.keys(strategyLabels).length || !strategies.every(isStrategy) ||
+      new Set(strategies).size !== strategies.length || !strategies.includes(value.default)) return;
+  return { default: value.default, strategies };
+}
+
 // Treat both the HTTP response and the tab's saved history as untrusted.
 // Keep only display fields and never renumber a partial set of citations.
 export function readCitations(value: unknown): PolicyCitation[] | undefined {

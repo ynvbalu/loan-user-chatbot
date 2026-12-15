@@ -275,6 +275,123 @@ const policyReply = {
   },
 };
 
+const strategiesUrl = '**/api/v1/policy/search-strategies';
+const strategyOptions = { default: 'semantic', strategies: ['semantic', 'keyword', 'hybrid', 'hybrid_reranked'] };
+const strategyPicker = (page: Page) => page.getByRole('combobox', { name: 'Search strategy' });
+
+test('policy search uses the keyboard choice per submission and resets in a new chat', async ({ page, context }) => {
+  await context.route(strategiesUrl, route => route.fulfill({ json: strategyOptions }));
+  const sent: string[] = [];
+  await page.route('**/api/v1/process/structured', async route => {
+    sent.push(route.request().postDataJSON().search_strategy);
+    await route.fulfill({ json: policyReply });
+  });
+  await openChat(page);
+  const picker = strategyPicker(page);
+  await expect(picker).toHaveValue('semantic');
+  await expect(picker.locator('option')).toHaveText([
+    'Semantic Search', 'Keyword Search', 'Hybrid Search', 'Hybrid + Reranking',
+  ]);
+  await expect(page.getByText('Applies to document questions only.')).toBeVisible();
+  await picker.press('ArrowDown');
+  await expect(picker).toHaveValue('keyword');
+  expect(sent).toEqual([]);
+  await ask(page, 'What are the transfer rules?', /Check the owner first/);
+  await picker.press('End');
+  await expect(picker).toHaveValue('hybrid_reranked');
+  await expect(page.getByRole('region', { name: 'Policy sources' })).toHaveCount(1);
+  expect(sent).toEqual(['keyword']);
+  await ask(page, 'What are the transfer rules?', /Check the owner first/);
+  expect(sent).toEqual(['keyword', 'hybrid_reranked']);
+  const other = await context.newPage();
+  await openChat(other);
+  await expect(strategyPicker(other)).toHaveValue('semantic');
+  await other.close();
+  await expect(picker).toHaveValue('hybrid_reranked');
+  await page.getByRole('button', { name: 'New Chat' }).click();
+  await expect(picker).toHaveValue('semantic');
+  await expect(page.getByLabel('Chat history').locator('pre')).toHaveCount(0);
+  expect(sent).toHaveLength(2);
+});
+
+test('retry preserves the original strategy and ID even after changing the dropdown', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.route(strategiesUrl, route => route.fulfill({
+    json: { default: 'semantic', strategies: ['semantic', 'hybrid'] },
+  }));
+  const sent: { search_strategy: string; request_id: string }[] = [];
+  await page.route('**/api/v1/process/structured', async route => {
+    sent.push(route.request().postDataJSON());
+    if (sent.length === 1) return route.abort();
+    await route.fulfill({ json: policyReply });
+  });
+  await openChat(page);
+  const picker = strategyPicker(page);
+  await expect(picker.locator('option')).toHaveText(['Semantic Search', 'Hybrid Search']);
+  await picker.selectOption('hybrid');
+  await ask(page, 'What are the transfer rules?', /Check the current records/);
+  await picker.selectOption('semantic');
+  await page.getByRole('button', { name: 'Retry last message' }).click();
+  await expect(page.getByLabel('Chat history').locator('pre').last()).toContainText('Reply to your earlier request');
+  expect(sent[0].search_strategy).toBe('hybrid');
+  expect(sent[1].request_id === sent[0].request_id).toBe(true);
+  expect(sent[1].search_strategy).toBe('hybrid');
+  await ask(page, 'What are the transfer rules?', /Check the owner first/);
+  expect(sent[2].request_id !== sent[0].request_id).toBe(true);
+  expect(sent[2].search_strategy).toBe('semantic');
+  const chat = page.getByLabel('Chatbot window');
+  expect(await chat.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+});
+
+test('disabled or unusable policy options keep the original request format', async ({ page }) => {
+  const responses = [
+    { json: { default: null, strategies: [] } },
+    { json: { default: 'semantic', strategies: ['semantic'] } },
+    { json: { default: 'semantic', strategies: ['semantic', 'semantic'] } },
+    { json: { default: 'semantic', strategies: ['semantic', 'toString'] } },
+    { json: { default: 'keyword', strategies: ['semantic', 'hybrid'] } },
+    { status: 404, body: 'Not found' },
+  ];
+  let loaded = 0;
+  const sent: boolean[] = [];
+  await page.route(strategiesUrl, route => route.fulfill(responses[loaded++]));
+  await page.route('**/api/v1/process/structured', async route => {
+    sent.push('search_strategy' in route.request().postDataJSON());
+    await route.fulfill({ json: { message: 'There are 4 users.' } });
+  });
+  for (let i = 0; i < responses.length; i++) {
+    const ready = page.waitForResponse(strategiesUrl);
+    if (!i) await openChat(page);
+    else await page.getByRole('button', { name: 'Open chatbot' }).click();
+    await (await ready).finished();
+    await ask(page, 'Count users', /There are 4 users/);
+    await expect(strategyPicker(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close chatbot' }).click();
+  }
+  expect(sent).toEqual(responses.map(() => false));
+});
+
+test('a disabled selection refreshes available choices without resending the question', async ({ page }) => {
+  let loads = 0;
+  await page.route(strategiesUrl, route => route.fulfill({
+    json: ++loads === 1 ? strategyOptions : { default: 'semantic', strategies: ['semantic', 'keyword'] },
+  }));
+  let attempts = 0;
+  await page.route('**/api/v1/process/structured', async route => {
+    attempts++;
+    await route.fulfill({ status: 422, json: { detail: 'This policy search strategy is disabled.' } });
+  });
+  await openChat(page);
+  await strategyPicker(page).selectOption('hybrid');
+  await page.getByPlaceholder(/Type your message/).fill('What are the transfer rules?');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText(/strategy is no longer available/)).toBeVisible();
+  await expect(strategyPicker(page).locator('option')).toHaveText(['Semantic Search', 'Keyword Search']);
+  await expect(strategyPicker(page)).toHaveValue('semantic');
+  await expect(page.getByRole('button', { name: 'Retry last message' })).toHaveCount(0);
+  expect(attempts).toBe(1);
+});
+
 test('policy sources expand by keyboard, survive reload and clear with New Chat', async ({ page }) => {
   await openChat(page);
   const requests: string[] = [];

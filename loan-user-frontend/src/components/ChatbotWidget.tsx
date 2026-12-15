@@ -21,7 +21,10 @@ import { useDispatch } from 'react-redux';
 import { silentFetchLoans } from '../store/slices/loanSlice';
 import { silentFetchUsers } from '../store/slices/userSlice';
 import { chatApiUrl as API_URL, metricsApi } from '../services/metrics';
-import { chatReply, readCitations, type ChatMessage } from '../services/chat';
+import {
+  chatReply, readCitations, readSearchOptions, strategyLabels,
+  type ChatMessage, type SearchOptions, type SearchStrategy,
+} from '../services/chat';
 import PolicySources from './PolicySources';
 import { AppDispatch } from '../store';
 
@@ -62,6 +65,7 @@ interface Submission {
   id: string;
   text: string;
   created: number;
+  strategy?: SearchStrategy;
 }
 
 const CHAT_KEY = 'loan-chat-v1';
@@ -93,6 +97,9 @@ const ChatbotWidget: React.FC = () => {
   const [sessionId, setSessionId] = useState<string>(initial.id);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>(initial.messages);
   const [retry, setRetry] = useState<Submission | null>(null);
+  const [options, setOptions] = useState<SearchOptions>();
+  const [choice, setChoice] = useState<SearchStrategy>();
+  const strategy = options && (choice ?? options.default);
   const sending = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +107,29 @@ const ChatbotWidget: React.FC = () => {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const dispatch = useDispatch<AppDispatch>();
+
+  useEffect(() => {
+    if (!open || options) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    async function loadOptions() {
+      try {
+        const response = await fetch(`${API_URL}/policy/search-strategies`, { signal: controller.signal });
+        if (!response.ok) return;
+        const available = readSearchOptions(await response.json());
+        if (available && !controller.signal.aborted) setOptions(available);
+      } catch {
+        // The optional selector must never block chat on an older or unavailable service.
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+    void loadOptions();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [open, options]);
 
   useEffect(() => {
     if (open && chatEndRef.current) {
@@ -151,6 +181,7 @@ const ChatbotWidget: React.FC = () => {
 
   const handleNewChat = async () => {
     setRetry(null);
+    setChoice(undefined);
     setSessionId(crypto.randomUUID());
     setChatHistory([]);
     setInputText('');
@@ -176,7 +207,7 @@ const ChatbotWidget: React.FC = () => {
       setError('Retry expired. Check current records before making a new request.');
       return;
     }
-    const submission = previous ?? { id: crypto.randomUUID(), text: inputText, created: Date.now() };
+    const submission = previous ?? { id: crypto.randomUUID(), text: inputText, created: Date.now(), strategy };
     sending.current = true;
     setRetry(null);
     if (!previous) {
@@ -192,8 +223,18 @@ const ChatbotWidget: React.FC = () => {
           'Content-Type': 'application/json',
           accept: 'application/json',
         },
-        body: JSON.stringify({ text: submission.text, session_id: sessionId, request_id: submission.id }),
+        body: JSON.stringify({
+          text: submission.text, session_id: sessionId, request_id: submission.id,
+          search_strategy: submission.strategy,
+        }),
       });
+      if (response.status === 422 && submission.strategy &&
+          (await response.json()).detail === 'This policy search strategy is disabled.') {
+        setChoice(undefined);
+        setOptions(undefined);
+        setError('That search strategy is no longer available. Check the choices and send a new message.');
+        return;
+      }
       if (response.status === 409) {
         setError('This request ID is already in use. Check records before sending a new message.');
         return;
@@ -350,6 +391,26 @@ const ChatbotWidget: React.FC = () => {
             <div ref={chatEndRef} />
           </Box>
           <Divider />
+          {options && (
+            <Box sx={{ px: 1.5, pt: 1.5 }}>
+              <TextField
+                id="chat-search-strategy"
+                label="Search strategy"
+                select
+                fullWidth
+                size="small"
+                value={strategy}
+                onChange={event => setChoice(options.strategies.find(item => item === event.target.value))}
+                slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+                helperText="Applies to document questions only."
+                disabled={loading}
+              >
+                {options.strategies.map(item => (
+                  <option key={item} value={item}>{strategyLabels[item]}</option>
+                ))}
+              </TextField>
+            </Box>
+          )}
           <Box sx={{ display: 'flex', alignItems: 'center', p: 1.5, gap: 1 }}>
             <TextField
               value={inputText}

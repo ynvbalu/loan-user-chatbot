@@ -100,8 +100,8 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.10.2 · Structured evidence | [Evidence preparation and citations](#w2102-structured-evidence) | Show each supported row under its original headers and retain the conditions of a rule. |
 | W2.10.3 · Query rewriting | [Expand search terms](#w2103-query-rewriting) | Use eligible headings for incomplete phrasing, retain the question and clarify an ambiguous topic before search. |
 | W2.10.4 · Dynamic tool selection | [Read-only routing](#w2104-dynamic-tool-selection) | Measure how often unseen questions reach the correct read-only tool and preserve transaction safeguards. |
-| W2.10.5 · Local backend | [Policy search strategies](#w2105-search-strategies-for-policy-questions) | Run one selected strategy per policy lookup with the same access, date and citation checks. See the [API checks](WEEK2_EVALUATION_PLAN.md#w2105-backend-verification). |
-| W2.10.5.1 · Planned | [Chatbot dropdown](#w21051-chatbot-dropdown) | Choose an enabled strategy for the next message. Preserve the choice on retry. |
+| W2.10.5 · [PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41) | [Policy search strategies](#w2105-search-strategies-for-policy-questions) | Run one selected strategy per policy lookup with the same access, date and citation checks. See the [API checks](WEEK2_EVALUATION_PLAN.md#w2105-backend-verification). |
+| W2.10.5.1 · Verified locally | [Chatbot dropdown](#w21051-chatbot-dropdown) | Choose an enabled strategy for the next message. Preserve the choice on retry. |
 | W2.10.5.2 · Planned | [View retrieval details](#w21052-view-retrieval-details) | Inspect the actual search, ranked evidence and timings for a specific reply. |
 | W2.10.6 · Planned | [Final evaluation](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) | Compare the four strategies on identical questions. Report retrieval, routing, answer quality, latency and cost separately. |
 | W2.11 · Proposed | Submission | Prepare evaluation, demo, documentation and a reviewed milestone release. |
@@ -139,6 +139,10 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 **Result.** The [12-case check](WEEK2_EVALUATION_PLAN.md#fixed-passages-for-v6) improved complete answers from seven to nine. A timing explanation was misleading, a two-document answer regressed and the checklist still failed validation. Keep v6 optional and retain these cases for regression checks.
 
 ### W2.10.5.1 Chatbot dropdown
+
+**Local result.** The [opt-in selector](../loan-user-agentic-python-service/README.md#chatbot-search-dropdown) passed the [Windows checks](IMPLEMENTATION_PROGRESS.md#2026-12-15--w21051-chatbot-search-dropdown). Each tab starts with the advertised default. A disabled strategy response refreshes the choices without automatically resending the message.
+
+**Scope and acceptance · 2026-12-15.** Start from [PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41) at `f3f3d48`. Add an opt-in `RAG_SEARCH_SELECTOR_ENABLED` in Python settings. Check the read-only `GET /api/v1/policy/search-strategies` contract in `tests/test_policy_chat.py`. Validate the response in the frontend chat service. Show the dropdown only for at least two usable choices. For disabled, missing, malformed or unavailable configuration, omit the optional field and keep chat usable. No discovery request may start a search or a model call.
 
 In `loan-user-frontend/src/components/ChatbotWidget.tsx`, place a labeled **Search strategy** dropdown above the input when policy search and the selector are enabled. Have `src/api/routes.py` expose the enabled choices and default without credentials or connection details. If the list is unavailable, hide the control and send the existing request format. Explain that the setting affects document questions only.
 

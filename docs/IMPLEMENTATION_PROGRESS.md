@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-15 · W2.10.5.1 chatbot search dropdown
+
+**Change.** [PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41) contains the backend strategies and optional v6 answers. The dependent branch `feature/week2-chat-search-selector` adds a [default-off dropdown](../loan-user-agentic-python-service/README.md#chatbot-search-dropdown). FastAPI returns the enabled names and default. The widget captures the choice with the submission, keeps it on retry and resets on New Chat. It omits the field when discovery is unusable. No search, approval or prompt defaults changed.
+
+**Windows checks.** All 408 Python tests passed with each simulated provider. An isolated FastAPI check loaded the four choices from environment settings and handled an ambiguous question in each mode without calling a model, search or Spring. Frontend lint and build passed with a Vite bundle-size warning. All 31 offline Chrome tests passed. The four new scenarios simulated configuration and chat responses for keyboard selection, separate tabs, retries on a narrow screen, inactive or invalid configuration and a disabled choice. Whitespace checks passed.
+
+**Limits and manual check.** No paid calls, live retrieval or standalone Java tests for this UI change. Follow the [setup steps](../loan-user-agentic-python-service/README.md#chatbot-search-dropdown) to enable two or more choices. Send the same synthetic question twice and compare the submitted strategies. Displaying the actual ranked passages and timings remains W2.10.5.2.
+
 ## 2026-12-15 · Optional field and paragraph selection
 
 **Change.** [v6](../loan-user-agentic-python-service/README.md#field-and-paragraph-selection) assigns a temporary ID to each selectable field or paragraph within a turn. The model returns an ID with each claim. Python checks the selected support and resolves the public citation locally. No new model call, question-specific matching or search change. Policy chat still defaults to v2.

@@ -12,7 +12,7 @@ from src.config import settings
 from src.rag.strategy import SearchStrategy
 from src.config.settings import LLM_MODEL, LLM_PROVIDER, PROMPT_VERSION, TURN_TIMEOUT_SECONDS
 from src.core import backend_client as backend
-from src.core.models import ChatResponse, ChatStatus, RequestMetrics, StructuredChatResponse, UserInput
+from src.core.models import ChatResponse, ChatStatus, PolicySearchOptions, RequestMetrics, StructuredChatResponse, UserInput
 from src.core.token_usage import measure_tool, track_usage
 from src.core.context import ContextLimitExceeded
 from src.core.memory import (
@@ -30,6 +30,19 @@ UNCERTAIN = ("The change may have completed. Check current loan assignments or "
 
 # Create agent instance
 agent_executor = create_agent()
+
+
+@router.get("/policy/search-strategies")
+async def policy_search_strategies(response: Response) -> PolicySearchOptions:
+    """Advertise configured choices without loading models or touching a chat session."""
+    response.headers["Cache-Control"] = "no-store"
+    if not settings.RAG_ENABLED or not settings.RAG_SEARCH_SELECTOR_ENABLED:
+        return PolicySearchOptions()
+    return PolicySearchOptions(
+        default=SearchStrategy.SEMANTIC,
+        strategies=[strategy for strategy in SearchStrategy if strategy in settings.RAG_SEARCH_STRATEGIES],
+    )
+
 
 @router.post(
     "/process",
