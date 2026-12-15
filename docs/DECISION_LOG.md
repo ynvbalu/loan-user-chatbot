@@ -8,6 +8,8 @@ Status as of 2026-12-15. **Adopted** describes current practice or an agreed dir
 
 ## D30 · Compare search strategies in the chatbot
 
+**Deferred · 2026-12-15.** [PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41) merged with the [query rewriting bug](WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input) open. Comparisons can continue with rewriting disabled, as in the pilot. Test expanded queries separately before using them to compare strategies.
+
 **Selector adopted · 2026-12-15.** A separate, default-off Python setting controls browser discovery. This keeps existing API-only installations unchanged and avoids duplicating the server allowlist in frontend environment files. The dropdown captures the strategy when sending a message. A retry reuses that choice. Changing the selection never replays a request. Missing or unusable discovery data preserves the original chat format.
 
 **Backend adopted · 2026-12-15.** Enable alternatives explicitly via `RAG_SEARCH_STRATEGIES`. Carry one validated choice with each turn and include it in replay checks. The retrieval layer applies the vector similarity floor before fusion because keyword scores and ranks use different scales. MiniLM runs only on request and shares its verified CPU scorer with evaluation. A missing scorer gives an error so comparisons never silently change methods. The dropdown and evidence panel remain planned.

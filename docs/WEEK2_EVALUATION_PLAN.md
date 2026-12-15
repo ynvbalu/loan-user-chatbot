@@ -627,6 +627,55 @@ The target remained in the top five but fell on both probes. The change correcte
 
 Two copied labels against the verified local corpus returned the expected LOAD-010 and SLA-009 citations using keyword search with no provider calls. A separate FastAPI check used the real local MiniLM scorer with a simulated vector response and chat answer. It produced one verified citation. These are functional checks. They do not establish a new Recall@5 or a winning strategy.
 
+### Deferred P2 — Query rewriting changes keyword and reranker input
+
+**Open · 2026-12-15.** [PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41#issuecomment-7746994527) merged at `18e9f0e` with this issue deferred. When the rewriter appends a title and heading, [search.py](../loan-user-agentic-python-service/src/rag/search.py) passes the expanded question to every ranking step. BM25 indexes those same titles and headings, so it can find passages solely because the model chose their heading. MiniLM also scores against the added words. Only the embedding should receive them.
+
+**Workaround.** Keep `RAG_QUERY_REWRITE=false` (the default) for keyword, hybrid and reranked hybrid searches. The four-mode pilot ran with rewriting off.
+
+**Offline reproduction.** From the repository root in PowerShell, use the [synthetic search fixture](../loan-user-agentic-python-service/tests/test_search.py). It supplies the local corpus and mock transports. The probe uses real BM25 and fusion, an empty simulated vector ranking and a simulated scorer. It needs no credentials, model files or running services.
+
+```powershell
+Push-Location .\loan-user-agentic-python-service
+try {
+@'
+import sys
+from unittest.mock import Mock, patch
+sys.path.insert(0, "tests")
+from test_search import PolicySearchTest
+from src.rag import minilm, search
+
+def expand(question, when, headings):
+    title, heading = next(iter(headings))
+    return "\n".join([question, title, heading]), {"status": "expanded"}
+
+case = PolicySearchTest()
+case.setUp()
+try:
+    case.question = "unmatched"
+    for mode in ("keyword", "hybrid", "hybrid_reranked"):
+        scorer = Mock(side_effect=lambda query, pool: [0.2] * len(pool))
+        with patch.object(search, "dense_rankings", return_value=({"search": []}, 0)), \
+             patch.object(minilm, "load_scorer", return_value=scorer):
+            off = case.run_strategy(mode)
+            on = case.run_strategy(mode, rewriter=expand)
+            print(mode, len(off["results"]), len(on["results"]))
+            if scorer.called:
+                print("Scorer input", repr(scorer.call_args.args[0]))
+finally:
+    case.doCleanups()
+'@ | .\.venv\Scripts\python.exe -B -
+} finally { Pop-Location }
+```
+
+Each mode printed **0 passages off and 5 on**. The scorer received `unmatched\nSample guide\nEligibility`. These counts describe this fixture only.
+
+**Checks for the later fix**
+
+- [ ] Return zero passages in both runs for all three modes. Keep keyword search free of embedding and Qdrant requests.
+- [ ] With a nonempty candidate pool, verify BM25 and MiniLM receive the original question and only the embedding receives the expansion.
+- [ ] Confirm clarification still stops before retrieval. Add automated regression tests and rerun both simulated-provider suites.
+
 ## W2.10.6 Search strategy comparison
 
 **Planned after [W2.10.5](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions).** Compare Semantic Search, Keyword Search, Hybrid Search and Hybrid + Reranking on the same questions. The [88.7% mean Recall@5](#retrieval-accuracy-on-unseen-wording) came from an earlier ranking experiment. Measure today's semantic baseline again on the comparison set.
