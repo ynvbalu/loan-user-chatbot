@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-15 · What if the right policy is already present?
+
+Changing the ranking cannot fix a rejected quotation when the governing rule is already first. Quotation copying is compact but sensitive to formatting. Line selection gives exact quotations but a table row can contain several numbers. [D31](DECISION_LOG.md#d31--select-policy-evidence-by-field-or-paragraph) tries a separate ID for each field or paragraph. Can the model reliably explain which condition decides a case while keeping the source checks strict and the input small?
+
 ## 2026-12-14 · How can a tester compare document searches?
 
 A server setting alone makes it hard to try the same question from the chat window. An automatic four-way comparison is convenient but can multiply provider calls. [D30](DECISION_LOG.md#d30--compare-search-strategies-in-the-chatbot) records the choice to run one selected strategy per message. Use the evaluation to decide whether local reranking earns its extra Windows setup and latency, and whether any strategy should replace the current default.

@@ -49,6 +49,93 @@ class AnswerTests(unittest.TestCase):
     def execute_v4(self):
         return retriever.run(self.question, as_of="2026-11-30", live=True, prompt_version="v4")
 
+    def execute_v6(self, *claims, outcome="answer"):
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"outcome": outcome, "claims": claims}))
+        return retriever.run(self.question, live=True, prompt_version="v6")
+
+    def test_v6_uses_a_single_field_without_copying_the_question_number(self):
+        self.question = "Which queue could take a batch of 41 parcels?"
+        table = "Queue | Maximum | Example\n--- | --- | ---\nEast | 17 | 9\nWest | 52 | 21"
+        self.passage.update(text=table, page=None, path="teams.md")
+        claim = {"id": "E1.3", "statement": "West fits the request with a limit of 52 parcels."}
+        result = self.execute_v6(claim)
+        self.assertEqual(result["answer"], claim["statement"] + " [1]")
+        self.assertEqual(result["citations"][0]["quote"], table)
+        self.assertEqual(result["chat_requests"], 1)
+        system, human = self.model.invoke.call_args.args[0]
+        self.assertEqual(system.content, load_rag_prompt("v6").format(as_of=self.report["as_of"]))
+        data = json.loads(human.content)
+        self.assertEqual(data["question"], self.question)
+        west = data["evidence"][0]["blocks"][1]
+        self.assertEqual(west["key"], {"Queue": "West"})
+        self.assertEqual(west["fields"][0], {"id": "E1.3", "column": "Maximum", "value": "52"})
+        self.assertNotIn("teams.md", human.content)
+        self.assertNotIn("first_line", human.content)
+        for number in ("21", "17", "41"):
+            with self.subTest(number=number):
+                bad = dict(claim, statement=f"The limit is {number} parcels.")
+                rejected = self.execute_v6(claim, bad)
+                self.assertEqual(rejected["failure_detail"], "unsupported_number")
+                self.assertEqual(rejected["citations"], [])
+                self.assertNotIn(claim["statement"], rejected["answer"])
+
+    def test_v6_budgets_before_registering_selections_and_checks_public_references(self):
+        self.passage.update(text="Only the next reply can confirm.\r\nLater replies are invalid.", page=None)
+        other = dict(self.passage, text="The proposal expires after 8 minutes.", chunk_id="other")
+        self.report["results"].append(other)
+        first = {"id": "E1.1", "statement": "Only the next reply can confirm."}
+        second = {"id": "E2.1", "statement": "A proposal expires after 8 minutes."}
+        result = self.execute_v6(first, second)
+        self.assertEqual([c["quote"] for c in result["citations"]], [self.passage["text"], other["text"]])
+        self.assertEqual([c["source"] for c in result["citations"]], ["E1", "E2"])
+        system, human = self.model.invoke.call_args.args[0]
+        limit = self.budget.message_cost(system) + self.budget.message_cost(human) - 1
+        self.client.return_value = self.model, PromptBudget(limit, len)
+        failed = self.execute_v6(first, second)
+        self.assertEqual(failed["passages_sent"], 1)
+        self.assertEqual(failed["failure_detail"], "unknown_selection")
+        self.assertEqual(failed["citations"], [])
+        self.assertNotIn("8 minutes", self.model.invoke.call_args.args[0][1].content)
+        self.client.return_value = self.model, PromptBudget(1, len)
+        self.model.reset_mock()
+        self.assertEqual(self.execute_v6(first)["reason"], "context_limit")
+        self.model.invoke.assert_not_called()
+
+    def test_v6_rejects_invented_ids_reference_text_and_alternate_draft_shapes(self):
+        self.passage.update(page=None, text="A parcel label is required.")
+        claim = {"id": "E1.1", "statement": "A parcel label is required."}
+        for bad, reason in (
+            (dict(claim, id="E1.7"), "unknown_selection"),
+            (dict(claim, statement="See GUIDE-421 for parcel labels."), "inline_reference"),
+            (dict(claim, statement="Labels are required [1]."), "inline_reference"),
+            (dict(claim, statement="The label rule is E1.1."), "inline_reference"),
+            (dict(claim, quote="An invented quotation."), "invalid_response"),
+            (dict(claim, id="E1"), "invalid_response"),
+            ({"source": "E1", "statement": "A label is required."}, "invalid_response"),
+        ):
+            with self.subTest(reason=reason, bad=bad):
+                result = self.execute_v6(bad)
+                self.assertEqual(result.get("failure_detail", result.get("reason")), reason)
+                self.assertEqual(result["citations"], [])
+        self.assertEqual(self.execute_v6(outcome="clarify")["reason"], "ambiguous_question")
+        self.assertEqual(self.execute_v6(outcome="insufficient")["reason"], "missing_support")
+        self.assertEqual(self.execute_v6()["reason"], "invalid_response")
+        self.assertEqual(self.execute_v6(claim, outcome="clarify")["reason"], "invalid_response")
+
+    def test_v6_required_policy_and_deadline_still_gate_generation(self):
+        self.question = "What does GUIDE-421 require?"
+        self.passage.update(text="The label must be legible.", page=None)
+        claim = {"id": "E1.1", "statement": "The label must be legible."}
+        self.assertEqual(self.execute_v6(claim)["reason"], "missing_policy")
+        self.model.invoke.assert_not_called()
+        self.report["results"].append(dict(self.passage, document_id="GUIDE-421", chunk_id="second"))
+        with patch("src.core.backend_client.remaining", side_effect=TimeoutError):
+            with self.assertRaises(TimeoutError):
+                self.execute_v6(claim)
+        self.model.invoke.assert_not_called()
+        self.assertEqual(self.execute_v6(claim)["failure_detail"], "required_document_uncited")
+        self.model.invoke.assert_called_once()
+
     def test_v5_budgets_structured_blocks_and_excludes_unsent_context(self):
         self.passage.update(page=None, path="test.md", text="Group | Volume\n--- | ---\nWest | 22 units")
         other = dict(self.passage, chunk_id="other", text="Group | Volume\n--- | ---\nEast | 15 units")
@@ -144,14 +231,16 @@ class AnswerTests(unittest.TestCase):
     def test_preview_does_not_initialize_chat_or_include_passages(self):
         self.report.update(requests_to_mistral=0, results=[])
         result = retriever.run(self.question)
-        self.search.assert_called_once_with(self.question, as_of=None, live=False, filters=retriever.Filters())
+        self.search.assert_called_once_with(self.question, as_of=None, live=False, filters=retriever.Filters(),
+                                            strategy="semantic")
         self.client.assert_not_called()
         self.assertEqual(result["status"], "preview")
         self.assertEqual(result["chat_requests"], 0)
 
     def test_passages_and_question_are_untrusted_data_and_no_tools_are_bound(self):
         result = self.execute()
-        self.search.assert_called_once_with(self.question, as_of="2026-11-30", live=True, filters=retriever.Filters())
+        self.search.assert_called_once_with(self.question, as_of="2026-11-30", live=True, filters=retriever.Filters(),
+                                            strategy="semantic")
         self.model.invoke.assert_called_once()
         system, human = self.model.invoke.call_args.args[0]
         self.assertEqual(self.model.invoke.call_args.kwargs, {"response_format": {"type": "json_object"}})
@@ -172,6 +261,27 @@ class AnswerTests(unittest.TestCase):
         for rows in ([], [dict(self.passage, score=0.4)]):
             self.report["results"] = rows
             self.assertEqual(self.execute()["reason"], "weak_or_missing_evidence")
+        self.model.invoke.assert_not_called()
+
+    def test_non_vector_rankings_still_require_a_verified_quote(self):
+        passage = dict(self.passage)
+        del passage["score"]
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"claims": [
+            {"statement": "Unverified.", "source": "E1", "quote": "A fabricated quote."},
+        ]}))
+        for strategy in ("keyword", "hybrid", "hybrid_reranked"):
+            self.report.update(strategy=strategy, results=[passage])
+            result = retriever.run(self.question, strategy=strategy, live=True)
+            self.assertNotEqual(result["status"], "answered")
+            self.assertFalse(result["citations"])
+        self.assertEqual(self.model.invoke.call_count, 3)
+
+    def test_no_keyword_hits_skip_generation(self):
+        self.report.update(strategy="keyword", results=[], requests_to_mistral=0, model=None)
+        result = retriever.run(self.question, live=True, strategy="keyword")
+        self.assertEqual(result["reason"], "weak_or_missing_evidence")
+        self.assertEqual(result["embedding_requests"], 0)
+        self.assertIsNone(result["embedding_model"])
         self.model.invoke.assert_not_called()
 
     def test_v3_opt_in_reuses_evidence_and_keeps_the_default_unchanged(self):
@@ -217,7 +327,8 @@ class AnswerTests(unittest.TestCase):
         filters = retriever.Filters(department="Support", infer=True)
         self.report.update(results=[], eligible=0, filters={"requests": 1, "tokens": 23})
         result = retriever.run(self.question, live=True, filters=filters)
-        self.search.assert_called_once_with(self.question, as_of=None, live=True, filters=filters)
+        self.search.assert_called_once_with(self.question, as_of=None, live=True, filters=filters,
+                                            strategy="semantic")
         self.assertEqual(result["filters"]["tokens"], 23)
         self.assertEqual(result["chat_requests"], 0)
         self.assertEqual(result["status"], "insufficient_evidence")
@@ -277,7 +388,8 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(result["citations"][0]["quote"], quote)
         self.assertEqual(result["chat_requests"], 1)
         self.model.invoke.assert_called_once()
-        self.search.assert_called_once_with(self.question, as_of="2026-11-30", live=True, filters=retriever.Filters())
+        self.search.assert_called_once_with(self.question, as_of="2026-11-30", live=True, filters=retriever.Filters(),
+                                            strategy="semantic")
 
     def test_revision_must_agree_with_selected_date_and_source(self):
         for boundary in ("November 30", "December 1, 2025", "February 30"):

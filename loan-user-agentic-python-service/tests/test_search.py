@@ -10,6 +10,8 @@ import httpx
 
 from src.core.turn_deadline import Deadline, deadline
 from src.rag import hybrid_search, query_rewrite, search
+from src.rag import minilm
+from src.rag.strategy import SearchStrategy, StrategyUnavailable
 from src.rag.indexing import policy_points
 from src.rag.metadata_filters import FilterError, Filters
 from src.rag.mistral_embeddings import DIMENSIONS, MODEL, EmbeddingError
@@ -214,6 +216,85 @@ class PolicySearchTest(unittest.TestCase):
         self.limit = hybrid_search.DEPTH
         return hybrid_search.run(self.question, mistral_transport=httpx.MockTransport(self.mistral),
                                  qdrant_transport=httpx.MockTransport(self.qdrant), **kwargs)
+
+    def run_strategy(self, strategy, **kwargs):
+        self.limit = 5 if strategy == "semantic" else hybrid_search.DEPTH
+        return search.run(self.question, live=True, strategy=strategy,
+                          mistral_transport=httpx.MockTransport(self.mistral),
+                          qdrant_transport=httpx.MockTransport(self.qdrant), **kwargs)
+
+    def test_chat_modes_use_one_filtered_scope_and_only_the_requested_calls(self):
+        self.question = "Local passage"
+        for strategy in SearchStrategy:
+            with self.subTest(strategy=strategy), patch.object(minilm, "load_scorer") as load, \
+                    patch.object(hybrid_search, "bm25", wraps=hybrid_search.bm25) as lexical:
+                self.calls.clear()
+                load.return_value.return_value = [0.2, 0.9, 0.5]
+                report = self.run_strategy(strategy, filters=Filters(department="Support"))
+                ids = [row["chunk_id"] for row in report["results"]]
+                self.assertEqual(set(ids), {"3", "4", "5"})
+                self.assertEqual(self.calls, [] if strategy == "keyword" else ["inspect", "embed", "query"])
+                self.assertEqual(report["requests_to_mistral"], int(strategy != "keyword"))
+                self.assertEqual(lexical.call_count, int(strategy != "semantic"))
+                self.assertEqual(load.call_count, int(strategy == "hybrid_reranked"))
+                if strategy == "hybrid_reranked":
+                    load.return_value.assert_called_once()
+                    pool = load.return_value.call_args.args[1]
+                    self.assertEqual(ids[0], pool[1]["chunk_id"])
+                if strategy == "keyword":
+                    self.assertIsNone(report["model"])
+                    self.assertIsNone(report["prompt_tokens"])
+
+    def test_keyword_and_hybrid_use_the_historical_edition_and_no_other(self):
+        self.question = "Local passage"
+        for mode in ("keyword", "hybrid"):
+            result = self.run_strategy(mode, as_of="2026-11-30")
+            self.assertEqual([hit["chunk_id"] for hit in result["results"]], ["7"])
+
+    def test_hybrid_does_not_promote_weak_vectors_without_keyword_support(self):
+        self.question = "unmatched"
+        result = self.run_strategy("hybrid")
+        self.assertEqual([hit["chunk_id"] for hit in result["results"]], ["5"])
+        self.assertEqual(self.calls, ["inspect", "embed", "query"])
+
+    def test_reranker_failure_and_expiry_never_fall_back_or_repeat_search(self):
+        self.question = "Local passage"
+        with patch.object(minilm, "load_scorer", return_value=Mock(return_value=[float("nan")])):
+            with self.assertRaises(StrategyUnavailable):
+                self.run_strategy("hybrid_reranked")
+        self.assertEqual(self.calls, ["inspect", "embed", "query"])
+        self.calls.clear()
+        timer = Deadline(float("inf"))
+        token = deadline.set(timer)
+        self.addCleanup(deadline.reset, token)
+
+        def expire():
+            timer.closed = True
+            return Mock()
+
+        with patch.object(minilm, "load_scorer", side_effect=expire):
+            with self.assertRaises(TimeoutError):
+                self.run_strategy("hybrid_reranked")
+        self.assertEqual(self.calls, [])
+
+    def test_reranked_mode_skips_all_ranking_for_empty_or_ambiguous_scope(self):
+        with patch.object(minilm, "load_scorer") as load, patch.object(hybrid_search, "bm25") as lexical:
+            empty = self.run_strategy("hybrid_reranked", as_of="2026-01-01")
+            clarify = self.run_strategy("hybrid_reranked", rewriter=Mock(return_value=(None, {"status": "clarify"})))
+        self.assertEqual(empty["eligible"], 0)
+        self.assertEqual(clarify["rewrite"]["status"], "clarify")
+        self.assertEqual(empty["results"], [])
+        self.assertEqual(clarify["results"], [])
+        self.assertFalse(self.calls)
+        load.assert_not_called()
+        lexical.assert_not_called()
+
+    def test_hybrid_rejects_incomplete_vector_search_even_when_bm25_would_match(self):
+        self.question = "Local passage"
+        self.edit = lambda rows: rows[:-1]
+        with self.assertRaises(VectorStoreError):
+            self.run_strategy("hybrid")
+        self.assertEqual(self.calls, ["inspect", "embed", "query"])
 
     def test_hybrid_offline_applies_date_and_filters_before_scoring(self):
         self.question = "Local passage"

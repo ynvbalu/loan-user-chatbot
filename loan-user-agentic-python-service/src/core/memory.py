@@ -12,6 +12,7 @@ from langchain_core.chat_history import InMemoryChatMessageHistory
 from langchain_core.messages import AIMessage, HumanMessage
 
 from src.core.models import AvailabilityData, ChatResponse, LoanCountData
+from src.rag.strategy import SearchStrategy
 
 MAX_EXCHANGES = 10
 MAX_SESSIONS = 256
@@ -57,6 +58,7 @@ class Turn:
     outcome: ChatResponse | None = None
     previous_read_tool: str | None = None
     followup_username: str | None = None
+    search_strategy: SearchStrategy = SearchStrategy.SEMANTIC
 
     def mentions(self, username: str, *, previous: bool = False) -> bool:
         text = self.previous_question if previous else self.text

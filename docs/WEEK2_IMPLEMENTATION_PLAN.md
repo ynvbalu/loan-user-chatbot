@@ -1,5 +1,7 @@
 # Week 2 implementation plan
 
+**2026-12-15 · W2.10.5 backend.** Start from [merged PR #40](https://github.com/ynvbalu/loan-user-chatbot/pull/40) at `2623099`. Implement the [four retrieval modes](#w2105-search-strategies-for-policy-questions) for both chat formats. W2.10.5.1 and W2.10.5.2 remain separate frontend steps.
+
 **2026-12-14 · Next planned work.** [PR #39](https://github.com/ynvbalu/loan-user-chatbot/pull/39) merged at `9ffbc09`. [W2.10.5](#w2105-search-strategies-for-policy-questions) will let a tester choose how the chatbot searches documents and inspect the evidence behind each reply. The controls are planned only.
 
 **2026-12-14 · W2.10.4.** Start [dynamic tool selection](#w2104-dynamic-tool-selection) at `2219ea0`. The rewrite experiment remains off after [repeated workload questions lost ranking](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison).
@@ -98,7 +100,7 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.10.2 · Structured evidence | [Evidence preparation and citations](#w2102-structured-evidence) | Show each supported row under its original headers and retain the conditions of a rule. |
 | W2.10.3 · Query rewriting | [Expand search terms](#w2103-query-rewriting) | Use eligible headings for incomplete phrasing, retain the question and clarify an ambiguous topic before search. |
 | W2.10.4 · Dynamic tool selection | [Read-only routing](#w2104-dynamic-tool-selection) | Measure how often unseen questions reach the correct read-only tool and preserve transaction safeguards. |
-| W2.10.5 · Planned | [Policy search strategies](#w2105-search-strategies-for-policy-questions) | Run one selected strategy per policy lookup with the same access, date and citation checks. |
+| W2.10.5 · Local backend | [Policy search strategies](#w2105-search-strategies-for-policy-questions) | Run one selected strategy per policy lookup with the same access, date and citation checks. See the [API checks](WEEK2_EVALUATION_PLAN.md#w2105-backend-verification). |
 | W2.10.5.1 · Planned | [Chatbot dropdown](#w21051-chatbot-dropdown) | Choose an enabled strategy for the next message. Preserve the choice on retry. |
 | W2.10.5.2 · Planned | [View retrieval details](#w21052-view-retrieval-details) | Inspect the actual search, ranked evidence and timings for a specific reply. |
 | W2.10.6 · Planned | [Final evaluation](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) | Compare the four strategies on identical questions. Report retrieval, routing, answer quality, latency and cost separately. |
@@ -106,9 +108,11 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 
 ## W2.10.5 Search strategies for policy questions
 
+**Implementation checks · 2026-12-15.** Use a server allowlist in `src/config/settings.py` and a validated per-turn choice. Check that keyword mode skips Mistral embeddings and Qdrant, hybrid modes perform one vector lookup alongside BM25, and only the reranked mode uses a verified local scorer. Apply the same scope to copied headings in `src/rag/phrases.py`. Keep the cosine threshold specific to vector matches. Test missing model files, expired turns, session isolation and conflicting retries offline.
+
 **Goal.** Ask “What is the maximum workload for a senior loan officer?” under different search strategies and see which passages explain each answer. The existing router still decides whether the question needs documents, current records or an action. The selection applies only to document retrieval inside `search_loan_policies`. In a mixed eligibility question, Spring still supplies the current facts.
 
-| Dropdown label | Proposed request value | How to find passages |
+| Planned dropdown label | API request value | How to find passages |
 | --- | --- | --- |
 | Semantic Search | `semantic` | Use the existing Mistral query embedding and Qdrant similarity search. This is the baseline. |
 | Keyword Search | `keyword` | Rank eligible local passages with BM25. Skip the embedding and Qdrant calls. Answer generation can still use the model. |
@@ -123,6 +127,16 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 - Run only the requested strategy. Share the same authorized corpus, effective date, filters, deadline, evidence budget and citation validation across modes. Avoid duplicate embedding or search calls in hybrid modes.
 - Include the normalized choice in the replay fingerprint. Retrying the same request returns its original response. Reusing its ID with a changed strategy yields a conflict. Keep plain-text clients, session isolation, approval rules and write safeguards intact.
 - Extend `tests/test_hybrid_search.py`, `tests/test_retriever.py`, `tests/test_policy_chat.py` and `tests/test_idempotency.py` with simulated services. Verify call counts, no evidence, unavailable components, expired deadlines and a live-record question that skips document search.
+
+**Pilot results.** The [15-question comparison](WEEK2_EVALUATION_PLAN.md#2026-12-15-pilot-on-15-new-questions) measured the four API modes before frontend work. Keyword search and reranked hybrid tied on complete answers. No strategy reached the retrieval target. Preserve the default and distinguish missing evidence from answer validation failures when comparing replies.
+
+### Answer quality before the dropdown
+
+**2026-12-15 · Opt-in v6.** Address the [pilot failures](WEEK2_EVALUATION_PLAN.md#2026-12-15-pilot-on-15-new-questions) where the right passage was already available. In the Python service, use `src/rag/evidence.py` to assign temporary IDs to paragraphs and table fields. The [answer generator](../loan-user-agentic-python-service/src/rag/retriever.py) sends these choices with a versioned prompt. The [citation resolver](../loan-user-agentic-python-service/src/rag/citations.py) checks each selected ID against the evidence sent and builds the quote from the original text. Keep v2 as the default and leave ranking, routing, session state and business tools unchanged.
+
+**Acceptance.** Test with unfamiliar roles, values and policy wording. For a table listing a limit and an example, allow only the selected field and its row key to supply numbers. For prose, keep the paragraph together. Reject invented or omitted IDs, copied references, unsupported quantities, malformed output and partial batches. Preserve clarification, missing evidence, deadlines, prompt budgets, mandatory policies, replay protection and one generation call at most. Verify both API formats and evaluate with fixed passages separately from retrieval.
+
+**Result.** The [12-case check](WEEK2_EVALUATION_PLAN.md#fixed-passages-for-v6) improved complete answers from seven to nine. A timing explanation was misleading, a two-document answer regressed and the checklist still failed validation. Keep v6 optional and retain these cases for regression checks.
 
 ### W2.10.5.1 Chatbot dropdown
 

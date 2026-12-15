@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from . import citations, search
 from .ingestion import ingest
+from .strategy import SearchStrategy
 
 
 def _words(text: str) -> str:
@@ -58,10 +59,9 @@ def find(text: str, entries: tuple[Phrase, ...]) -> Phrase | None:
     return matches[0] if len(matches) == 1 else None
 
 
-def lookup(text: str) -> dict:
-    """Recheck the exact match in current, authorized chunks before a scoped vector search."""
+def lookup(text: str, *, strategy: SearchStrategy = SearchStrategy.SEMANTIC) -> dict:
+    """Recheck the exact match before ranking within that authorized section."""
     from src.core.backend_client import remaining
-    from .retriever import MIN_SCORE
 
     missing = citations.abstain("weak_or_missing_evidence")
     words = _fragment(text)
@@ -82,9 +82,11 @@ def lookup(text: str) -> dict:
         return missing
     query = f"{entry.title}\n{entry.heading}\n{text}"
     remaining()
-    rankings, _ = search.dense_rankings(query, scope, {"phrase": allowed}, search.TOP_K)
+    rankings, _ = search.rank_groups(query, scope, {"phrase": allowed}, strategy)
     for rank, result in enumerate(rankings["phrase"], 1):
-        if result["score"] < MIN_SCORE or result["chunk_id"] not in matches:
+        if result["chunk_id"] not in matches:
+            continue
+        if strategy == SearchStrategy.SEMANTIC and result["score"] < search.MIN_SCORE:
             continue
         hit = scope.chunks[result["chunk_id"]]
         quote = hit["text"].strip()

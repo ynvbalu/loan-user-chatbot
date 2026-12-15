@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from evaluation import compare_hybrid
 from src.rag import hybrid_search as hybrid
+from src.rag.strategy import SearchStrategy, enabled_strategies
 
 
 def passage(key, text="Same passage.", doc="TRAIN-001"):
@@ -18,6 +19,13 @@ def passage(key, text="Same passage.", doc="TRAIN-001"):
 
 
 class HybridTests(unittest.TestCase):
+    def test_server_choices_are_explicit_and_keep_the_semantic_default(self):
+        self.assertEqual(enabled_strategies("semantic"), {SearchStrategy.SEMANTIC})
+        self.assertEqual(enabled_strategies("keyword, hybrid, keyword"), {"semantic", "keyword", "hybrid"})
+        for value in ("unsupported", "hybrid,", "", "all"):
+            with self.assertRaises(ValueError):
+                enabled_strategies(value)
+
     def test_tokenization_keeps_ids_amounts_and_negation(self):
         self.assertEqual(hybrid.terms("Is LOAN-POL-001 not USD 350,001?"),
                          ["loan-pol-001", "not", "usd", "350001"])

@@ -18,7 +18,7 @@ W2.8 is an opt-in experiment for synthetic data. Keep `RAG_ENABLED=false` for or
 | Which rules apply now? | A request for the topic or document. |
 | How many loans does Alex have? | The existing Spring lookup. |
 
-The [skill](src/skills/policy-intelligence/SKILL.md) uses literal phrases, document IDs and a small set of named handoff questions. The LangChain executor runs one terminal policy tool. It uses dense search and defaults to the v2 answer prompt. It does not pass the answer back to the business model. Policy turns consume any pending approval and stay out of business history. Use a complete question each time. Mixed checks recognize explicit named handoffs and a source returning to work. Other policy answers state that current records were not checked. Use the standalone command with an explicit date for historical research.
+The [skill](src/skills/policy-intelligence/SKILL.md) uses literal phrases, document IDs and a small set of named handoff questions. The LangChain executor runs one terminal policy tool. It defaults to [semantic search](#policy-search-strategies) and the v2 answer prompt. It does not pass the answer back to the business model. Policy turns consume any pending approval and stay out of business history. Use a complete question each time. Mixed checks recognize explicit named handoffs and a source returning to work. Other policy answers state that current records were not checked. Use the standalone command with an explicit date for historical research.
 
 **Try v4 locally.** With policy chat configured, set the following in the ignored service `.env` and restart Python. This clears active sessions and pending approvals. Leave the business agent's `PROMPT_VERSION` alone. To restore v2, remove `RAG_ANSWER_VERSION` or set it to `v2` and restart Python.
 
@@ -32,6 +32,45 @@ The [v4 prompt](src/prompts/rag/v4/answer.txt) asks for each statement and its s
 **Copied passages.** When policy chat is enabled, the agent also checks otherwise unmatched input against active training sections loaded at startup. Restart Python after a library refresh. This fallback accepts distinctive phrases of at least three words and 12–400 normalized characters. It tolerates hyphenation and spacing, including split compounds in headings. A unique section match narrows the search. Current authorized chunks must still match and pass the Qdrant score threshold. The chatbot quotes the source directly without a generation call. This lookup does not calculate an employee's current workload. Use a full policy question for ambiguous phrases.
 
 Both POST formats keep the existing session and request IDs. `/api/v1/process` returns the answer with source locations. `/api/v1/process/structured` also returns `tool_used` set to `search_loan_policies` and, on success, `data.as_of` and `data.citations` with source metadata and quotes. Review the cited text. A valid quote alone cannot guarantee the model interpreted a rule correctly. An unavailable index or insufficient evidence never triggers a write.
+
+### Policy search strategies
+
+**W2.10.5 is available through the chat API.** A request can select one strategy for document lookups, including copied headings and the policy portion of an eligibility check. Spring reads, transfers and approvals follow the existing paths. The chatbot dropdown and retrieval details are planned separately.
+
+| `search_strategy` | What runs |
+| --- | --- |
+| `semantic` (default) | One Mistral query embedding and a Qdrant search for up to five passages. |
+| `keyword` | Local BM25 on the verified training bundle. No query embedding or Qdrant request. |
+| `hybrid` | Up to 20 candidates per method, combined by reciprocal rank fusion. One query embedding and one Qdrant search. |
+| `hybrid_reranked` | The hybrid candidate pool scored by a local MiniLM cross-encoder before taking the top five. |
+
+All methods use the same visibility, policy dates and citation checks. The 0.70 similarity floor applies to vector matches before they can contribute to an answer. A passage can qualify independently through a positive keyword match. Ranking alone cannot verify a claim. **All modes can use paid chat calls** for enabled routing, rewriting or generation.
+
+**Windows setup.** With the [verified library](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) in place, edit the ignored service `.env` and restart Python after saving pending work. A restart clears sessions and approvals. The normal environment supports the first three methods.
+
+```dotenv
+RAG_ENABLED=true
+RAG_SEARCH_STRATEGIES=semantic,keyword,hybrid
+```
+
+For the fourth mode, complete the [one-time MiniLM setup](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-reranking-on-windows), append `,hybrid_reranked` to the list and start Python from the service directory using the cached optional packages. Use a free port 8000. The server verifies the local model files on first use.
+
+```powershell
+uv --offline run --no-project --python .\.venv\Scripts\python.exe --with onnxruntime==1.23.2 --with tokenizers==0.22.1 python -m uvicorn src.main:app --host 127.0.0.1 --port 8000
+```
+
+**Try one request.** The same optional field works with `/api/v1/process` and `/api/v1/process/structured`. This synthetic example uses the copied-label path with default routing.
+
+```powershell
+$body = @{
+    text = 'Half day correction?'
+    search_strategy = 'keyword'
+    request_id = [guid]::NewGuid().ToString()
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8000/api/v1/process/structured' -ContentType 'application/json' -Body $body
+```
+
+Expect a citation to SLA-009 in the current training library. Omit the field for semantic search. A retry uses the original ID, text and choice. For a comparison, generate a new ID. An ID reused with a different enabled strategy returns HTTP 409. Unknown or disabled choices return HTTP 422. If the local reranker cannot run, chat reports an error and keeps the selected mode. Restore `RAG_SEARCH_STRATEGIES=semantic` and restart to disable alternatives.
 
 ### Optional dynamic tool selection
 
@@ -79,6 +118,20 @@ In the [12-question Mistral comparison](../docs/WEEK2_EVALUATION_PLAN.md#live-v5
 Try “Workload for a senior loan officer?” and expand **Policy sources**. If the model selects the senior row, its quote should include the heading “Maximum active” and the value “30 loans”. The 24 active files in the example are a separate value. The quote can include intervening rows because the application displays a continuous passage. Numbers in those neighboring rows cannot validate the selected row.
 
 The [evidence preparation code](src/rag/evidence.py) groups paragraphs, list items and recognized table rows before the model call. The [v5 prompt](src/prompts/rag/v5/answer.txt) asks the model to use one block per claim. Unrecognized layouts stay in the original text. There is no separate ingestion step for v5. See [supported formats](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#prepare-structured-evidence) and the [offline comparison](../docs/WEEK2_EVALUATION_PLAN.md#w2102-structured-evidence-checks).
+
+## Field and paragraph selection
+
+The [v6 prompt](src/prompts/rag/v6/answer.txt) asks the model to choose an ID for each claim. Python builds the citation from the original passage. For example, if a table lists a capacity of 52 and an example of 21 in separate fields, selecting the capacity field cannot justify a numeric claim of 21. Only the selected field and row key supply numbers. Prose uses a complete paragraph or list item. The displayed quote may include the table header and earlier rows for context.
+
+To try v6 with an existing policy setup, set `RAG_ENABLED=true` and `RAG_ANSWER_VERSION=v6` in the ignored service `.env` and restart Python. Restarting clears active chats and pending approvals. Leave `PROMPT_VERSION` and the search configuration unchanged. No reindexing is needed. Remove the answer setting or set it to `v2` to restore the default on the next restart.
+
+For a local preview from the service directory, run the following without `--live`. It checks the template and search scope without generating an answer.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.rag.retriever "Operations lead workload limit under LOAD-010?" --prompt-version v6
+```
+
+Live chatbot questions can consume credits. Inspect the cited rule alongside the reply. A valid quote and matching digits do not guarantee a correct interpretation of timing, negation or exceptions. The [12-question comparison](../docs/WEEK2_EVALUATION_PLAN.md#fixed-passages-for-v6) found nine complete answers and one misleading explanation. This setting is experimental.
 
 ## Standalone policy setup
 

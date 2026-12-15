@@ -2,8 +2,13 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Dict, Any, Literal, Optional
 
+from src.rag.strategy import SearchStrategy
+
 class UserInput(BaseModel):
     """Input model for processing natural language requests."""
+    search_strategy: SearchStrategy | None = Field(
+        default=None, description="Server-enabled policy search for this request. Defaults to semantic."
+    )
     request_id: UUID | None = Field(default=None, description="Reuse only for the same submission")
     session_id: UUID | None = Field(default=None, description="Reuse a UUID for follow-up messages")
     text: str = Field(

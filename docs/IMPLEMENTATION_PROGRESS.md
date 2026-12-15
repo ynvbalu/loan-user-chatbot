@@ -1,5 +1,27 @@
 # Implementation progress
 
+## 2026-12-15 · Optional field and paragraph selection
+
+**Change.** [v6](../loan-user-agentic-python-service/README.md#field-and-paragraph-selection) assigns a temporary ID to each selectable field or paragraph within a turn. The model returns an ID with each claim. Python checks the selected support and resolves the public citation locally. No new model call, question-specific matching or search change. Policy chat still defaults to v2.
+
+**Windows checks.** All 75 focused tests passed. The first simulated Mistral suite suppressed log events in the test harness and failed nine assertions. After restoring log capture, all 407 tests passed separately with simulated Mistral and OpenAI and external connections blocked. Tests cover PDF and Markdown fields, numeric isolation, unknown and omitted IDs, reference rejection, required policies, deadlines, token budgets and cross-format replay. Java, React and Playwright were outside this Python-only check.
+
+**Live checks.** With the same saved passages, [12 approved Mistral calls](WEEK2_EVALUATION_PLAN.md#fixed-passages-for-v6) improved complete answers from 7/12 to 9/12. No embeddings, Qdrant queries, business requests or retries. The confirmation explanation was misleading, the checklist was still withheld and one two-document response regressed. Keep v6 optional. The local comparison is saved in the service at `var/policy-benchmark-20261215/answers-v6.html`. The documented offline preview found 157 eligible passages and made no provider calls.
+
+## 2026-12-15 · W2.10.5 live search comparison
+
+**Pilot.** The [four-strategy comparison](WEEK2_EVALUATION_PLAN.md#2026-12-15-pilot-on-15-new-questions) used 15 new synthetic questions and 20 fixed evidence labels. All 60 FastAPI requests completed. Hybrid with reranking led retrieval at 86.7% mean Recall@5, below the 90% target. Keyword and reranked hybrid each produced seven complete answers. Across strategies, 18 requests found every label but still withheld an answer. Keep semantic search as the default.
+
+**Verification.** Reviewed 29 returned answers and 65 citations. Verified the local HTML and CSV cover all 60 requests. The live run used Mistral and Qdrant without retries or business calls. Offline ambiguity and missing-evidence controls passed, as did two simulated history and routing checks. The initial offline check blocked the Windows event loop. Allowing loopback fixed the harness while external access stayed blocked for those checks. No application change or full suite rerun for this comparison. The dropdown, retrieval details and final evaluation remain open.
+
+## 2026-12-15 · W2.10.5 policy search strategies
+
+Started from [merged PR #40](https://github.com/ynvbalu/loan-user-chatbot/pull/40) at `2623099`. Both chat formats now accept an optional per-request `search_strategy`. The server enables semantic search by default for policy chat. Operators can enable local keyword matching, hybrid retrieval or hybrid with local MiniLM reranking. Both policy questions and copied headings honor the choice. Spring operations remain independent of document search.
+
+**Windows verification.** Passed all 401 Python tests with each simulated provider and external connections blocked. All 27 offline Playwright scenarios passed for the default chatbot. The [backend checks](WEEK2_EVALUATION_PLAN.md#w2105-backend-verification) include two copied labels from the verified training library and a FastAPI check using real local CPU reranking with simulated external services. The base environment lacked the optional MiniLM packages. The sandbox blocked the uv cache lock on the first attempt. The isolated offline runtime succeeded with the existing cache. No live Mistral, OpenAI or Qdrant calls. Skipped standalone Java and frontend checks for this Python change.
+
+**Manual check and limits.** Follow the [Windows API example](../loan-user-agentic-python-service/README.md#policy-search-strategies) and try a new request ID for each strategy. Missing CPU packages or model files make reranking unavailable. The subsequent pilot above measured live performance separately. The dropdown and evidence panel follow in W2.10.5.1 and W2.10.5.2.
+
 ## 2026-12-14 · W2.10.5 search strategy planning
 
 [PR #39](https://github.com/ynvbalu/loan-user-chatbot/pull/39) merged at `9ffbc09`. The [next three increments](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions) cover backend search choices, a chatbot dropdown and per-answer retrieval details. The [evaluation plan](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) compares four strategies on the same questions. This entry records planning only. No runtime behavior or defaults changed.

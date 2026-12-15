@@ -42,6 +42,24 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(citation["page"], 2)
         self.assertNotIn("Operations lead", citation["quote"])
 
+    def test_pdf_selection_checks_the_requested_field_even_when_the_example_is_in_the_quote(self):
+        hit = self.pdf()
+        items, selections = evidence.choices("E3", hit)
+        row = next(item for item in items if item.get("key") == {"Coverage role": "Senior loan officer"})
+        field = next(f for f in row["fields"] if f["column"] == "Maximum active")
+        self.assertEqual(field["value"], "30 loans")
+        for value in (30, 24, 20):
+            with self.subTest(value=value):
+                content = json.dumps({"outcome": "answer", "claims": [
+                    {"id": field["id"], "statement": f"The maximum is {value} loans."},
+                ]})
+                result = citations.resolve(content, {"E3": hit}, selections=selections)
+                if value == 30:
+                    self.assertEqual(result["citations"][0]["quote"], "\n".join(hit["text"].splitlines()[2:5]))
+                else:
+                    self.assertEqual(result["failure_detail"], "unsupported_number")
+                    self.assertFalse(result["citations"])
+
     def test_wrapped_cell_requires_the_continuation_in_the_retrieved_text(self):
         doc = self.snapshot["active"]["LOAD-010@1.0"]
         section = next(s for s in doc["sections"] if s["section"] == "9")

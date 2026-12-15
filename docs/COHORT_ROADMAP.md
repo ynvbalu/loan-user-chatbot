@@ -15,12 +15,18 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 | Milestone | Focus | Evidence to retain |
 | --- | --- | --- |
 | Week 1 · Released | Agent tools, user context, approvals, reliability and measurement | [Merged baseline and test history](IMPLEMENTATION_PROGRESS.md). [Week 1 release v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) at `20104c8`. |
-| Week 2 · W2.10.5 planned | Compare four document search strategies in the chatbot | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions), [comparison plan](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison), ranked evidence and demo |
+| Week 2 · W2.10.5 backend | Test four policy search strategies through the [chat API](../loan-user-agentic-python-service/README.md#policy-search-strategies) | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions), [comparison plan](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison), ranked evidence and demo |
 | Weeks 3–4 · Open | Adapt the working application to new course material as it arrives | Reviewed scope, examples, tests and a release record for each week |
 | Week 5 · Tentative | Revisit staging alongside the cohort work | Reproducible build, persistent test data, access controls and recovery rehearsal |
 | Week 6 · Tentative | Demonstrate the integrated product and review release risks | [Production evidence](PRODUCTION_READINESS.md). Defer deployment if critical checks remain unresolved. |
 
 ### Where to resume
+
+**2026-12-15 · W2.10.5 backend.** [PR #40](https://github.com/ynvbalu/loan-user-chatbot/pull/40) merged. Verify all four [policy search strategies](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions) through the chat API. Preserve semantic search by default, scoped evidence, citation checks and replay protection. Keep the dropdown and evidence panel for subsequent increments.
+
+The [15-question live pilot](WEEK2_EVALUATION_PLAN.md#2026-12-15-pilot-on-15-new-questions) reached 86.7% mean Recall@5 with reranking. Keep the 90% target. Investigate withheld answers with complete evidence separately from missing passages before the final evaluation.
+
+**2026-12-15 · Answer quality before the dropdown.** Try [field and paragraph selection](WEEK2_IMPLEMENTATION_PLAN.md#answer-quality-before-the-dropdown) on fixed evidence. Require locally resolved quotes, field-specific number checks, zero extra provider calls and unchanged legacy behavior. Compare completeness, misleading claims and citation support before recommending any change to the default.
 
 **W2.10.5–W2.10.6 · Planned.** [PR #39](https://github.com/ynvbalu/loan-user-chatbot/pull/39) merged at `9ffbc09`. Start with one backend strategy per policy lookup, then add the optional dropdown and expandable retrieval details as separate increments. Compare semantic, keyword, hybrid and reranked hybrid search before changing any defaults. Keep the existing Spring and approval workflows independent.
 

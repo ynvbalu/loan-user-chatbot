@@ -65,6 +65,20 @@ class IdempotencyTest(unittest.IsolatedAsyncioTestCase):
         self.assertIs(chat.pending, pending)
         self.http.post.assert_not_called()
 
+    async def test_equivalent_strategy_replays_and_changed_strategy_cannot_repeat_a_write(self):
+        message = self.message()
+        with patch.object(routes.settings, "RAG_ENABLED", True), patch.object(
+                routes.settings, "RAG_SEARCH_STRATEGIES", {"semantic", "keyword"}):
+            first = await routes.process_input(message)
+            explicit = UserInput(**{**message.model_dump(), "search_strategy": "semantic"})
+            self.assertEqual(await routes.process_input(explicit), first)
+            changed = UserInput(**{**message.model_dump(), "search_strategy": "keyword"})
+            with self.assertRaises(routes.HTTPException) as error:
+                await routes.process_input(changed)
+            self.assertEqual(error.exception.status_code, 409)
+        self.agent.assert_awaited_once()
+        self.http.put.assert_called_once()
+
     async def test_confirmation_keeps_proposal_key_and_replays_without_another_transfer(self):
         self.model.invoke.return_value.content = '{"fromUsername":"alex","toUsername":"linda"}'
 

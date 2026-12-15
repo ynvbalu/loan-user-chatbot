@@ -351,9 +351,9 @@ The [evaluation command](../loan-user-agentic-python-service/evaluation/compare_
 
 ## Evaluate reranking on Windows
 
-Run from `loan-user-agentic-python-service` with the [verified training index](#index-policy-vectors-on-windows). This optional experiment uses CPU inference and a temporary uv package environment. The chatbot does not load this model.
+Run from `loan-user-agentic-python-service` with the [verified training index](#index-policy-vectors-on-windows). This optional experiment uses CPU inference and a temporary uv package environment. [Policy chat](../loan-user-agentic-python-service/README.md#policy-search-strategies) uses the same scorer only when `hybrid_reranked` is enabled and requested.
 
-**One-time download.** Install the pinned [MiniLM cross-encoder](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/233902d25c440f23af6f7d6e94d2946bac0bee0a) files under ignored `var`. The [local scorer](../loan-user-agentic-python-service/evaluation/minilm.py) checks both SHA-256 digests before loading. The first uv invocation may download its two optional packages and dependencies.
+**One-time download.** Install the pinned [MiniLM cross-encoder](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/233902d25c440f23af6f7d6e94d2946bac0bee0a) files under ignored `var`. The [local scorer](../loan-user-agentic-python-service/src/rag/minilm.py) checks both SHA-256 digests before loading. The first uv invocation may download its two optional packages and dependencies.
 
 ```powershell
 $base = 'https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/resolve/233902d25c440f23af6f7d6e94d2946bac0bee0a'

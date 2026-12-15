@@ -19,7 +19,7 @@ class AnswerValidationTests(unittest.TestCase):
         self.report = {"wording": "accuracy_validation", "cases": {"08": self.case}}
 
     def test_preview_does_not_call_provider(self):
-        for version in ("v2", "v3", "v4", "v5"):
+        for version in ("v2", "v3", "v4", "v5", "v6"):
             result = validation.evaluate(self.report, "08", version)
             self.assertEqual(result["prompt_version"], version)
             self.assertEqual(result["chat_requests"], 0)
