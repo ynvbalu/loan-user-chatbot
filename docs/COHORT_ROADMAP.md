@@ -15,12 +15,16 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 | Milestone | Focus | Evidence to retain |
 | --- | --- | --- |
 | Week 1 · Released | Agent tools, user context, approvals, reliability and measurement | [Merged baseline and test history](IMPLEMENTATION_PROGRESS.md). [Week 1 release v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) at `20104c8`. |
-| Week 2 · W2.10.4 dynamic tool selection | Route questions to policy search, live records or clarification | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md), [evaluation cases](WEEK2_EVALUATION_PLAN.md), failure analysis and demo |
+| Week 2 · W2.10.5 planned | Compare four document search strategies in the chatbot | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions), [comparison plan](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison), ranked evidence and demo |
 | Weeks 3–4 · Open | Adapt the working application to new course material as it arrives | Reviewed scope, examples, tests and a release record for each week |
 | Week 5 · Tentative | Revisit staging alongside the cohort work | Reproducible build, persistent test data, access controls and recovery rehearsal |
 | Week 6 · Tentative | Demonstrate the integrated product and review release risks | [Production evidence](PRODUCTION_READINESS.md). Defer deployment if critical checks remain unresolved. |
 
 ### Where to resume
+
+**W2.10.5–W2.10.6 · Planned.** [PR #39](https://github.com/ynvbalu/loan-user-chatbot/pull/39) merged at `9ffbc09`. Start with one backend strategy per policy lookup, then add the optional dropdown and expandable retrieval details as separate increments. Compare semantic, keyword, hybrid and reranked hybrid search before changing any defaults. Keep the existing Spring and approval workflows independent.
+
+### Earlier Week 2 checks
 
 **W2.10.4 count regression.** Verify that “What about Linda?” can inherit an availability lookup while “How many users?” gets its own tool selection, even after another count. Check both sequences with simulated services.
 

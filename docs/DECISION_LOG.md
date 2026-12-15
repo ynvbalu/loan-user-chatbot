@@ -2,6 +2,10 @@
 
 Status as of 2026-12-14. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D30 · Compare search strategies in the chatbot
+
+**Adopted for planning · 2026-12-14.** [W2.10.5](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions) will offer one strategy per policy question through an optional dropdown. Showing ranked evidence and timings beside each answer lets a tester compare the same wording across methods. Running all four on every send would add work and potentially increase provider costs. Keep semantic search as the default and the controls hidden in production unless enabled. Implementation and paid testing remain separate decisions.
+
 ## D29 · Let the model select a read-only tool
 
 **Count questions · 2026-12-14.** The phrase “how many” can introduce a new topic. Dynamic routing sends the full question for selection. Only a named continuation such as “And Linda?” can inherit the previous user lookup. This avoids treating the thing being counted as a username. The default planner retains its existing handling of “How many?” after a loan lookup.
