@@ -1,5 +1,7 @@
 # Week 2 implementation plan
 
+**2026-12-14 · Next planned work.** [PR #39](https://github.com/ynvbalu/loan-user-chatbot/pull/39) merged at `9ffbc09`. [W2.10.5](#w2105-search-strategies-for-policy-questions) will let a tester choose how the chatbot searches documents and inspect the evidence behind each reply. The controls are planned only.
+
 **2026-12-14 · W2.10.4.** Start [dynamic tool selection](#w2104-dynamic-tool-selection) at `2219ea0`. The rewrite experiment remains off after [repeated workload questions lost ranking](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison).
 
 **W2.10.3 rewrite v2.** Keep v1 for comparison. Put the question after the catalog and distinguish missing topics from missing evidence. Check all 14 decisions before ranking. Require clarification only for F04, keep for F05, and a relevant expansion for at least one short workload probe. Compare top-five section ranks with rewriting off. Keep routing, filters and defaults unchanged. [V2 results](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) passed the clarification check but missed the target heading twice.
@@ -96,9 +98,45 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.10.2 · Structured evidence | [Evidence preparation and citations](#w2102-structured-evidence) | Show each supported row under its original headers and retain the conditions of a rule. |
 | W2.10.3 · Query rewriting | [Expand search terms](#w2103-query-rewriting) | Use eligible headings for incomplete phrasing, retain the question and clarify an ambiguous topic before search. |
 | W2.10.4 · Dynamic tool selection | [Read-only routing](#w2104-dynamic-tool-selection) | Measure how often unseen questions reach the correct read-only tool and preserve transaction safeguards. |
-| W2.10.5 · Proposed | Hybrid retrieval | Compare retrieval quality, cost and latency before any switch. |
-| W2.10.6 · Proposed | Final evaluation | Use new questions and report generation, routing and retrieval separately. |
+| W2.10.5 · Planned | [Policy search strategies](#w2105-search-strategies-for-policy-questions) | Run one selected strategy per policy lookup with the same access, date and citation checks. |
+| W2.10.5.1 · Planned | [Chatbot dropdown](#w21051-chatbot-dropdown) | Choose an enabled strategy for the next message. Preserve the choice on retry. |
+| W2.10.5.2 · Planned | [View retrieval details](#w21052-view-retrieval-details) | Inspect the actual search, ranked evidence and timings for a specific reply. |
+| W2.10.6 · Planned | [Final evaluation](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) | Compare the four strategies on identical questions. Report retrieval, routing, answer quality, latency and cost separately. |
 | W2.11 · Proposed | Submission | Prepare evaluation, demo, documentation and a reviewed milestone release. |
+
+## W2.10.5 Search strategies for policy questions
+
+**Goal.** Ask “What is the maximum workload for a senior loan officer?” under different search strategies and see which passages explain each answer. The existing router still decides whether the question needs documents, current records or an action. The selection applies only to document retrieval inside `search_loan_policies`. In a mixed eligibility question, Spring still supplies the current facts.
+
+| Dropdown label | Proposed request value | How to find passages |
+| --- | --- | --- |
+| Semantic Search | `semantic` | Use the existing Mistral query embedding and Qdrant similarity search. This is the baseline. |
+| Keyword Search | `keyword` | Rank eligible local passages with BM25. Skip the embedding and Qdrant calls. Answer generation can still use the model. |
+| Hybrid Search | `hybrid` | Run semantic and keyword retrieval once each, then combine their rankings with reciprocal rank fusion. |
+| Hybrid + Reranking | `hybrid_reranked` | Rescore the combined candidates against the question before selecting the final passages. Evaluate the existing local MiniLM experiment first. |
+
+**Backend scope.** Add an optional `search_strategy` to `UserInput` in `src/core/models.py`. Carry the validated choice through `src/api/routes.py` and the current turn in `src/core/memory.py` to `src/core/policy_tool.py` and `src/rag/retriever.py`. Reuse `src/rag/search.py` and `src/rag/hybrid_search.py`. Keep evaluation labels and scoring scripts outside the running service.
+
+**Acceptance checks**
+
+- Keep the selector opt-in and hidden by default in production. The server controls enabled strategies. An omitted choice preserves current behavior. Reject an unknown or disabled choice before paid calls. Report an unavailable strategy clearly without silently switching methods.
+- Run only the requested strategy. Share the same authorized corpus, effective date, filters, deadline, evidence budget and citation validation across modes. Avoid duplicate embedding or search calls in hybrid modes.
+- Include the normalized choice in the replay fingerprint. Retrying the same request returns its original response. Reusing its ID with a changed strategy yields a conflict. Keep plain-text clients, session isolation, approval rules and write safeguards intact.
+- Extend `tests/test_hybrid_search.py`, `tests/test_retriever.py`, `tests/test_policy_chat.py` and `tests/test_idempotency.py` with simulated services. Verify call counts, no evidence, unavailable components, expired deadlines and a live-record question that skips document search.
+
+### W2.10.5.1 Chatbot dropdown
+
+In `loan-user-frontend/src/components/ChatbotWidget.tsx`, place a labeled **Search strategy** dropdown above the input when policy search and the selector are enabled. Have `src/api/routes.py` expose the enabled choices and default without credentials or connection details. If the list is unavailable, hide the control and send the existing request format. Explain that the setting affects document questions only.
+
+Capture the choice with the submission. Changing the dropdown alone sends no request and leaves earlier replies unchanged. A retry keeps the original ID and choice. To compare another strategy, select it and send the question again as a new message. New Chat restores the default. Cover keyboard selection, hidden controls, retries and independent sessions in `e2e/tests/chatbot.spec.ts`.
+
+### W2.10.5.2 View retrieval details
+
+When the experiment is enabled, add optional, validated retrieval metadata to the structured API response. In `ChatbotWidget.tsx` and `PolicySources.tsx`, place an expandable **View retrieval details** below each response that ran a search. Bind it to that response and open it without another API call.
+
+- Show the strategy actually used, embedding model and vector store when applicable, unique candidates retrieved, passages selected, retrieval time, total response time and cited source count. Use measured values. Distinguish missing measurements from stages that did not run.
+- Show up to five selected passages in rank order with document, version, section, page when available and a bounded excerpt. Mark which were cited. Keep source permissions in force and exclude internal paths, prompts, raw provider traffic and private records.
+- Test a cited answer, a search with no supporting evidence and a reply from an older client contract. A Spring-only lookup, direct action or clarification that skipped retrieval must show no search panel.
 
 ## W2.10.4 Dynamic tool selection
 

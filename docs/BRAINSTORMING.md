@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-14 · How can a tester compare document searches?
+
+A server setting alone makes it hard to try the same question from the chat window. An automatic four-way comparison is convenient but can multiply provider calls. [D30](DECISION_LOG.md#d30--compare-search-strategies-in-the-chatbot) records the choice to run one selected strategy per message. Use the evaluation to decide whether local reranking earns its extra Windows setup and latency, and whether any strategy should replace the current default.
+
 ## 2026-12-14 · Which tool should handle an unfamiliar question?
 
 More trigger phrases leave gaps on unseen wording. Giving the business agent unrestricted access to retrieved text would mix evidence and action planning. [D29](DECISION_LOG.md#d29--let-the-model-select-a-read-only-tool) isolates the read decision. Compare the rate of correct first choices against the current router and track unnecessary clarification and added latency.

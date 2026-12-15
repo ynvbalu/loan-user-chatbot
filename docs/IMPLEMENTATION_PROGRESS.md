@@ -1,5 +1,9 @@
 # Implementation progress
 
+## 2026-12-14 · W2.10.5 search strategy planning
+
+[PR #39](https://github.com/ynvbalu/loan-user-chatbot/pull/39) merged at `9ffbc09`. The [next three increments](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions) cover backend search choices, a chatbot dropdown and per-answer retrieval details. The [evaluation plan](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) compares four strategies on the same questions. This entry records planning only. No runtime behavior or defaults changed.
+
 ## 2026-12-14 · W2.10.4 standalone counts after a follow-up
 
 The two new [FastAPI regressions](../loan-user-agentic-python-service/tests/test_read_router.py) failed on `462ec74`. The follow-up matcher skipped selection for “How many users?” after an availability lookup or another count. Dynamic routing now receives the full count question. “What about Linda?” still reuses the previous user lookup, and the default planner still understands “How many?” after a loan question.

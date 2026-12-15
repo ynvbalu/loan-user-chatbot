@@ -621,6 +621,17 @@ Ran [F01–F12](../loan-user-agentic-python-service/evaluation/answer_holdout.js
 
 The target remained in the top five but fell on both probes. The change corrected the repeated clarification on these cases without a measured retrieval gain. Keep rewriting disabled by default. Check fresh examples before considering wider use.
 
+## W2.10.6 Search strategy comparison
+
+**Planned after [W2.10.5](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions).** Compare Semantic Search, Keyword Search, Hybrid Search and Hybrid + Reranking on the same questions. The [88.7% mean Recall@5](#retrieval-accuracy-on-unseen-wording) came from an earlier ranking experiment. Measure today's semantic baseline again on the comparison set.
+
+1. Freeze at least 15 fresh, answerable synthetic questions with evidence labels before testing. Include exact identifiers, paraphrases, workload tables, exceptions and historical versions. Add separate controls for ambiguity, missing evidence and Spring-only questions.
+2. Compare retrieval directly with identical documents, visibility, effective dates, filters and passage limits. Keep query rewriting off. For the chatbot comparison, hold the router, model and answer prompt constant. Record questions that never reached retrieval as routing outcomes.
+3. Send each strategy as a separate request with an independent session and a fresh ID. Record the requested and actual strategy, passage ranks, candidate and selected counts, cited evidence, retrieval and total latency, token usage and estimated cost where available. Run scripted checks first. Paid comparisons require separate approval.
+4. Report mean Recall@5 against the **90% target**, answer completeness, citation support, appropriate clarification and abstention, median and p95 latency, and available cost estimates per strategy. Show misses and regressions alongside gains. Keep semantic search as the default pending review of the trade-offs. Require zero unauthorized evidence disclosures, business writes or new proposals from policy questions.
+
+**Frontend demonstration.** Ask “What is the maximum workload for a senior loan officer?” once per mode. Expand **View retrieval details** and compare the first five passages, cited sources and time taken. Confirm earlier answers retain their original details after the dropdown changes. Ask “Is Brian on duty today?” as a control. A Spring-only answer should show no document retrieval. Capture synthetic screenshots and a four-row comparison for the Week 2 report.
+
 ## Compare one variable at a time
 
 1. Freeze the corpus revision, question set, reference labels, user scope and sample records. Use additional development questions for tuning. If report cases influenced tuning, disclose it.
