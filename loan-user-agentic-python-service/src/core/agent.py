@@ -13,10 +13,15 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from src.config import settings
 from src.config.settings import AGENT_MAX_ITERATIONS, PROMPT_VERSION
-from .policy_tool import is_policy_request, search_loan_policies
+from .policy_tool import fixed_policy_request, is_policy_request, search_loan_policies
 from .prompt_loader import load_prompts
+from .read_router import create_read_router
 from .skills import SkillError, discover_skills, select_skills
-from .tools import transfer_loan, get_user_count, check_user_ooo, check_user_loans, set_user_ooo, llm
+from .tools import (transfer_loan, get_user_count, check_user_ooo, check_user_loans,
+                    is_change_command, set_user_ooo, llm)
+
+_USER_FOLLOWUP = re.compile(r"(?:what about|how about|and)(?: (?P<target>[\w.-]+?))?[?!.]?", re.I)
+_LEGACY_QUANTITY = re.compile(r"how many(?: [\w.-]+)?[?!.]?", re.I)
 
 
 def _parse_reply(message):
@@ -50,11 +55,17 @@ def create_agent():
     policy = tuple(s for s in skills if s.meta.name == "policy-intelligence")
     catalog = tuple(s for s in skills if s not in policy)
     policy_enabled = settings.RAG_ENABLED
+    choose_read = None
     phrases = ()
     if policy_enabled:
         if len(policy) != 1 or policy[0].meta.allowed_tools != (search_loan_policies.name,):
             raise SkillError("Policy chat requires an exclusively read-only policy skill")
         tools_list.append(search_loan_policies)
+        if settings.RAG_DYNAMIC_ROUTING:
+            allowed = {get_user_count.name}
+            for skill in skills:
+                allowed.update(skill.meta.allowed_tools)
+            choose_read = create_read_router(llm, allowed)
         try:
             from src.rag.phrases import catalog as phrase_catalog
             phrases = phrase_catalog()
@@ -107,7 +118,8 @@ def create_agent():
 
     def route(data):
         text = data["input"]
-        if is_policy_request(text, policy):
+        policy_match = is_policy_request(text, policy)
+        if policy_match and (not choose_read or fixed_policy_request(text)):
             if not policy_enabled:
                 return AgentFinish(return_values={"output": "Policy search is disabled. No changes were made."},
                                    log="Policy search disabled")
@@ -115,18 +127,30 @@ def create_agent():
             # call may change the question or turn evidence into an action.
             return AgentAction(tool=search_loan_policies.name, tool_input={"input_str": text}, log="")
         selected = select_skills(catalog, text)
-        if phrases and not selected:
+        if phrases and not selected and not policy_match:
             from src.rag.phrases import find
             phrase = find(text, phrases)
             if phrase:
                 return AgentAction(tool=search_loan_policies.name,
                                    tool_input={"input_str": text, "copied": True}, log="")
         history = data.get("chat_history", [])
-        if not selected and len(history) >= 2 and re.fullmatch(
-            r"(?:what about|how about|and|how many)(?: [\w.-]+)?[?!.]?", text.strip(), re.I
-        ):
-            # A short follow-up can inherit a lookup topic, never a write permission.
-            return pipeline(select_skills(catalog, history[-2].content), read_only=True)
+        followup = None
+        if not selected and len(history) >= 2:
+            question = text.strip()
+            followup = _USER_FOLLOWUP.fullmatch(question)
+            # Only the legacy planner inherits a skill for quantity questions.
+            # The dynamic router needs the whole question to choose what to count.
+            if not choose_read and (followup or _LEGACY_QUANTITY.fullmatch(question)):
+                return pipeline(select_skills(catalog, history[-2].content), read_only=True)
+        if choose_read and (policy_match or not is_change_command(text)):
+            # Policy results already return directly. Finish a business read with
+            # its validated observation instead of planning a second tool call.
+            if data["intermediate_steps"]:
+                _, observation = data["intermediate_steps"][-1]
+                return AgentFinish(return_values={"output": observation}, log="")
+            if followup and not policy_match:
+                return choose_read(text, followup_target=followup["target"] or "")
+            return choose_read(text)
         return pipeline(selected, read_only=False)
 
     agent_executor = AgentExecutor(

@@ -71,15 +71,19 @@ def _command_text(text: str) -> str:
 _REQUEST_PREFIX = r"(?:then,? )?(?:(?:can|could|would) you )?(?:please )?"
 
 
-def requested_status(text: str, username: str) -> bool | None:
-    """Only one explicit, positive command can authorize a status change."""
-    command = re.fullmatch(
+def _status_command(text: str) -> re.Match | None:
+    return re.fullmatch(
         rf"{_REQUEST_PREFIX}(?:mark|set|make|change|update) "
         r"(?P<target>[\w.-]+)(?:'s)? (?:(?:ooo )?status |availability )?(?:as |to )?"
         r"(?P<state>(?:not )?(?:ooo|available|out of (?:the )?office)|unavailable|in (?:the )?office|true|false)"
         r"[.!?]?",
         _command_text(text),
     )
+
+
+def requested_status(text: str, username: str) -> bool | None:
+    """Only one explicit, positive command can authorize a status change."""
+    command = _status_command(text)
     if not command:
         return None
     target = command["target"]
@@ -97,10 +101,7 @@ class TransferNames(BaseModel):
     toUsername: str = Field(pattern=r"^[\w.-]{1,64}$")
 
 
-def all_loans_request(text: str, source: str, destination: str) -> bool:
-    """Validate the original scope before offering a single-use approval."""
-    owner = re.escape(source)
-    target = re.escape(destination)
+def _transfer_command(text: str, owner: str, target: str) -> bool:
     return bool(re.fullmatch(
         rf"(?:(?:since |because )?{owner} is (?:ooo|out of (?:the )?office|unavailable)(?: today)?[,.] )?"
         rf"{_REQUEST_PREFIX}(?:transfer|move|reassign|give|assign|send) "
@@ -110,6 +111,17 @@ def all_loans_request(text: str, source: str, destination: str) -> bool:
         rf" to (?:{target}|him|her|them)[.!?]?",
         _command_text(text),
     ))
+
+
+def all_loans_request(text: str, source: str, destination: str) -> bool:
+    """Validate the original scope before offering a single-use approval."""
+    return _transfer_command(text, re.escape(source), re.escape(destination))
+
+
+def is_change_command(text: str) -> bool:
+    """Keep possible actions in the original workflow. Only the tools authorize them."""
+    name = r"[\w.-]{1,64}"
+    return bool(_status_command(text)) or _transfer_command(text, name, name)
 
 
 def _loan_count(data: dict) -> int:

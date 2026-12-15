@@ -1,5 +1,33 @@
 # Implementation progress
 
+## 2026-12-14 · W2.10.4 standalone counts after a follow-up
+
+The two new [FastAPI regressions](../loan-user-agentic-python-service/tests/test_read_router.py) failed on `462ec74`. The follow-up matcher skipped selection for “How many users?” after an availability lookup or another count. Dynamic routing now receives the full count question. “What about Linda?” still reuses the previous user lookup, and the default planner still understands “How many?” after a loan question.
+
+**Windows verification.** All 385 Python tests passed with each simulated provider and external connections blocked. Across both [count sequences](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks), each fresh count reached the router once, fetched the Spring total once and skipped username extraction. The repeated count returned four then five as the simulated records changed. All 27 offline Playwright scenarios passed with the default workflow. Skipped standalone Java and frontend checks and live provider calls. Actual tool selection still depends on the configured model.
+
+**Manual check.** Follow the [Brian and Linda example](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection), then send “How many users?” twice as separate messages. Check both structured responses for `get_user_count` and `data.user_count`.
+
+## 2026-12-14 · W2.10.4 PR #39 review fixes
+
+Reproduced both findings on `3b16d91` with simulated FastAPI requests. Each reversed, indirect or conflicting handoff caused one policy search and three Spring reads. The R04 follow-up offered only a staff count. After the fix all three invalid handoffs returned `NEEDS_INPUT` with zero lookups. The Brian and Linda turns each used `check_user_ooo` and fetched distinct records.
+
+The policy tool now compares the selected participants with the roles in the full question. Unrecognized handoff wording can require clarification. The session keeps the successful user lookup type for the next turn. A named follow-up checks the enabled menu and validates the new target. A replay leaves this state untouched. An intervening policy lookup, failed request, write or reset clears it.
+
+**Windows checks.** Passed 383 Python tests per simulated provider with external connections blocked, including seven new router tests. The first OpenAI run had one error in `test_cached_chat_and_metrics_reads`. The metrics module, ten isolated repetitions and the full rerun passed. The cause remains unconfirmed. All 27 offline Playwright cases passed with the default workflow. Dynamic routing was exercised through the [scripted API tests](../loan-user-agentic-python-service/tests/test_read_router.py). Skipped separate Java and frontend checks and all live calls. The [live routing score](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks) is unchanged.
+
+**Manual check.** With [dynamic routing enabled](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection), ask about Brian's availability, then ask “What about Linda?” in the same chat. Check the username and current status in each structured response. An eligibility request with competing recipients should ask for one explicit destination.
+
+## 2026-12-14 · W2.10.4 dynamic tool selection
+
+Started from [merged PR #38](https://github.com/ynvbalu/loan-user-chatbot/pull/38) at `2219ea0`. The [optional router](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection) lets the configured model select a read, a named handoff assessment or clarification. A validated choice becomes a LangChain action on the existing tools. Malformed, multiple or forbidden calls do not dispatch. Existing transfer commands, status changes, approvals and idempotency stay on their original paths. The feature and query rewriting are independently off by default.
+
+**Windows verification.** Passed 376 Python tests under each simulated provider with external connections blocked, including 14 new router tests. Corrected the mock streaming signature and a test that passed the mock method instead of its model. All 27 offline Playwright scenarios passed on isolated services. That suite exercises the default workflow with policy chat disabled. The FastAPI tests cover dynamic dispatch, hostile choices, session references, replay, expiry and pending approvals with simulated services. Skipped Java unit tests, frontend lint and production build for this Python-only change.
+
+**Live selection only.** [Mistral matched 9 of 12 expected decisions](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks) with 7,609 reported tokens and no retries. Two questions received unnecessary clarification and an ambiguous limit went to search. No tools, embedding requests, vector searches or Spring calls ran in this trial. Full live answers remain unverified. No changes to running apps, credentials or the index.
+
+**Manual check.** Follow the [Windows setup and synthetic examples](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection). Inspect the structured response and verify that an eligibility question leaves the records and pending transfer state unchanged when starting from a new chat. Keep the flag off by default while reviewing clarification errors and test new wording before wider use.
+
 ## 2026-12-14 · W2.10.3 rewrite decisions
 
 [Rewrite v2](../loan-user-agentic-python-service/src/prompts/rag/v2/rewrite.txt) puts the question last and distinguishes an unspecified subject from unavailable evidence. Added regression checks for message ordering, untrusted input and example IDs outside the catalog. The [live comparison](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) used three drafts, then replayed the final choices for ranking. Only F04 needed and received clarification. Both workload probes selected a less relevant section. Keep rewriting off by default.

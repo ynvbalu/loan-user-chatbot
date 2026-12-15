@@ -187,6 +187,9 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
     outcome = None
     # Only the immediately following message can confirm a proposal, once.
     pending, chat.pending = chat.pending, None
+    # Replays return before this point. Every new turn consumes the lookup topic,
+    # including early returns for policy answers, failed requests and approvals.
+    previous_read_tool, chat.last_read_tool = chat.last_read_tool, None
     reply = text.casefold().rstrip("!.")
     if reply in {"yes", "confirm", "yes please", "yes, please", "confirm transfer"}:
         if not pending or monotonic() - pending.created >= CONFIRM_SECONDS:
@@ -211,6 +214,7 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
     else:
         history = list(chat.history.messages)
         turn = Turn(text, business=chat.business, operation_id=operation_id,
+                    previous_read_tool=previous_read_tool,
                     previous_question=history[-2].content if history else "")
         token = current_turn.set(turn)
         try:
@@ -243,6 +247,7 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
             # out of subsequent business prompts, references and write approvals.
             return Reply(fingerprint, turn.outcome.message, turn.outcome)
         chat.business = turn.next_business()
+        chat.last_read_tool = turn.successful_user_lookup()
         if turn.proposal and user_input.session_id is None:
             answer = "Please specify both usernames: transfer all loans from SOURCE to DESTINATION."
             outcome = ChatResponse(message=answer, status="NEEDS_INPUT")

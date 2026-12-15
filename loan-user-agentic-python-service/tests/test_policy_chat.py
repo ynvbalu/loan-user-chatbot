@@ -36,6 +36,7 @@ def record(value):
 class PolicyChatTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(settings, "RAG_ENABLED", True))
+        self.enterContext(patch.object(settings, "RAG_DYNAMIC_ROUTING", False))
         self.enterContext(patch.object(settings, "RAG_ANSWER_VERSION", "v2"))
         self.enterContext(patch.object(settings, "RAG_QUERY_REWRITE", False))
         self.enterContext(patch.object(routes, "agent_executor", agent.create_agent()))

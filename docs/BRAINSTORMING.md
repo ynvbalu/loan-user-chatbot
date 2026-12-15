@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-14 · Which tool should handle an unfamiliar question?
+
+More trigger phrases leave gaps on unseen wording. Giving the business agent unrestricted access to retrieved text would mix evidence and action planning. [D29](DECISION_LOG.md#d29--let-the-model-select-a-read-only-tool) isolates the read decision. Compare the rate of correct first choices against the current router and track unnecessary clarification and added latency.
+
 Use this page for ideas worth revisiting. An idea here carries no approval to build it. Move decisions to the [decision log](DECISION_LOG.md) and results to [progress](IMPLEMENTATION_PROGRESS.md).
 
 ## 2026-12-14 · Can a heading make a good search worse?

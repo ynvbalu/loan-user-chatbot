@@ -1,5 +1,7 @@
 # Week 2 implementation plan
 
+**2026-12-14 · W2.10.4.** Start [dynamic tool selection](#w2104-dynamic-tool-selection) at `2219ea0`. The rewrite experiment remains off after [repeated workload questions lost ranking](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison).
+
 **W2.10.3 rewrite v2.** Keep v1 for comparison. Put the question after the catalog and distinguish missing topics from missing evidence. Check all 14 decisions before ranking. Require clarification only for F04, keep for F05, and a relevant expansion for at least one short workload probe. Compare top-five section ranks with rewriting off. Keep routing, filters and defaults unchanged. [V2 results](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) passed the clarification check but missed the target heading twice.
 
 **2026-12-14 · W2.10.3 query rewriting.** Built on local W2.10.2 commit `53f6bc3`. [Query rewriting](#w2103-query-rewriting) is available for opt-in evaluation. See the [Windows previews](WEEK2_KNOWLEDGE_BASE_PLAN.md#preview-query-rewriting-on-windows) and [offline results](WEEK2_EVALUATION_PLAN.md#w2103-query-rewriting-checks). Evaluate retrieval separately from answer generation, policy routing and access control.
@@ -93,10 +95,24 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.10.1 · Evidence-grounded answers | [Generation and citation changes](#w2101-evidence-grounded-answers) | Compare line selection with the existing quote-copying prompt on identical passages. Review meaning as well as citation validity. |
 | W2.10.2 · Structured evidence | [Evidence preparation and citations](#w2102-structured-evidence) | Show each supported row under its original headers and retain the conditions of a rule. |
 | W2.10.3 · Query rewriting | [Expand search terms](#w2103-query-rewriting) | Use eligible headings for incomplete phrasing, retain the question and clarify an ambiguous topic before search. |
-| W2.10.4 · Proposed | Dynamic tool selection | Measure how often unseen questions reach the correct read-only tool and preserve transaction safeguards. |
+| W2.10.4 · Dynamic tool selection | [Read-only routing](#w2104-dynamic-tool-selection) | Measure how often unseen questions reach the correct read-only tool and preserve transaction safeguards. |
 | W2.10.5 · Proposed | Hybrid retrieval | Compare retrieval quality, cost and latency before any switch. |
 | W2.10.6 · Proposed | Final evaluation | Use new questions and report generation, routing and retrieval separately. |
 | W2.11 · Proposed | Submission | Prepare evaluation, demo, documentation and a reviewed milestone release. |
+
+## W2.10.4 Dynamic tool selection
+
+**PR #39 count questions.** In `src/core/agent.py`, separate named continuations from standalone counts when dynamic routing is enabled. In `tests/test_read_router.py`, ask for the user count after two availability checks and twice in a fresh session. Each new count request must reach the model router once and use a fresh Spring count with no username extraction when the router selects `get_user_count`. Preserve the default planner and request replay.
+
+**PR #39 review checks.** Bind eligibility roles to the original question in `policy_tool.py`. Swapped, indirect, incomplete or conflicting selections must ask for clarification before any policy search or Spring request. In `memory.py`, `routes.py` and `agent.py`, retain only the successful user lookup type for a direct follow-up. Verify fresh reads for a new name, isolation, replay and expiry after intervening turns with simulated services.
+
+**Available for local evaluation.** [Enable model routing](../loan-user-agentic-python-service/README.md#optional-dynamic-tool-selection) separately from rewriting. The [first live selection trial](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks) matched 9/12 decisions. Keep the default unchanged. R02, R10 and R11 are now regression cases.
+
+**Goal.** Distinguish a workload ceiling in a policy from the number of loans an employee currently owns. Allow clarification and supported transfer eligibility checks. The existing action workflow remains the only way to change records.
+
+**Scope.** Gate selection in `src/config/settings.py` and `src/core/agent.py`. Load trusted instructions through `src/core/prompt_loader.py`. Give the configured LangChain model a bounded read-only menu in `src/core/read_router.py`. Preserve the original question and validate the decision before dispatch. Reuse the command validators in `src/core/tools.py` and the policy and live checks in `src/core/policy_tool.py`. Keep confirmed transfers, copied passages, session isolation, request replay and the existing response contracts.
+
+**Acceptance.** The feature requires explicit enablement and policy chat. Show at most one routing call per eligible turn. Test unfamiliar wording for policy and live questions, mixed eligibility, ambiguous input, malformed or multiple calls, forged names, budget exhaustion, deadlines and retry. Never send policy excerpts or Spring observations back into the router. No routing decision may cause a write or create a proposal. Compare against the [routing checks](WEEK2_EVALUATION_PLAN.md#w2104-routing-checks).
 
 ## W2.10.3 Query rewriting
 

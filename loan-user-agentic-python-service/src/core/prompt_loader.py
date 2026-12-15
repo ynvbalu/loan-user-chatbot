@@ -40,6 +40,11 @@ def load_filter_prompt(version: str, root: Path = PROMPT_ROOT / "rag") -> str:
 
 
 @lru_cache(maxsize=8)
+def load_router_prompt(version: str, root: Path = PROMPT_ROOT / "rag") -> str:
+    return _load(version, root, {"route": "choices"})["route"]
+
+
+@lru_cache(maxsize=8)
 def load_rewrite_prompt(version: str, root: Path = PROMPT_ROOT / "rag") -> str:
     return _load(version, root, {"rewrite": "as_of"})["rewrite"]
 
