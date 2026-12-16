@@ -14,6 +14,7 @@ The six-week goal is a single application that can demonstrate those steps end t
 | Yes | Consume the proposal once. Check current eligibility and request the transfer through Spring. | Week 1 |
 | What rule applies when a loan owner is away? | Find the applicable policy and cite the document version and section. Explain when evidence is missing. | Week 2 proposal |
 | Given that rule, could Alex's loans go to Linda? | Combine policy evidence and fresh read-only facts. Explain any missing conditions. Leave ownership unchanged. | Week 2 proposal |
+| How does the historical VA absence procedure differ from our training policy? | Cite each source and edition separately. Keep reference material outside operational decisions. | [Week 2 planned](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integration) |
 | Alex is away. Who could take all his loans? | Compare available officers against verified workload limits, explain gaps and cite the rules. Make no transfer proposal. | [Week 2 planned](WEEK2_REASSIGNMENT_PLAN.md) |
 
 Run the last example on fresh data or expect different facts after the transfer. See [manual scenarios](WEEK1_IMPLEMENTATION.md#local-regression-scenarios). A direct, fully specified command such as **Transfer all loans from Alex to Linda** can execute immediately. Use a question for advice.

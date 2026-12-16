@@ -20,7 +20,7 @@ For example, suppose the source has five active loans. An officer with 18 active
 | Current and incoming workload | Spring loans expose owner and status. The existing all-loans operation moves every owned loan. | Confirm which statuses count as active and check the whole transfer scope. Report total loans separately from active workload. Unknown status or unsupported scope blocks a recommendation. |
 | Applicable rules and exceptions | Existing policy search with visibility, version and date filters | Define reviewed, typed constraints with document, edition and section references. Check them against retrieved evidence. Withhold advice if a necessary condition is missing, conflicting or stale. |
 
-Only compare officers whose required facts are verified. If coverage of the candidate pool is incomplete, report the gap and avoid claiming a best choice. Spring does not currently enforce the training workload ceiling.
+Only compare officers whose required facts are verified. If coverage of the candidate pool is incomplete, report the gap and avoid claiming a best choice. Spring does not currently enforce the training workload ceiling. The [financial reference library](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integration) is for scoped Q&A. Exclude historical VA procedures and unrelated regulatory text from candidate ranking. If the applicable operational rule cannot be verified, withhold the recommendation.
 
 ## Workflow
 

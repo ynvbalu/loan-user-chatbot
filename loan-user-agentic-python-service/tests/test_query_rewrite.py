@@ -10,6 +10,7 @@ from langchain_core.messages import AIMessage
 
 from src.core.prompt_loader import load_rewrite_prompt
 from src.rag import chat, query_rewrite, retriever, search
+from src.rag.strategy import SearchStrategy
 
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline", "MISTRAL_API_KEY": "offline"}):
     from src.core import backend_client as backend
@@ -155,11 +156,16 @@ class RetrievalTests(unittest.TestCase):
 
     def test_clarification_skips_embedding_and_answer_generation(self):
         self.model.invoke.return_value = AIMessage(content='{"choice":"clarify"}')
-        result = self.run_question()
-        self.assertEqual(result["reason"], "ambiguous_question")
-        self.assertEqual((result["embedding_requests"], result["chat_requests"]), (0, 0))
-        self.assertFalse(result["citations"])
-        self.model.invoke.assert_called_once()
+        for mode in SearchStrategy:
+            with self.subTest(mode=mode), patch.object(search, "rank_groups") as rank:
+                self.model.invoke.reset_mock()
+                result = retriever.run(self.question, live=True, prompt_version="v5",
+                                       rewrite_query=True, strategy=mode)
+                self.assertEqual(result["reason"], "ambiguous_question")
+                self.assertEqual((result["embedding_requests"], result["chat_requests"]), (0, 0))
+                self.assertFalse(result["citations"])
+                self.model.invoke.assert_called_once()
+                rank.assert_not_called()
         self.rank.assert_not_called()
 
     def test_closure_after_rewrite_prevents_dense_retrieval(self):

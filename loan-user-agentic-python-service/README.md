@@ -101,7 +101,7 @@ After a successful availability or loan lookup, a short follow-up with another u
 
 ### Optional policy query rewriting
 
-**Known issue (P2).** Keep `RAG_QUERY_REWRITE=false` for keyword, hybrid and reranked hybrid searches. Expanded headings currently reach BM25 and MiniLM and can introduce matches absent from the original question. See the [offline reproduction and pending fix checks](../docs/WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input).
+**W2.10.5.1A.** Only the query embedding can use expanded headings. BM25, MiniLM and answer generation use the original question. Hybrid results can still change through the vector ranking. Keyword search skips embeddings and Qdrant even with rewriting enabled, but the rewrite call can still request clarification. See the [offline regression checks](../docs/WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input).
 
 **W2.10.3 is off by default.** With policy chat configured, set `RAG_QUERY_REWRITE=true` in the ignored service `.env` and restart Python. Restarting clears sessions and pending approvals. Remove the setting or set it to `false` and restart to disable it. The setting is independent of `RAG_ANSWER_VERSION`. Live use can add one paid chat call per eligible policy lookup.
 

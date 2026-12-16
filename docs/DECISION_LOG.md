@@ -2,6 +2,10 @@
 
 Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D34 · Refresh embeddings before expanding the library
+
+**Adopted for planning only · 2026-12-16.** Schedule [incremental refresh](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-indexing) before [financial document integration](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integration). Exact-build recovery alone cannot reuse unchanged passages across corpus revisions. Plan to validate cached vectors and publish coherent revisions, at the cost of temporary staging space. Review VA and CFPB sources first. Keep reference material separate from operational authority and the training benchmark. No acquisition, publication, paid processing or index updates are approved by this decision.
+
 ## D33 · Plan a read-only coverage recommendation
 
 **Adopted for planning only · 2026-12-16.** Use [LangGraph inside one read-only tool](WEEK2_REASSIGNMENT_PLAN.md#workflow) for a request that can stop at source verification, policy lookup or candidate comparison. This makes each exit independently testable. A named-pair lookup can keep its existing path. Retain LangChain Classic for tool selection and keep transfer approval outside the graph. Role data and ordering criteria remain open. No dependency or implementation change is approved.

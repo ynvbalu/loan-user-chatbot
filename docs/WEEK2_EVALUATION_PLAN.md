@@ -629,9 +629,9 @@ Two copied labels against the verified local corpus returned the expected LOAD-0
 
 ### Deferred P2 — Query rewriting changes keyword and reranker input
 
-**Open · 2026-12-15.** [PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41#issuecomment-7746994527) merged at `18e9f0e` with this issue deferred. When the rewriter appends a title and heading, [search.py](../loan-user-agentic-python-service/src/rag/search.py) passes the expanded question to every ranking step. BM25 indexes those same titles and headings, so it can find passages solely because the model chose their heading. MiniLM also scores against the added words. Only the embedding should receive them.
+**Original defect · 2026-12-15.** [PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41#issuecomment-7746994527) merged at `18e9f0e` with this issue deferred. When the rewriter appends a title and heading, [search.py](../loan-user-agentic-python-service/src/rag/search.py) passed the expanded question to every ranking step. BM25 indexes those same titles and headings, so it can find passages solely because the model chose their heading. MiniLM also scored against the added words. Only the embedding should receive them.
 
-**Workaround.** Keep `RAG_QUERY_REWRITE=false` (the default) for keyword, hybrid and reranked hybrid searches. The four-mode pilot ran with rewriting off.
+**Fixed locally · 2026-12-16.** W2.10.5.1A separates the embedding query from the original ranking input. Keep `RAG_QUERY_REWRITE=false` for comparable measurements with the four-mode pilot. The fix does not guarantee a useful vector expansion.
 
 **Offline reproduction.** From the repository root in PowerShell, use the [synthetic search fixture](../loan-user-agentic-python-service/tests/test_search.py). It supplies the local corpus and mock transports. The probe uses real BM25 and fusion, an empty simulated vector ranking and a simulated scorer. It needs no credentials, model files or running services.
 
@@ -668,13 +668,36 @@ finally:
 } finally { Pop-Location }
 ```
 
-Each mode printed **0 passages off and 5 on**. The scorer received `unmatched\nSample guide\nEligibility`. These counts describe this fixture only.
+Before the fix, each mode printed **0 passages off and 5 on**. The scorer received `unmatched\nSample guide\nEligibility`. After the fix, each printed **0 off and 0 on**. No candidates reached the scorer. These counts describe this fixture only.
 
-**Checks for the later fix**
+**Regression checks**
 
-- [ ] Return zero passages in both runs for all three modes. Keep keyword search free of embedding and Qdrant requests.
-- [ ] With a nonempty candidate pool, verify BM25 and MiniLM receive the original question and only the embedding receives the expansion.
-- [ ] Confirm clarification still stops before retrieval. Add automated regression tests and rerun both simulated-provider suites.
+- [x] Return zero passages in both runs for all three modes. Keep keyword search free of embedding and Qdrant requests.
+- [x] With a nonempty candidate pool, verify BM25 and MiniLM receive the original question and only the embedding receives the expansion.
+- [x] Confirm clarification still stops before retrieval. Add automated regression tests and rerun both simulated-provider suites.
+
+## Incremental refresh checks
+
+For [W2.10.5.1B](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-indexing), use disposable snapshots, simulated Mistral and a fake Qdrant store in `tests/test_embeddings.py` and `tests/test_indexing.py`. Record input counts, provider calls, vectors reused, points written or retired and the active revision. A preview must make zero provider calls and zero writes.
+
+| Change | Required outcome |
+| --- | --- |
+| Identical refresh or second run after success | Zero embedding requests and zero point writes. |
+| Add a document containing duplicate and novel text | Embed each distinct new compatible input once. Retain independent citations and visibility for identical text. |
+| Change one section or its embedded prefix | Recompute only changed inputs, including any affected neighbors. Compare with a clean build on identical fixtures. |
+| Correct a URL or restrict visibility without changing input text | Zero re-embeddings. Update references and prevent access through every search mode and replay. |
+| Explicit removal or superseded edition | No obsolete current results. A permitted historical question can still retrieve the applicable archived edition. |
+| Missing file, corrupt cache, incompatible model or preprocessing | Block unsafe reuse. Distinguish failure from intentional removal. Preview required rebuilds before spending credits. |
+| Interrupt embedding or staging, then resume | Reuse only validated batches. Keep partial results invisible. Verify consistent search and citations after publication and rollback. |
+
+## Financial source checks
+
+Keep [W2.10.5.1C](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integration) separate from the 30 training cases. Start with synthetic PDF and HTML fixtures in ingestion, chunking, metadata filter, search and policy chat tests. Use approved excerpts only after source review. Freeze an independent answer key with source, edition, page or subsection, required conditions and excluded authorities.
+
+- Check historical VA absence coverage at 20 and 21 business days. Preserve the difference between discretionary and mandatory action. Never present a historical procedure as a current rule.
+- Check CFPB continuity of contact alongside scope and exemptions. Ask for missing program details when applicability cannot be established. An internal workload question must not inherit a regulatory deadline.
+- Run the same scope checks across all four modes, copied headings and explicit comparisons. Require correct source labels and citations, zero unauthorized evidence, zero policy-triggered writes and zero transfer proposals.
+- Verify the browser selector, dated references, retries and rejection of unavailable choices. Confirm the original training corpus still resolves its 67 evidence labels. Report coverage gaps, skipped sources and review status separately.
 
 ## Reassignment recommendation checks
 
