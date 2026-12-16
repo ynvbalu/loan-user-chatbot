@@ -128,12 +128,15 @@ def dense_rankings(question: str, scope: SearchScope, groups: dict[str, dict[str
 
 
 def rank_groups(question: str, scope: SearchScope, groups: dict[str, dict[str, VectorPoint]],
-                strategy: SearchStrategy, **transports) -> tuple[dict, int | None]:
-    """Rank only the authorized groups. Share one embedding across vector searches."""
+                strategy: SearchStrategy, *, embedding_query: str | None = None,
+                **transports) -> tuple[dict, int | None]:
+    """Use expanded wording only for the shared embedding, never for BM25 or MiniLM."""
     remaining()
     strategy = SearchStrategy(strategy)
+    if embedding_query is None:
+        embedding_query = question
     if strategy == SearchStrategy.SEMANTIC:
-        return dense_rankings(question, scope, groups, TOP_K, **transports)
+        return dense_rankings(embedding_query, scope, groups, TOP_K, **transports)
 
     from . import hybrid_search, minilm
 
@@ -141,7 +144,7 @@ def rank_groups(question: str, scope: SearchScope, groups: dict[str, dict[str, V
     dense, tokens = {}, None
     if strategy != SearchStrategy.KEYWORD:
         remaining()
-        dense, tokens = dense_rankings(question, scope, groups, hybrid_search.DEPTH, **transports)
+        dense, tokens = dense_rankings(embedding_query, scope, groups, hybrid_search.DEPTH, **transports)
     rankings = {}
     for name, allowed in groups.items():
         remaining()
@@ -192,17 +195,18 @@ def run_variants(question: str, variants: dict[str, Filters], *, as_of: str | No
             report["rewrite"] = {"status": status, "requests": 0, "tokens": None}
         return report
 
+    embedding_query = question
     if rewriter is not None:
         # Each heading must be visible after every explicit and inferred filter.
         allowed = next(iter(groups.values()))
         chunks = (scope.chunks[p.payload["chunk_id"]] for p in allowed.values())
         headings = ((chunk["title"], chunk["heading"]) for chunk in chunks)
-        question, report["rewrite"] = rewriter(question, scope.when, headings)
-        if question is None:
+        embedding_query, report["rewrite"] = rewriter(question, scope.when, headings)
+        if embedding_query is None:
             return report
 
-    rankings, tokens = rank_groups(question, scope, groups, strategy, mistral_transport=mistral_transport,
-                                  qdrant_transport=qdrant_transport)
+    rankings, tokens = rank_groups(question, scope, groups, strategy, embedding_query=embedding_query,
+                                  mistral_transport=mistral_transport, qdrant_transport=qdrant_transport)
     if strategy != SearchStrategy.KEYWORD:
         report.update(requests_to_mistral=1, prompt_tokens=tokens)
     for name, hits in rankings.items():
