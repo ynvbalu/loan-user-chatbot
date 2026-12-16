@@ -41,6 +41,10 @@ Keep embedding configuration independent of answer generation. Record model revi
 
 Promotional access can expire. Keep claim links, codes, credit balances, renewal terms and account details private. Verify current billing and expiry in the provider account before an experiment. No trial or subscription is necessary to run offline tests. The embedding preview does not redeem credits or submit text. The optional live command uses the existing Mistral account.
 
+## Planned knowledge base refresh
+
+[W2.10.5.1B](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-indexing) keeps Mistral and Qdrant. Use Python SHA-256 fingerprints, validated local snapshots and a staged collection to reuse compatible embeddings. Check Qdrant storage headroom before staging. [W2.10.5.1C](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integration) adds reviewed PDF sections and regulatory HTML to the plan. Evaluate HTML parsing on saved fixtures before choosing a dependency. No new database or background service is planned.
+
 ## Planned LangGraph workflow
 
 [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) reserves LangGraph for the conditional, read-only coverage recommendation workflow. LangChain Classic keeps the existing agent and tool interface. Spring supplies operational facts, the configured policy search supplies evidence, and Python checks capacity and eligibility. Review Windows compatibility and dependency locks before adding LangGraph. No new dependency or startup step is required today.

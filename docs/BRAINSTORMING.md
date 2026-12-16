@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-16 · How much of a policy refresh can we reuse?
+
+Rebuilding every vector is simple but repeats provider work. Updating a live collection in place risks mixing old citations with new passages. [D34](DECISION_LOG.md#d34--refresh-embeddings-before-expanding-the-library) proposes staging a verified revision. Can the current collection budget accommodate staging? Which source editions permit each intended use? Resolve these questions before any live refresh.
+
 ## 2026-12-16 · Who can cover an absent officer?
 
 The [recommendation plan](WEEK2_REASSIGNMENT_PLAN.md) needs a verified role before it can apply a workload limit. A synthetic mapping would isolate the Windows demo. A Spring field would keep the role with the officer but change the API and seed data. Which should own the role, which statuses count toward capacity, and does policy justify ranking by remaining capacity? Keep these questions open for W2.10.5.5A.

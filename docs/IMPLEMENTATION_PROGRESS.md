@@ -1,5 +1,17 @@
 # Implementation progress
 
+## 2026-12-16 · Knowledge base expansion planned
+
+Added W2.10.5.1B and W2.10.5.1C to the [roadmap](COHORT_ROADMAP.md#where-to-resume) before retrieval visualization. Documented the [refresh checks](WEEK2_EVALUATION_PLAN.md#incremental-refresh-checks) and [financial source checks](WEEK2_EVALUATION_PLAN.md#financial-source-checks). Source permissions, edition review and staging capacity remain open. This planning update changed documentation only. No downloads, ingestion, embeddings, index writes or application tests were performed for these steps.
+
+## 2026-12-16 · W2.10.5.1A preserve the original ranking input
+
+In `src/rag/search.py`, keep expanded text separate for the embedding request. BM25 and MiniLM use the submitted question. The existing answer and clarification paths, scope, deadline and defaults are unchanged.
+
+**Windows verification.** Before the fix, six subtests failed in `tests/test_search.py`. The [offline probe](WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input) now returns zero matches with rewriting on or off in all three affected modes. A populated fixture checks each ranking input and provider call count. `tests/test_query_rewrite.py` covers clarification across all four modes. Initial suite imports failed when the sandbox could not load the tokenizer. With the normal Windows cache, all 410 Python tests passed under simulated OpenAI and all 410 under simulated Mistral.
+
+**Limits.** No live AI, Qdrant, browser or Java checks. Expansion can still change vector candidates. To check locally, repeat the linked probe. Keep rewriting disabled for baseline comparisons.
+
 ## 2026-12-16 · W2.10.5.5 added to the plan
 
 Documented [coverage recommendations](WEEK2_REASSIGNMENT_PLAN.md) and [separate evaluation cases](WEEK2_EVALUATION_PLAN.md#reassignment-recommendation-checks). Spring exposes availability and loan status but lacks officer roles and workload enforcement. Resolve these boundaries before implementation. The graph, tool and UI remain planned. No dependencies, application code or data changed. Application tests and live calls were skipped for this documentation update.
