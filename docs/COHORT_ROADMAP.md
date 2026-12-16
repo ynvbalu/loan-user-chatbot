@@ -15,7 +15,7 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 | Milestone | Focus | Evidence to retain |
 | --- | --- | --- |
 | Week 1 · Released | Agent tools, user context, approvals, reliability and measurement | [Merged baseline and test history](IMPLEMENTATION_PROGRESS.md). [Week 1 release v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) at `20104c8`. |
-| Week 2 · W2.10.5.1B next | Trace policy answers from search to citation | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md#implementation-sequence), [comparison plan](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison), ranked evidence and demo |
+| Week 2 · W2.10.5.1B verified offline | Trace policy answers from search to citation | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md#implementation-sequence), [comparison plan](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison), ranked evidence and demo |
 | Weeks 3–4 · Open | Adapt the working application to new course material as it arrives | Reviewed scope, examples, tests and a release record for each week |
 | Week 5 · Tentative | Revisit staging alongside the cohort work | Reproducible build, persistent test data, access controls and recovery rehearsal |
 | Week 6 · Tentative | Demonstrate the integrated product and review release risks | [Production evidence](PRODUCTION_READINESS.md). Defer deployment if critical checks remain unresolved. |
@@ -25,7 +25,7 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 **2026-12-16 · Retrieval inputs verified locally.** The [search dropdown](https://github.com/ynvbalu/loan-user-chatbot/pull/42) is merged. Keep the current defaults and implement one approved step at a time.
 
 1. [W2.10.5.1A](WEEK2_IMPLEMENTATION_PLAN.md#w21051a-preserve-the-original-question) — Verified locally. Only embeddings receive expanded headings. Both simulated-provider suites passed.
-2. [W2.10.5.1B](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-indexing) — Next, reuse verified embeddings for unchanged inputs. Test zero-call refreshes, additions, revisions, retirement and rollback.
+2. [W2.10.5.1B](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-indexing) — Offline checks passed for refresh, staging and recovery. Review the [Windows preview](WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-an-existing-index-on-windows), model identity and collection capacity before any live changes. [Pinned builds](WEEK2_KNOWLEDGE_BASE_PLAN.md#embedding-version-safeguards) passed simulations. No historical alias migration or live rebuild was authorized.
 3. [W2.10.5.1C](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integration) — Review financial sources and integrate approved sections with institution, date and authority filters. Keep the training baseline isolated.
 4. [W2.10.5.2](WEEK2_IMPLEMENTATION_PLAN.md#w21052-view-retrieval-details) — Show ranking changes, selected and cited passages, and timings per reply without a second request.
 5. [W2.10.5.3](WEEK2_IMPLEMENTATION_PLAN.md#w21053-validate-evidence-and-clarify-ambiguity) — Test answers requiring several passages, focused clarifications and missing evidence. Preserve zero writes on policy questions.

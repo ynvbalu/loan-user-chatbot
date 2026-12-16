@@ -13,7 +13,7 @@ import httpx
 from src.core.prompt_loader import PromptConfigError
 from src.core.turn_deadline import remaining
 
-from . import chat, query_rewrite
+from . import chat, query_rewrite, revisions
 from .chunking import ChunkingError
 from .embeddings import embedding_key, load_corpus
 from .indexing import policy_points, unit_direction
@@ -58,20 +58,27 @@ class SearchScope:
     collection_size: int
     points: dict[str, VectorPoint]
     chunks: dict[str, dict]
+    revision: str | None = None
 
 
 def prepare_scope(question: str, as_of: str | None) -> SearchScope:
     """Resolve visibility and effective dates once for every ranking method."""
     if not isinstance(question, str) or not question.strip() or len(question.encode()) > MAX_INPUT_BYTES:
         raise EmbeddingError(f"Provide a nonblank question of at most {MAX_INPUT_BYTES} UTF-8 bytes")
-    bundle, chunks = load_corpus()
+    revision = revisions.active_revision(revisions.HOME)
+    if revision:
+        directory = revisions.folder(revisions.HOME, revision)
+        bundle, chunks = load_corpus(directory / "embeddings.json", chunks_path=directory / "chunks.json")
+        revisions.verify_bundle(directory, revision, bundle)
+    else:
+        bundle, chunks = load_corpus()
     reference = bundle["manifest"]["as_of"]
     when = _effective_date(as_of, reference)
     points = policy_points(bundle)
     allowed = {key: p for key, p in points.items() if _eligible(p.payload, when, reference)}
     ids = {p.payload["chunk_id"] for p in allowed.values()}
     local = {c["chunk_id"]: c for c in chunks if c["chunk_id"] in ids}
-    return SearchScope(when, bundle["returned_model"], len(points), allowed, local)
+    return SearchScope(when, bundle["returned_model"], len(points), allowed, local, revision)
 
 
 def passage(chunk: dict) -> dict:
@@ -111,7 +118,7 @@ def _rank(store: SearchStore, vector: list[float], allowed: dict[str, VectorPoin
 def dense_rankings(question: str, scope: SearchScope, groups: dict[str, dict[str, VectorPoint]],
                    limit: int, *, mistral_transport=None, qdrant_transport=None) -> tuple[dict, int | None]:
     """Embed once and verify each Qdrant result against the same trusted corpus."""
-    with connect(transport=qdrant_transport) as store:
+    with connect(transport=qdrant_transport, spec=revisions.collection(scope.revision)) as store:
         info = check_collection(store)
         if info.points is not None and info.points < scope.collection_size:
             raise VectorStoreError("Policy collection appears incomplete. Verify the index")
@@ -119,9 +126,7 @@ def dense_rankings(question: str, scope: SearchScope, groups: dict[str, dict[str
             key = embedding_key()
             # The turn may have closed during collection inspection or client setup.
             remaining()
-            batch = embed_batch(client, key, [question.strip()])
-        if batch.model != scope.model:
-            raise EmbeddingError("Query and policy embedding models differ")
+            batch = embed_batch(client, key, [question.strip()], model=scope.model)
         rankings = {name: _rank(store, batch.vectors[0], allowed, scope.chunks, limit)
                     for name, allowed in groups.items()}
     return rankings, batch.prompt_tokens

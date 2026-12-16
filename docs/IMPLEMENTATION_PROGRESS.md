@@ -1,5 +1,19 @@
 # Implementation progress
 
+## 2026-12-16 · W2.10.5.1B model pinning
+
+New builds request `mistral-embed-2312`. Query and refresh requests follow the recorded revision. Unversioned inputs retain the [rebuild safeguard](WEEK2_KNOWLEDGE_BASE_PLAN.md#embedding-version-safeguards). The [live comparison](WEEK2_EVALUATION_PLAN.md#incremental-refresh-checks) covered five synthetic passages in one embedding request. No historical version was established. The bundle fingerprint was unchanged and the local preview scheduled zero work for 165 unchanged passages.
+
+All 428 Python tests passed on Windows for each simulated provider. No Qdrant, live chat, browser, Java or frontend tests ran. A future addition to the alias bundle still needs historical proof and a reviewed migration or a separately approved pinned rebuild. No local override was enabled.
+
+## 2026-12-16 · W2.10.5.1B incremental embedding and indexing
+
+Added [Windows preview and recovery](WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-an-existing-index-on-windows), exact-input reuse and deduplication, resumable batches, isolated Qdrant staging and a pinned search revision. The existing installation remains selected until explicit publication. No additional financial documents were imported.
+
+**Windows checks.** The first refresh tests exposed a long temporary checkpoint path. A shorter filename with the plan identity checked inside the checkpoint resolved it. All 426 Python tests passed separately with simulated OpenAI and Mistral. The read-only local preview found 14 unchanged documents, 165 reusable passages and zero planned embeddings, batches or point writes.
+
+**Limits.** Live provider calls, Qdrant operations, browser, Java and frontend checks were skipped. Before a live rollout, review the full-rebuild warning for the existing model alias, confirm storage and quota, and obtain separate approval. Verify fresh citations and cleared replay state after restarting Python. The running apps and current index were left alone.
+
 ## 2026-12-16 · Knowledge base expansion planned
 
 Added W2.10.5.1B and W2.10.5.1C to the [roadmap](COHORT_ROADMAP.md#where-to-resume) before retrieval visualization. Documented the [refresh checks](WEEK2_EVALUATION_PLAN.md#incremental-refresh-checks) and [financial source checks](WEEK2_EVALUATION_PLAN.md#financial-source-checks). Source permissions, edition review and staging capacity remain open. This planning update changed documentation only. No downloads, ingestion, embeddings, index writes or application tests were performed for these steps.

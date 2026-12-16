@@ -12,6 +12,7 @@ from .embeddings import SCOPES, load_complete
 from .ingestion import IngestionError
 from .mistral_embeddings import EmbeddingError
 from .qdrant import connect
+from .revisions import HOME, active_revision
 from .vector_store import PointStore, VectorPoint, VectorStoreError, check_collection
 
 
@@ -101,6 +102,8 @@ def reconcile(store: PointStore, bundle: dict, *, apply: bool = False) -> dict:
 
 
 def run(*, apply: bool = False, transport=None) -> dict:
+    if active_revision(HOME):
+        raise EmbeddingError("A versioned index is active. Use src.rag.refresh")
     bundle = load_complete()
     with connect(transport=transport) as store:
         return reconcile(store, bundle, apply=apply)

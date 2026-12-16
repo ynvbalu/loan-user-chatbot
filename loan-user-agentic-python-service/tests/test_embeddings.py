@@ -16,12 +16,13 @@ from src.rag.mistral_embeddings import (
     MAX_BATCH_BYTES,
     MAX_BATCH_SIZE,
     MODEL,
+    PINNED_MODEL,
     EmbeddingError,
     embed_batch,
 )
 
 
-def response(count, *, model=MODEL):
+def response(count, *, model=PINNED_MODEL):
     # Reverse the response order to test alignment by index rather than list position.
     return {
         "model": model,
@@ -43,7 +44,7 @@ class MistralClientTest(unittest.TestCase):
             self.assertEqual(request.method, "POST")
             self.assertEqual(str(request.url), ENDPOINT)
             self.assertEqual(json.loads(request.content), {
-                "input": ["first", "second"], "model": MODEL, "encoding_format": "float",
+                "input": ["first", "second"], "model": "mistral-embed-2312", "encoding_format": "float",
             })
             self.assertTrue(request.headers["Authorization"] == "Bearer offline-test")
             self.assertEqual(request.extensions["timeout"]["connect"], 10)
@@ -125,6 +126,7 @@ class EmbeddingRunTest(unittest.TestCase):
 
     def execute(self, mode="live", responder=None):
         def handler(request):
+            self.assertEqual(json.loads(request.content)["model"], PINNED_MODEL)
             inputs = json.loads(request.content)["input"]
             self.requests.append(inputs)
             if responder:
@@ -198,10 +200,19 @@ class EmbeddingRunTest(unittest.TestCase):
         self.assertEqual(self.execute()["cached"], 1)
         self.assertEqual(self.requests[1], self.requests[2])
 
+    def test_old_unversioned_checkpoint_never_resumes_with_pinned_inputs(self):
+        self.execute("probe")
+        data = json.loads(self.pending.read_bytes())
+        data["returned_model"] = MODEL
+        self.pending.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(EmbeddingError, "Unversioned partial"):
+            self.execute()
+        self.assertEqual(len(self.requests), 1)
+
     def test_invalid_checkpoint_or_model_change_stops_run(self):
         self.execute("probe")
         with self.assertRaisesRegex(EmbeddingError, "model changed"):
-            self.execute(responder=lambda n: httpx.Response(200, json=response(n, model="mistral-embed-2312")))
+            self.execute(responder=lambda n: httpx.Response(200, json=response(n, model=MODEL)))
         data = json.loads(self.pending.read_bytes())
         data["active"][0]["chunk_id"] = "different"
         self.pending.write_text(json.dumps(data), encoding="utf-8")
