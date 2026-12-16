@@ -2,6 +2,14 @@
 
 Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D36 · Require historical evidence for legacy model identity
+
+**Adopted locally · 2026-12-16.** Pin fresh builds to `mistral-embed-2312`. Preserve the original model label on existing data. Five similar samples establish agreement on those inputs only. No local compatibility exception is enabled. An alias-only baseline requires a reviewed rebuild when new text would be mixed into it, unless a future migration establishes historical provenance. See [version safeguards](WEEK2_KNOWLEDGE_BASE_PLAN.md#embedding-version-safeguards).
+
+## D35 · Publish one verified policy revision
+
+**Adopted locally · 2026-12-16.** [Incremental refresh](WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-an-existing-index-on-windows) keeps the sortable passage metadata separate from the exact input used for vector reuse. Since the corpus hash changes every payload, stage all target points in an isolated collection and switch one local revision pointer after verification. This needs extra collection capacity and a Python maintenance restart. Avoid combining fresh vectors with an unversioned baseline. Retain prior revisions for authorized rollback.
+
 ## D34 · Refresh embeddings before expanding the library
 
 **Adopted for planning only · 2026-12-16.** Schedule [incremental refresh](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-indexing) before [financial document integration](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integration). Exact-build recovery alone cannot reuse unchanged passages across corpus revisions. Plan to validate cached vectors and publish coherent revisions, at the cost of temporary staging space. Review VA and CFPB sources first. Keep reference material separate from operational authority and the training benchmark. No acquisition, publication, paid processing or index updates are approved by this decision.

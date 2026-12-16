@@ -34,7 +34,7 @@ def sample_data():
         for i in range(33)
     ]
     rows = [
-        dict(embeddings._metadata(c), embedding=[i + 1, 2] + [0.0] * (DIMENSIONS - 2))
+        dict(embeddings.metadata(c), embedding=[i + 1, 2] + [0.0] * (DIMENSIONS - 2))
         for i, c in enumerate(chunks)
     ]
     bundle = {
@@ -46,6 +46,7 @@ def sample_data():
 
 class BundleTest(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(indexing, "active_revision", return_value=None))
         self.path = Path(self.enterContext(TemporaryDirectory())) / "embeddings.json"
         manifest, chunks, self.data = sample_data()
         self.enterContext(patch.object(embeddings, "prepare", return_value=(manifest, chunks)))
@@ -79,6 +80,7 @@ class BundleTest(unittest.TestCase):
 
 class IndexTest(unittest.TestCase):
     def setUp(self):
+        self.active = self.enterContext(patch.object(indexing, "active_revision", return_value=None))
         self.bundle = sample_data()[2]
         self.enterContext(patch.object(indexing, "load_complete", return_value=self.bundle))
         self.enterContext(patch.dict(os.environ, {}, clear=True))
@@ -93,6 +95,12 @@ class IndexTest(unittest.TestCase):
         self.invalid_cursor = False
         self.drop_writes = False
         self.lose_reply = False
+
+    def test_legacy_command_cannot_write_after_activation(self):
+        self.active.return_value = "a" * 64
+        with patch.object(indexing, "connect") as connect, self.assertRaises(EmbeddingError):
+            indexing.run(apply=True)
+        connect.assert_not_called()
 
     def handler(self, request):
         path = request.url.path

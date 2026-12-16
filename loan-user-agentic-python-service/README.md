@@ -147,6 +147,10 @@ Live chatbot questions can consume credits. Inspect the cited rule alongside the
 
 ## Standalone policy setup
 
+New builds request [Mistral Embed v23.12](https://docs.mistral.ai/models/model-cards/mistral-embed-23-12) as `mistral-embed-2312`. Search requests the exact identifier recorded by the selected bundle. Existing aliases remain aliases. Check `source_model` and `target_model` in the preview. Changing the environment cannot establish an old model version. See [legacy model safeguards](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#embedding-version-safeguards).
+
+**Updating an existing index on Windows?** Before replacing any generated files, run `.\.venv\Scripts\python.exe -B -m src.rag.refresh` here. It compares the reviewed library to the saved local build with no network access or index writes. Check `inputs_to_embed`, `estimated_batches`, `full_rebuild_reason` and `staging_points_upper_bound`. Follow the [incremental refresh and recovery guide](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-an-existing-index-on-windows) for changes. The setup commands below build the original unversioned installation.
+
 For Week 2, [refresh the local policy library](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-the-library-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.ingestion` from this directory after setup. [Compare fixed and section-aware chunks](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#compare-chunks-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.chunking`. Preview [Mistral embeddings](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-mistral-embeddings-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.embeddings`. The embedding command sends policy text only with `--probe` or `--live`. These commands run independently of chatbot startup and do not enable search.
 
 [Check Qdrant Cloud](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#check-qdrant-cloud-on-windows) with `.\.venv\Scripts\python.exe -m src.rag.qdrant` from this directory. The read-only check uses `QDRANT_URL` and `QDRANT_API_KEY` independently of the chat provider. Add `--create` only to provision the missing `loan_policies` collection.

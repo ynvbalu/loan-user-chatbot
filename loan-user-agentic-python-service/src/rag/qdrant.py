@@ -178,7 +178,7 @@ class QdrantStore:
 
 
 @contextmanager
-def connect(*, transport=None) -> Iterator[QdrantStore]:
+def connect(*, transport=None, spec: CollectionSpec = POLICIES) -> Iterator[QdrantStore]:
     settings = dotenv_values(SERVICE / ".env", interpolate=False)
 
     def setting(name: str) -> str:
@@ -198,7 +198,7 @@ def connect(*, transport=None) -> Iterator[QdrantStore]:
         trust_env=False,
         transport=transport,
     ) as client:
-        yield QdrantStore(client, POLICIES)
+        yield QdrantStore(client, spec)
 
 
 def run(*, create: bool = False, transport=None) -> dict:

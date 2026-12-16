@@ -1,10 +1,12 @@
 # W2.1 · Riverglass training library
 
-**Planned extension · 2026-12-16.** [Incremental refresh](#w21051b-incremental-embedding-and-indexing) comes before [public financial sources](#w21051c-financial-document-integration). The existing 12 current and two historical training documents remain the regression baseline. The instructions below the plan describe the existing pipeline. No new sources have been ingested.
+**2026-12-16.** [Incremental refresh](#refresh-an-existing-index-on-windows) is available for offline testing. [Public financial sources](#w21051c-financial-document-integration) remain planned. The 12 current and two historical training documents remain the baseline.
 
 ## W2.10.5.1B Incremental embedding and indexing
 
-**Current boundary.** The [embedding checkpoint](../loan-user-agentic-python-service/src/rag/embeddings.py) resumes an identical build. The [indexer](../loan-user-agentic-python-service/src/rag/indexing.py) inserts missing points and rejects conflicts. The corpus hash is part of the stored metadata. Appending a PDF changes that hash, so resuming an interrupted run cannot update a revised collection safely.
+**Original pipeline.** The [embedding checkpoint](../loan-user-agentic-python-service/src/rag/embeddings.py) resumes an identical build. The [indexer](../loan-user-agentic-python-service/src/rag/indexing.py) inserts missing points and rejects conflicts. Appending a PDF changes the corpus hash on every point. The [refresh command](../loan-user-agentic-python-service/src/rag/refresh.py) therefore stages a separate collection and reuses compatible local vectors.
+
+**Implementation scope.** Start with a read-only comparison against the saved chunks and matching bundle. Use a separate operator command for a resumable build and verified publication during a maintenance window. Stop Python before switching sources and restart it after publication to refresh routing hints and clear stale replies. The legacy index remains untouched. Test with simulated stores only.
 
 **Proposed refresh.** Keep an explicit Windows operator action and a no-write preview. Use the existing Python service, local validated snapshots, Mistral and Qdrant. Paths below are relative to `loan-user-agentic-python-service/`.
 
@@ -15,6 +17,34 @@
 5. **Recover safely.** Serialize refreshes and make retries idempotent. Keep the prior verified revision for rollback. Never serve a partial revision or restore revoked access. Withhold affected answers if freshness or permissions cannot be established. Retire deleted sources from search and restrict superseded editions to explicit historical queries. Physical cleanup requires separate review. Check collection capacity before staging.
 
 **Example.** If adding a reviewed section introduces ten unique embedding inputs and leaves every earlier input compatible, embed just those ten. A citation URL correction alone should require zero embeddings. Changing a title that appears in the prefix can require new embeddings. Report actual reuse counts during [acceptance testing](WEEK2_EVALUATION_PLAN.md#incremental-refresh-checks).
+
+### Refresh an existing index on Windows
+
+Use a complete installation with matching `var/knowledge/chunks.json` and `embeddings.json`, plus the locally cached `o200k_base` tokenizer. For a changed library, stop the Python service **before** changing reviewed files or the manifest. Keep a backup of the approved sources. Leave generated files intact. Running the original chunking command first can destroy the comparison baseline.
+
+From the repository root in PowerShell, preview without provider calls, database access or snapshot writes.
+
+```powershell
+Set-Location .\loan-user-agentic-python-service
+.\.venv\Scripts\python.exe -B -m src.rag.refresh
+```
+
+- Review document editions, file checksums, passage changes, distinct inputs and estimated batches. Passage counts use document, version, section and start offset. Offset shifts can look like removals and additions. Only exact embedding inputs determine reuse. A changed file hash can change citation metadata on every passage.
+- The current local bundle reports the alias `mistral-embed`. If new inputs would mix with cached vectors of unknown revision, `unversioned_model` indicates a full rebuild. Stop and review the cost. A versioned response must match the prior version exactly for incremental additions. An unchanged or metadata-only refresh needs no provider call. Reference token counts are estimates.
+- Check available Qdrant storage and collection quota manually. A changed revision may need space for every target point, including reused vectors. The offline preview cannot inspect the cluster. An unchanged run trusts the existing installation and does not audit remote health.
+- Only after explicit approval for the indicated costs and database changes, run `.\.venv\Scripts\python.exe -B -m src.rag.refresh --apply <plan_id>`, replacing the placeholder with the preview value. A plan ID detects changed work and does not grant authorization. Do not run other index commands concurrently.
+
+The writer locks the local refresh, saves validated batches, verifies a separate `loan_policies_<revision>` collection and atomically replaces `var/knowledge/active.json`. Search reads one revision for the local passages and Qdrant collection. Restart Python after success for fresh phrase routing, sessions and replay state. Restart clears pending approvals. Verify a keyword and a semantic citation against the same edition. No collection is automatically deleted.
+
+**Recovery.** After an interruption, check provider usage, preview again and review the remaining work. A lost response before checkpointing may have been billed. Partial builds stay inactive. If sources differ from the active build, policy search can be unavailable until recovery. To roll back, restore a still-authorized source set and manifest, repeat preview and obtain approval before applying. A matching saved revision can be reverified without re-embedding. Never restore a revoked edition. Keep the old collections and local revision directories until cleanup is separately reviewed.
+
+### Embedding version safeguards
+
+Fresh builds and full rebuilds request `mistral-embed-2312` from the [Mistral model card](https://docs.mistral.ai/models/model-cards/mistral-embed-23-12). Manifests and Qdrant collection metadata keep the family name `mistral-embed`. Each bundle and point records the returned identifier separately. The adapter requires an exact match on every response, including the first batch. A mismatch stops processing before checkpointing the response or querying Qdrant.
+
+1. Compare `source_model` and `target_model` in the offline preview. An existing complete alias bundle can serve legacy queries using its recorded name. This preserves behavior but cannot rule out alias drift. Preserve incomplete alias checkpoints separately. They cannot resume as versioned builds.
+2. If new text would mix with unversioned vectors, pause at `unversioned_model`. A current [model catalog](https://docs.mistral.ai/api/endpoint/models) entry, similar samples or a configuration change cannot identify an earlier batch. Require a dated provider record covering the original requests before considering a separately reviewed migration. Never edit the saved model label by hand.
+3. Without that evidence, group approved content changes into one reviewed rebuild. Obtain approval before running the staged refresh. After activation, both query embeddings and incremental additions request the recorded version. Exact-input reuse applies to compatible builds. No automatic rebuild runs at startup.
 
 ## W2.10.5.1C Financial document integration
 

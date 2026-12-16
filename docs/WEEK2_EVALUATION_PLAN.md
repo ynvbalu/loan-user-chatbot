@@ -678,6 +678,10 @@ Before the fix, each mode printed **0 passages off and 5 on**. The scorer receiv
 
 ## Incremental refresh checks
 
+**Model identity check · 2026-12-16.** The current Mistral catalog linked the alias to v23.12. One approved live request with five synthetic passages used 727 reported input tokens and returned `mistral-embed-2312`. Cosine similarity against the corresponding saved vectors ranged from 0.99999319 to 0.99999506. The original response recorded only the family name. These results do not prove historical identity. No chat, retry or Qdrant operation ran. Simulated checks cover rejection of alias responses to pinned requests, legacy checkpoints, query version selection and a rebuild followed by a one-input addition.
+
+**2026-12-16 · Offline results.** [Refresh tests](../loan-user-agentic-python-service/tests/test_refresh.py) use temporary Markdown, a simulated embedding endpoint and an in-memory store. Verified no-op, duplicate inputs, changed prefixes, metadata reuse, clean-build equivalence, archive filtering, retirement, rollback, model drift, stale plans, concurrent writers, corrupt data and interrupted batches and inserts. Search tests exercise a pinned collection through simulated HTTP. The [Windows preview](WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-an-existing-index-on-windows) counted 14 unchanged documents and 165 reusable passages. No live refresh has run. Restart and replay isolation across a real rollout remain manual checks.
+
 For [W2.10.5.1B](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-indexing), use disposable snapshots, simulated Mistral and a fake Qdrant store in `tests/test_embeddings.py` and `tests/test_indexing.py`. Record input counts, provider calls, vectors reused, points written or retired and the active revision. A preview must make zero provider calls and zero writes.
 
 | Change | Required outcome |

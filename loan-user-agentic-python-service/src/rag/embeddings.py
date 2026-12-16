@@ -21,6 +21,7 @@ from .mistral_embeddings import (
     MAX_BATCH_SIZE,
     MODEL,
     MODEL_IDS,
+    PINNED_MODEL,
     EmbeddingError,
     embed_batch,
     validate_text,
@@ -45,8 +46,11 @@ def prepare(path: Path = CHUNKS, root: Path = LIBRARY) -> tuple[dict, list[dict]
     expected = build_chunks(ingest(root), Budget(), encoder)
     if saved != expected:
         raise EmbeddingError("Chunks differ from the reviewed default build. Run src.rag.chunking")
+    return describe(expected)
 
-    # Use verified in-memory values. Never submit arbitrary text from a generated file.
+
+def describe(expected: dict) -> tuple[dict, list[dict]]:
+    """Describe a build without treating its contents as authorized for submission."""
     groups = expected["strategies"][STRATEGY]
     chunks = [c for scope in SCOPES for c in groups[scope]]
     if len({c["chunk_id"] for c in chunks}) != len(chunks):
@@ -71,12 +75,12 @@ def prepare(path: Path = CHUNKS, root: Path = LIBRARY) -> tuple[dict, list[dict]
     return manifest, chunks
 
 
-def _metadata(chunk: dict) -> dict:
+def metadata(chunk: dict) -> dict:
     # Text remains available locally by chunk_id in chunks.json.
     return {k: v for k, v in chunk.items() if k not in {"prefix", "text"}}
 
 
-def _restore(path: Path, manifest: dict, chunks: list[dict]) -> dict | None:
+def restore(path: Path, manifest: dict, chunks: list[dict]) -> dict | None:
     if not path.exists():
         return None
     try:
@@ -97,19 +101,19 @@ def _restore(path: Path, manifest: dict, chunks: list[dict]) -> dict | None:
                     raise ValueError
         for row, chunk in zip(rows, chunks):
             validate_vector(row["embedding"])
-            if {k: v for k, v in row.items() if k != "embedding"} != _metadata(chunk):
+            if {k: v for k, v in row.items() if k != "embedding"} != metadata(chunk):
                 raise ValueError
         return data
-    except (KeyError, TypeError, ValueError, OverflowError, EmbeddingError):
+    except (KeyError, AttributeError, TypeError, ValueError, OverflowError, EmbeddingError):
         raise EmbeddingError("Invalid local embeddings. Inspect the cache before resuming") from None
 
 
-def load_corpus(path: Path = OUTPUT) -> tuple[dict, list[dict]]:
+def load_corpus(path: Path = OUTPUT, *, chunks_path: Path = CHUNKS) -> tuple[dict, list[dict]]:
     """Return the complete bundle and the exact reviewed chunks it represents."""
     if not path.is_file() or path.name.endswith(".partial.json"):
         raise EmbeddingError("Complete embeddings.json required")
-    manifest, chunks = prepare()
-    data = _restore(path, manifest, chunks)
+    manifest, chunks = prepare(chunks_path)
+    data = restore(path, manifest, chunks)
     if data is None or data["status"] != "ready":
         raise EmbeddingError("Embedding bundle is incomplete or out of date")
     return data, chunks
@@ -124,12 +128,12 @@ def embedding_key() -> str:
     settings = dotenv_values(SERVICE / ".env", interpolate=False)
     provider = os.getenv("EMBEDDING_PROVIDER", settings.get("EMBEDDING_PROVIDER", "mistral"))
     model = os.getenv("EMBEDDING_MODEL", settings.get("EMBEDDING_MODEL", MODEL))
-    if provider != "mistral" or model != MODEL:
-        raise EmbeddingError("Only EMBEDDING_PROVIDER=mistral and EMBEDDING_MODEL=mistral-embed are supported")
+    if provider != "mistral" or model not in (MODEL, PINNED_MODEL):
+        raise EmbeddingError("Use Mistral Embed with the supported model family or pinned version")
     return (os.getenv("MISTRAL_API_KEY") or settings.get("MISTRAL_API_KEY") or "").strip()
 
 
-def _batch(chunks, start):
+def batch_inputs(chunks, start):
     # Validate the first result before committing the rest of the corpus to the API.
     limit = MAX_BATCH_SIZE if start else 1
     inputs = []
@@ -150,16 +154,19 @@ def run(*, mode="plan", output=OUTPUT, path=CHUNKS, root=LIBRARY, transport=None
         raise EmbeddingError("Unknown embedding mode")
     manifest, chunks = prepare(path, root)
     pending = output.with_suffix(".partial.json")
-    data = _restore(output, manifest, chunks) or _restore(pending, manifest, chunks)
+    data = restore(output, manifest, chunks) or restore(pending, manifest, chunks)
     if data is None:
         data = {
             "status": "partial", "manifest": manifest, "returned_model": None,
             "prompt_tokens": 0, "active": [], "archived": [],
         }
     completed = len(data["active"]) + len(data["archived"])
+    if data["status"] == "partial" and data["returned_model"] == MODEL:
+        raise EmbeddingError("Unversioned partial build. Preserve it separately before starting a pinned build")
+    request_model = data["returned_model"] or PINNED_MODEL
     report = {
         "mode": mode,
-        "model": MODEL,
+        "model": request_model,
         "dimensions": DIMENSIONS,
         "active": sum(c["status"] == "active" for c in chunks),
         "archived": sum(c["status"] == "archived" for c in chunks),
@@ -177,10 +184,8 @@ def run(*, mode="plan", output=OUTPUT, path=CHUNKS, root=LIBRARY, transport=None
     usage = 0
     with httpx.Client(transport=transport, trust_env=False) as client:
         while completed < target:
-            inputs = _batch(chunks, completed)
-            batch = embed_batch(client, key, inputs)
-            if data["returned_model"] not in (None, batch.model):
-                raise EmbeddingError("Mistral model changed. Refusing to mix vector spaces")
+            inputs = batch_inputs(chunks, completed)
+            batch = embed_batch(client, key, inputs, model=request_model)
             data["returned_model"] = batch.model
             if batch.prompt_tokens is None:
                 data["prompt_tokens"] = usage = None
@@ -192,7 +197,7 @@ def run(*, mode="plan", output=OUTPUT, path=CHUNKS, root=LIBRARY, transport=None
 
             for vector in batch.vectors:
                 chunk = chunks[completed]
-                data[chunk["status"]].append({**_metadata(chunk), "embedding": vector})
+                data[chunk["status"]].append({**metadata(chunk), "embedding": vector})
                 completed += 1
             report["requests"] += 1
             report["generated"] += len(inputs)
