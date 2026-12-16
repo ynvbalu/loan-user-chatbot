@@ -29,6 +29,8 @@ The nine current manuals span 72 PDF pages. Each has a linked contents page, an 
 
 **Walkthrough for case 25.** Read section 07 of the [operations FAQ](../loan-user-agentic-python-service/knowledge_base/guides/loan-operations-faq.md). An officer with 18 active files can take two more under the fictional limit. If the source holds five, a full transfer would bring the officer to 23. The application does not enforce that workload ceiling. A selected transfer requires the manual process.
 
+**Planned coverage recommendations.** For [W2.10.5.5A](WEEK2_REASSIGNMENT_PLAN.md#data-and-policy-checks), review the current reassignment, absence and workload rules together. Record the version, section, role, unit, limit and exceptions for each capacity check. The policy corpus cannot establish a particular officer’s role or current workload. Keep individual operational records outside the policy index.
+
 ## Current documents
 
 | ID | Source | What it teaches |

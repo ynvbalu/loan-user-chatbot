@@ -1,5 +1,13 @@
 # Brainstorming and open questions
 
+## 2026-12-16 · Who can cover an absent officer?
+
+The [recommendation plan](WEEK2_REASSIGNMENT_PLAN.md) needs a verified role before it can apply a workload limit. A synthetic mapping would isolate the Windows demo. A Spring field would keep the role with the officer but change the API and seed data. Which should own the role, which statuses count toward capacity, and does policy justify ranking by remaining capacity? Keep these questions open for W2.10.5.5A.
+
+## 2026-12-16 · Why did a better ranking yield the same number of complete answers?
+
+The [pilot](WEEK2_EVALUATION_PLAN.md#2026-12-15-pilot-on-15-new-questions) leaves two possibilities. A workload exception may have disappeared during extraction or selection, or the answer may have missed a condition that was in the prompt. Before adjusting ranking weights or changing the answer prompt, [trace the evidence](DECISION_LOG.md#d32--trace-evidence-before-changing-search-defaults). Which stage accounts for the most incomplete answers, and does reranking justify its extra latency?
+
 ## 2026-12-15 · What if the right policy is already present?
 
 Changing the ranking cannot fix a rejected quotation when the governing rule is already first. Quotation copying is compact but sensitive to formatting. Line selection gives exact quotations but a table row can contain several numbers. [D31](DECISION_LOG.md#d31--select-policy-evidence-by-field-or-paragraph) tries a separate ID for each field or paragraph. Can the model reliably explain which condition decides a case while keeping the source checks strict and the input small?

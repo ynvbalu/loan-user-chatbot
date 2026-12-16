@@ -41,4 +41,8 @@ Keep embedding configuration independent of answer generation. Record model revi
 
 Promotional access can expire. Keep claim links, codes, credit balances, renewal terms and account details private. Verify current billing and expiry in the provider account before an experiment. No trial or subscription is necessary to run offline tests. The embedding preview does not redeem credits or submit text. The optional live command uses the existing Mistral account.
 
-See [production readiness](PRODUCTION_READINESS.md) for possible deployment components. LangGraph, MCP, Redis and AWS remain outside the current implementation scope.
+## Planned LangGraph workflow
+
+[W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) reserves LangGraph for the conditional, read-only coverage recommendation workflow. LangChain Classic keeps the existing agent and tool interface. Spring supplies operational facts, the configured policy search supplies evidence, and Python checks capacity and eligibility. Review Windows compatibility and dependency locks before adding LangGraph. No new dependency or startup step is required today.
+
+See [production readiness](PRODUCTION_READINESS.md) for possible deployment components. MCP, Redis and AWS remain outside the current implementation scope.
