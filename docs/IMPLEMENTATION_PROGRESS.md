@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-16 · W2.10.5.5 added to the plan
+
+Documented [coverage recommendations](WEEK2_REASSIGNMENT_PLAN.md) and [separate evaluation cases](WEEK2_EVALUATION_PLAN.md#reassignment-recommendation-checks). Spring exposes availability and loan status but lacks officer roles and workload enforcement. Resolve these boundaries before implementation. The graph, tool and UI remain planned. No dependencies, application code or data changed. Application tests and live calls were skipped for this documentation update.
+
+## 2026-12-16 · Week 2 planning update
+
+**Documentation only.** [PR #42](https://github.com/ynvbalu/loan-user-chatbot/pull/42) merged the dropdown at `2d5be9e`. The [remaining plan](COHORT_ROADMAP.md#where-to-resume) starts with the open rewrite issue, then covers per-reply ranking details, evidence checks and table preservation. The [final comparison](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) uses the 30 labeled cases. No new application tests or live provider runs were needed for planning. The fix and new features remain unimplemented.
+
 ## 2026-12-15 · PR #41 merged with a deferred search bug
 
 [PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41) merged at `18e9f0e`. The [offline reproduction and open checks](WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input) show how adding a heading changed an unmatched query from zero to five hits in each affected strategy. Keep rewriting off for comparisons. The fix remains open.

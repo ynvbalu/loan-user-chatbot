@@ -1,5 +1,13 @@
 # Week 2 implementation plan
 
+**2026-12-16 · Current plan.** The four search modes and the [chatbot dropdown](https://github.com/ynvbalu/loan-user-chatbot/pull/42) are on `main`. Start with [W2.10.5.1A](#w21051a-preserve-the-original-question). Then make it possible to see where a policy answer lost its supporting evidence. The [15-question pilot](WEEK2_EVALUATION_PLAN.md#2026-12-15-pilot-on-15-new-questions) found more required passages with reranking than with keyword search, yet both produced only 7 complete answers. Keep semantic search as the default and rewriting off.
+
+**W2.10.5.5 · Planned.** Add a [read-only LangGraph workflow](WEEK2_REASSIGNMENT_PLAN.md) to compare potential coverage officers using current records and cited policy limits. Start by resolving the missing role data. The rewrite fix remains next.
+
+See the [implementation sequence](#implementation-sequence) for the remaining steps. Each requires separate implementation approval. Preserve the current stack, Spring lookups, transfer approvals and replay safeguards.
+
+## Earlier milestones
+
 **2026-12-15 · W2.10.5 backend.** Start from [merged PR #40](https://github.com/ynvbalu/loan-user-chatbot/pull/40) at `2623099`. Implement the [four retrieval modes](#w2105-search-strategies-for-policy-questions) for both chat formats. W2.10.5.1 and W2.10.5.2 remain separate frontend steps.
 
 **2026-12-14 · Next planned work.** [PR #39](https://github.com/ynvbalu/loan-user-chatbot/pull/39) merged at `9ffbc09`. [W2.10.5](#w2105-search-strategies-for-policy-questions) will let a tester choose how the chatbot searches documents and inspect the evidence behind each reply. The controls are planned only.
@@ -24,13 +32,13 @@
 
 Help loan operations staff answer reassignment and absence questions in the existing React chatbot using versioned operating guides. Target 95% of factual policy claims supported by the cited text and a 95th-percentile response time of at most 10 seconds. These are proposed engineering goals. See the [evaluation protocol](WEEK2_EVALUATION_PLAN.md) for how to measure them.
 
-Adapt the enterprise policy Q&A use case. Use Python and the existing LangChain executor. Evaluate document splitting and ranking on a shared set of questions. Confirm the corpus and framework fit the current assignment before implementation. LangGraph would require a separate scope decision.
+Use Python and the existing LangChain executor. Compare document splitting and ranking on the same loan questions. Keep policy guidance separate from live ownership, availability and permission to transfer loans.
 
-## Learning references
+## Policy search exercises
 
-The [public course overview](https://maven.com/aishwarya-srinivasan/mastering-ai-agents) and [Session 1 examples](https://github.com/The-Gen-Academy/Mastering-Agentic-AI-Week2-Session1/tree/main/Week2-Session1) provide context. The notebooks cover basic RAG (`1_rag_pipeline.ipynb`), metadata filters (`2_metadata_filtering.ipynb`) and hybrid search (`3_hybrid_rag.ipynb`). The course knowledge base viewer suggests an optional way to compare search results. Keep restricted handouts and participant links out of the repository.
+Use synthetic loan scenarios to compare retrieval methods under the same date and access filters. Keep restricted handouts and participant links out of the repository.
 
-| Session 1 topic | Application exercise |
+| Topic | Application exercise |
 | --- | --- |
 | 01 · Limits of prompting | Ask about an undocumented approval limit. Require an honest statement of missing evidence. |
 | 02 · Context engineering | Fit current instructions, verified references and useful evidence into the token budget. |
@@ -101,14 +109,18 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.10.3 · Query rewriting | [Expand search terms](#w2103-query-rewriting) | Use eligible headings for incomplete phrasing, retain the question and clarify an ambiguous topic before search. |
 | W2.10.4 · Dynamic tool selection | [Read-only routing](#w2104-dynamic-tool-selection) | Measure how often unseen questions reach the correct read-only tool and preserve transaction safeguards. |
 | W2.10.5 · [PR #41](https://github.com/ynvbalu/loan-user-chatbot/pull/41) | [Policy search strategies](#w2105-search-strategies-for-policy-questions) | Run one selected strategy per policy lookup with the same access, date and citation checks. See the [API checks](WEEK2_EVALUATION_PLAN.md#w2105-backend-verification). |
-| W2.10.5.1 · Verified locally | [Chatbot dropdown](#w21051-chatbot-dropdown) | Choose an enabled strategy for the next message. Preserve the choice on retry. |
-| W2.10.5.2 · Planned | [View retrieval details](#w21052-view-retrieval-details) | Inspect the actual search, ranked evidence and timings for a specific reply. |
-| W2.10.6 · Planned | [Final evaluation](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) | Compare the four strategies on identical questions. Report retrieval, routing, answer quality, latency and cost separately. |
-| W2.11 · Proposed | Submission | Prepare evaluation, demo, documentation and a reviewed milestone release. |
+| W2.10.5.1 · Merged | [Chatbot dropdown](#w21051-chatbot-dropdown) | Choose an enabled strategy for the next message. Preserve the choice on retry. |
+| W2.10.5.1A · Next | [Preserve the original question](#w21051a-preserve-the-original-question) | Limit expanded wording to the embedding request. |
+| W2.10.5.2 · Planned | [View retrieval details](#w21052-view-retrieval-details) | Compare ranks before and after reranking and identify the passages cited in each reply. |
+| W2.10.5.3 · Planned | [Validate evidence and clarify ambiguity](#w21053-validate-evidence-and-clarify-ambiguity) | Distinguish a supported answer, missing user detail and missing policy evidence. |
+| W2.10.5.4 · Planned | [Preserve policy tables](#w21054-preserve-policy-tables) | Verify limits, units and exceptions through extraction, chunking and evidence selection. |
+| W2.10.5.5 · Planned | [Policy-aware loan reassignment](WEEK2_REASSIGNMENT_PLAN.md#delivery-sequence) | Compare verified candidates, explain exclusions and cite applicable rules. Advice creates no proposal or write. |
+| W2.10.6 · Planned | [Final evaluation](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) | Compare four strategies on 30 labeled cases and score recommendations separately. |
+| W2.11 · Planned | [Submission package](#submission-package) | Prepare the report, screenshots, demo and reviewed release candidate. |
 
 ## W2.10.5 Search strategies for policy questions
 
-**Deferred P2 · 2026-12-15.** [Reproduce the query rewriting bug and verify the later fix](WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input). Keep the original question for BM25 and MiniLM when implementing the fix. Only the embedding should use expanded terms.
+**Open P2 · 2026-12-16.** The [query rewriting regression](WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input) is the next fix. Keep comparisons on the original wording.
 
 **Implementation checks · 2026-12-15.** Use a server allowlist in `src/config/settings.py` and a validated per-turn choice. Check that keyword mode skips Mistral embeddings and Qdrant, hybrid modes perform one vector lookup alongside BM25, and only the reranked mode uses a verified local scorer. Apply the same scope to copied headings in `src/rag/phrases.py`. Keep the cosine threshold specific to vector matches. Test missing model files, expired turns, session isolation and conflicting retries offline.
 
@@ -150,13 +162,39 @@ In `loan-user-frontend/src/components/ChatbotWidget.tsx`, place a labeled **Sear
 
 Capture the choice with the submission. Changing the dropdown alone sends no request and leaves earlier replies unchanged. A retry keeps the original ID and choice. To compare another strategy, select it and send the question again as a new message. New Chat restores the default. Cover keyboard selection, hidden controls, retries and independent sessions in `e2e/tests/chatbot.spec.ts`.
 
+### W2.10.5.1A Preserve the original question
+
+In `src/rag/search.py`, keep separate values for the submitted question and the optional expansion. Pass the original to BM25 and MiniLM. Only the query embedding may use expanded wording. Preserve the current access scope, dates, deadlines and clarification behavior.
+
+In `tests/test_search.py` and `tests/test_retriever.py`, reproduce the [heading-only match](WEEK2_EVALUATION_PLAN.md#deferred-p2--query-rewriting-changes-keyword-and-reranker-input). With an empty vector result, the unmatched query must return zero passages in all three affected modes, with rewriting on and off. With candidates present, assert the exact input at each stage. Keyword mode must make zero embedding and Qdrant calls. Clarification or an expired turn must stop before retrieval.
+
 ### W2.10.5.2 View retrieval details
 
 When the experiment is enabled, add optional, validated retrieval metadata to the structured API response. In `ChatbotWidget.tsx` and `PolicySources.tsx`, place an expandable **View retrieval details** below each response that ran a search. Bind it to that response and open it without another API call.
 
 - Show the strategy actually used, embedding model and vector store when applicable, unique candidates retrieved, passages selected, retrieval time, total response time and cited source count. Use measured values. Distinguish missing measurements from stages that did not run.
 - Show up to five selected passages in rank order with document, version, section, page when available and a bounded excerpt. Mark which were cited. Keep source permissions in force and exclude internal paths, prompts, raw provider traffic and private records.
+- In `src/rag/search.py` and `src/rag/retriever.py`, track passage identity through selection. For reranked hybrid, show the combined rank immediately before MiniLM and the final rank. For other modes, show the final rank only. Distinguish a passage selected for the answer from one actually sent to the model or cited.
+- Carry the optional fields through `src/core/models.py`, `src/api/routes.py` and the frontend's `src/services/chat.ts`. Test a passage moving from fourth to first, a selected passage omitted for budget, and an uncited passage. Verify in `e2e/tests/chatbot.spec.ts` that changing the dropdown leaves earlier details intact and opening them sends no request.
 - Test a cited answer, a search with no supporting evidence and a reply from an older client contract. A Spring-only lookup, direct action or clarification that skipped retrieval must show no search panel.
+
+### W2.10.5.3 Validate evidence and clarify ambiguity
+
+Extend the existing checks in `src/rag/evidence.py`, `src/rag/citations.py` and `src/core/policy_tool.py`. Review all relevant passages within the turn budget. A ranking score alone cannot establish a policy fact. Keep the current citation checks and provider call limits.
+
+| Situation | Expected behavior |
+| --- | --- |
+| The applicable workload rule is second and a qualifying exception appears later | Cite the rule and applicable condition. A higher-ranked example cannot override them. |
+| The question omits a detail that would change the answer | Ask one focused question. Do not guess the role, date or scope. |
+| The requested rate is undocumented or the evidence conflicts | Explain what cannot be verified. Do not invent a value or claim that a handoff occurred. |
+
+Extend `tests/test_policy_chat.py` and `tests/test_citations.py`. Reject blank or malformed drafts, unsupported numbers and claims that reverse a condition. Verify that policy advice creates no transfer proposal or business write. Check live facts through Spring only when the request also needs current records.
+
+### W2.10.5.4 Preserve policy tables
+
+Start with synthetic PDF and Markdown fixtures in `tests/test_ingestion.py`, `tests/test_chunking.py` and `tests/test_evidence.py`. Trace a numeric workload table from extraction through the model input. Cover adjacent roles, repeated headers, a row split across a page or chunk boundary and a qualifying footnote.
+
+Require the correct role, value, unit, applicable exception and source location to stay linked. Check that a senior officer's limit cannot be attributed to a neighboring role. Flag incomplete rows and withhold unsupported values. Change `src/rag/ingestion.py`, `src/rag/chunking.py` or `src/rag/evidence.py` only where a test demonstrates loss. If the indexed text changes, record the new corpus revision before comparison.
 
 ## W2.10.4 Dynamic tool selection
 
@@ -248,4 +286,4 @@ Paths below are relative to `loan-user-agentic-python-service/`.
 
 ## Submission package
 
-Prepare a working demo, a recording, a link to the reviewed code revision and an evaluation report covering at least 15 questions with retrieval scores and failure analysis. Include corpus provenance, design choices, prompts, screenshots with synthetic data, changes tried and remaining limitations. Check the current cohort submission instructions privately before sharing anything.
+**W2.11.** Prepare a working demo, recording, reviewed code link and [evaluation report](WEEK2_EVALUATION_PLAN.md#report-format) covering the 30 labeled cases. Include corpus provenance, architecture, prompts, design iterations, synthetic screenshots, results and limitations. Demonstrate a cited answer, a clarification, an undocumented fact and a Spring-only lookup. Check the current submission instructions privately. Identify the reviewed commit for a Week 2 tag and obtain approval before tagging or publishing. Include a synthetic recommendation and a missing-role scenario if verified. Otherwise describe the data gap and label the workflow as planned.

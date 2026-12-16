@@ -1,6 +1,14 @@
 # Decision log
 
-Status as of 2026-12-15. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D33 · Plan a read-only coverage recommendation
+
+**Adopted for planning only · 2026-12-16.** Use [LangGraph inside one read-only tool](WEEK2_REASSIGNMENT_PLAN.md#workflow) for a request that can stop at source verification, policy lookup or candidate comparison. This makes each exit independently testable. A named-pair lookup can keep its existing path. Retain LangChain Classic for tool selection and keep transfer approval outside the graph. Role data and ordering criteria remain open. No dependency or implementation change is approved.
+
+## D32 · Trace evidence before changing search defaults
+
+**Proposed · 2026-12-16.** In the [pilot](WEEK2_EVALUATION_PLAN.md#2026-12-15-pilot-on-15-new-questions), reranked hybrid reached 86.7% mean Recall@5 and keyword search reached 76.7%. Both yielded 7 complete answers out of 15. Keep the default unchanged. [Plan](WEEK2_IMPLEMENTATION_PLAN.md#implementation-sequence) the rewrite fix first, then compare passage ranks, prompt inclusion and citations. Test missing conditions and table integrity before the final evaluation. This proposal changes no runtime behavior.
 
 ## D31 · Select policy evidence by field or paragraph
 
@@ -78,7 +86,7 @@ Fix defects on the active line. Historical tags stay fixed. Backport a fix only 
 
 ## D04 · Extend the existing chatbot with policy Q&A
 
-**Proposed · 2026-12-13.** Use the existing React surface, FastAPI and LangChain Classic to answer policy questions and cite evidence. The enterprise policy use case fits the operating workflow better than a new financial analysis app. Borrow the comparison of splitting and ranking methods from document analysis. Validate the proposed corpus and [Week 2 scope](WEEK2_IMPLEMENTATION_PLAN.md) before implementation. No agent framework migration is planned.
+**Proposed · 2026-12-13.** Use the existing React surface, FastAPI and LangChain Classic to answer policy questions and cite evidence. Loan reassignment and absence guidance fit the current operating workflow. Compare splitting and ranking methods on identical questions. Validate the proposed corpus and [Week 2 scope](WEEK2_IMPLEMENTATION_PLAN.md) before implementation. No agent framework migration is planned.
 
 ## D05 · Choose retrieval technology by measurement
 

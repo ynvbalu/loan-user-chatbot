@@ -676,16 +676,34 @@ Each mode printed **0 passages off and 5 on**. The scorer received `unmatched\nS
 - [ ] With a nonempty candidate pool, verify BM25 and MiniLM receive the original question and only the embedding receives the expansion.
 - [ ] Confirm clarification still stops before retrieval. Add automated regression tests and rerun both simulated-provider suites.
 
+## Reassignment recommendation checks
+
+Evaluate [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) with a separate set of synthetic Spring records, policy passages and expected candidate lists. Keep these results outside the 30-case search comparison. Use mocked services first and report any separately authorized live checks independently.
+
+| Case | Expected observation |
+| --- | --- |
+| One eligible officer, one unavailable and one over capacity | Select only the eligible officer. Verify the projected counts, each exclusion and citations against the fixture. |
+| Limit of 20 with 18 active loans | Two incoming active loans reach the limit. Three exceed it. Apply the approved boundary rule and all other conditions. |
+| Tied candidates or no eligible candidate | Show the tie or explain why nobody qualifies. Never invent a winner or suggest an automatic partial transfer. |
+| Missing role, unknown loan status, incomplete roster, stale or conflicting rule | Identify the missing evidence. Withhold an unsupported recommendation. |
+| Ambiguous source, available source or zero loans | Clarify or explain and stop before candidate ranking. |
+| Named destination, direct instruction, existing proposal or feature disabled | Preserve the existing route and single-use approval behavior. No graph invocation for unrelated turns. |
+| Timeout, retry, new session or a bare confirmation after advice | Stop safely, replay the original response where applicable and prevent cross-session state reuse. Advice alone cannot authorize a write. |
+
+Require zero ineligible recommendations, fabricated facts, unauthorized disclosures, new proposals and write calls on advice turns. Check expected eligible sets and exclusions as well, so withholding every answer cannot pass. Report correct comparisons, avoidable refusals, citation support, latency and call counts. Verify the UI with synthetic data and confirm that unchanged ownership is visible after advice.
+
 ## W2.10.6 Search strategy comparison
 
-**Planned after [W2.10.5](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions).** Compare Semantic Search, Keyword Search, Hybrid Search and Hybrid + Reranking on the same questions. The [88.7% mean Recall@5](#retrieval-accuracy-on-unseen-wording) came from an earlier ranking experiment. Measure today's semantic baseline again on the comparison set.
+**Final evaluation planned after [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md#delivery-sequence).** Compare Semantic Search, Keyword Search, Hybrid Search and Hybrid + Reranking on the same 30 labeled cases. Keep the [15-question pilot](#2026-12-15-pilot-on-15-new-questions) and [earlier ranking experiment](#retrieval-accuracy-on-unseen-wording) separate from the final results.
 
-1. Freeze at least 15 fresh, answerable synthetic questions with evidence labels before testing. Include exact identifiers, paraphrases, workload tables, exceptions and historical versions. Add separate controls for ambiguity, missing evidence and Spring-only questions.
+1. Freeze the [questions and answer key](#define-the-reference-answers-first) and report all 120 case and mode combinations, including skipped runs. Score 23 direct answers, 2 mixed policy and live-record questions, 2 clarifications, 2 insufficient-evidence cases and 1 boundary response by expected behavior. Calculate Recall@5 on the policy evidence for direct and mixed answers. Score live facts separately. Retain the fresh 15-question set as a separate comparison and add Spring-only controls.
 2. Compare retrieval directly with identical documents, visibility, effective dates, filters and passage limits. Keep query rewriting off. For the chatbot comparison, hold the router, model and answer prompt constant. Record questions that never reached retrieval as routing outcomes.
 3. Send each strategy as a separate request with an independent session and a fresh ID. Record the requested and actual strategy, passage ranks, candidate and selected counts, cited evidence, retrieval and total latency, token usage and estimated cost where available. Run scripted checks first. Paid comparisons require separate approval.
 4. Report mean Recall@5 against the **90% target**, answer completeness, citation support, appropriate clarification and abstention, median and p95 latency, and available cost estimates per strategy. Show misses and regressions alongside gains. Keep semantic search as the default pending review of the trade-offs. Require zero unauthorized evidence disclosures, business writes or new proposals from policy questions.
 
-**Frontend demonstration.** Ask “What is the maximum workload for a senior loan officer?” once per mode. Expand **View retrieval details** and compare the first five passages, cited sources and time taken. Confirm earlier answers retain their original details after the dropdown changes. Ask “Is Brian on duty today?” as a control. A Spring-only answer should show no document retrieval. Capture synthetic screenshots and a four-row comparison for the Week 2 report.
+**Diagnose failures.** For each required fact, trace the source row or paragraph through extraction, candidate retrieval, rank before and after reranking, prompt inclusion and citation. Record the first stage that lost it. If the evidence reached the model, distinguish an unnecessary refusal, a missing condition and an unsupported claim. Keep a justified clarification or refusal separate from a failure. Measure how many answers were complete as well as the fraction of required facts covered.
+
+**Frontend demonstration.** Ask “What is the maximum workload for a senior loan officer?” once per mode. Expand **View retrieval details** and compare the first five passages, ranking changes where applicable, cited sources and time taken. Confirm earlier answers retain their original details after the dropdown changes. Ask “Is Brian on duty today?” as a control. A Spring-only answer should show no document retrieval. Capture synthetic screenshots and a four-row comparison for the Week 2 report.
 
 ### 2026-12-15 pilot on 15 new questions
 
@@ -756,7 +774,7 @@ Use **N/A** for zero denominators. In a tiny sample p95 can equal the slowest re
 
 For each run include the commit, corpus and index revisions, configuration, provider, date and setup. Attach one row per question and strategy. Keep raw traces local.
 
-| Question ID | Expected evidence | Retrieved ranks | Evidence sent | Answer and citations | Scores | Latency and cost | Failure stage and follow-up |
+| Case and mode | Expected outcome and evidence | Initial and final ranks | Evidence sent | Answer and citations | Scores | Latency and cost | Failure stage and follow-up |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Pending | — | — | — | — | — | — | — |
 

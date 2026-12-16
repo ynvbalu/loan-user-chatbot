@@ -10,17 +10,29 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 ## Six-week direction
 
-**Planning snapshot · 2026-12-14.** Continue in the same repository. Preserve weekly milestones through reviewed releases. Use the [project vision](PROJECT_VISION.md) for the end-to-end scenario and the [decision log](DECISION_LOG.md) for alternatives and approval status.
+**Planning snapshot · 2026-12-16.** Continue in the same repository. Preserve weekly milestones through reviewed releases. Use the [project vision](PROJECT_VISION.md) for the end-to-end scenario and the [decision log](DECISION_LOG.md) for alternatives and approval status.
 
 | Milestone | Focus | Evidence to retain |
 | --- | --- | --- |
 | Week 1 · Released | Agent tools, user context, approvals, reliability and measurement | [Merged baseline and test history](IMPLEMENTATION_PROGRESS.md). [Week 1 release v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) at `20104c8`. |
-| Week 2 · W2.10.5.1 | Compare enabled policy searches in the [chatbot dropdown](../loan-user-agentic-python-service/README.md#chatbot-search-dropdown) | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md#w2105-search-strategies-for-policy-questions), [comparison plan](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison), ranked evidence and demo |
+| Week 2 · W2.10.5.1A next | Trace policy answers from search to citation | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md#implementation-sequence), [comparison plan](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison), ranked evidence and demo |
 | Weeks 3–4 · Open | Adapt the working application to new course material as it arrives | Reviewed scope, examples, tests and a release record for each week |
 | Week 5 · Tentative | Revisit staging alongside the cohort work | Reproducible build, persistent test data, access controls and recovery rehearsal |
 | Week 6 · Tentative | Demonstrate the integrated product and review release risks | [Production evidence](PRODUCTION_READINESS.md). Defer deployment if critical checks remain unresolved. |
 
 ### Where to resume
+
+**2026-12-16 · Plan only.** The [search dropdown](https://github.com/ynvbalu/loan-user-chatbot/pull/42) is merged. Keep the current defaults and implement one approved step at a time.
+
+1. [W2.10.5.1A](WEEK2_IMPLEMENTATION_PLAN.md#w21051a-preserve-the-original-question) — Verify that added headings cannot create keyword matches or change MiniLM input.
+2. [W2.10.5.2](WEEK2_IMPLEMENTATION_PLAN.md#w21052-view-retrieval-details) — Show ranking changes, selected and cited passages, and timings per reply without a second request.
+3. [W2.10.5.3](WEEK2_IMPLEMENTATION_PLAN.md#w21053-validate-evidence-and-clarify-ambiguity) — Test answers requiring several passages, focused clarifications and missing evidence. Preserve zero writes on policy questions.
+4. [W2.10.5.4](WEEK2_IMPLEMENTATION_PLAN.md#w21054-preserve-policy-tables) — Check PDF and Markdown limits, units and exceptions against the original rows.
+5. [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) — Plan an opt-in LangGraph comparison of eligible coverage officers. Verify role data, projected workloads, exclusions and citations without proposing or executing a transfer.
+6. [W2.10.6](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) — Evaluate four modes on 30 cases against the [scorecard](WEEK2_EVALUATION_PLAN.md#scorecard). Report recommendation outcomes separately.
+7. [W2.11](WEEK2_IMPLEMENTATION_PLAN.md#submission-package) — Prepare documentation, synthetic screenshots, demo and a reviewed release candidate.
+
+### Earlier search milestones
 
 **2026-12-15 · Local selector verified.** The [backend PR](https://github.com/ynvbalu/loan-user-chatbot/pull/41) targets main. The [dropdown](WEEK2_IMPLEMENTATION_PLAN.md#w21051-chatbot-dropdown) is on a dependent branch. Review it before starting [per-reply retrieval details](WEEK2_IMPLEMENTATION_PLAN.md#w21052-view-retrieval-details).
 
