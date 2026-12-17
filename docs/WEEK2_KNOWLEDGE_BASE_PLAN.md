@@ -1,6 +1,6 @@
 # W2.1 · Riverglass training library
 
-**2026-12-16.** [Incremental refresh](#refresh-an-existing-index-on-windows) is available for offline testing. [Public financial sources](#w21051c-financial-document-integration) remain planned. The 12 current and two historical training documents remain the baseline.
+**2026-12-16.** [Incremental refresh](#refresh-an-existing-index-on-windows) is available for offline testing. [Financial reference intake](#review-financial-sources-on-windows) runs separately. The 12 current and two historical training documents remain the baseline.
 
 ## W2.10.5.1B Incremental embedding and indexing
 
@@ -52,16 +52,64 @@ Fresh builds and full rebuilds request `mistral-embed-2312` from the [Mistral mo
 
 | Priority | Official source | Proposed scope |
 | --- | --- | --- |
-| First | [VA Manual 26-3, Chapter 2](https://www.benefits.va.gov/WARMS/docs/admin26/m26_03/Manual_26_3.pdf#page=17) | Sections 2.05 and 2.06 on assignment, absence coverage and redistribution. Treat the June 2017 edition as historical reference only. |
+| First | [VA Manual 26-3, Chapter 2](https://web.archive.org/web/20220707225024id_/https://www.benefits.va.gov/WARMS/docs/admin26/m26_03/Manual_26_3.pdf#page=16) | Sections 2.05 and 2.06 on assignment, absence coverage and redistribution. Treat the June 2017 edition as historical reference only. |
 | First | CFPB Regulation X [§ 1024.30](https://www.consumerfinance.gov/rules-policy/regulations/1024/30/), [§ 1024.31](https://www.consumerfinance.gov/rules-policy/regulations/1024/31/) and [§ 1024.40](https://www.consumerfinance.gov/rules-policy/regulations/1024/40/) | Review scope, exemptions and definitions alongside continuity of contact. Include applicable official interpretations and cross-references. |
 | Next | CFPB [§ 1024.38](https://www.consumerfinance.gov/rules-policy/regulations/1024/38/), [§ 1024.39](https://www.consumerfinance.gov/rules-policy/regulations/1024/39/) and [§ 1024.41](https://www.consumerfinance.gov/rules-policy/regulations/1024/41/) | Servicing procedures, early intervention and loss mitigation. |
 | Next | CFPB [§ 1024.35](https://www.consumerfinance.gov/rules-policy/regulations/1024/35/) and [§ 1024.36](https://www.consumerfinance.gov/rules-policy/regulations/1024/36/) | Error resolution and requests for information. |
 | Evaluate later | [OCC Mortgage Banking Handbook](https://www.occ.treas.gov/publications-and-resources/publications/comptrollers-handbook/files/mortgage-banking/pub-ch-mortgage-banking.pdf), [HUD Handbook 4000.1](https://www.hud.gov/hud-partners/single-family-handbook-4000-1) and [USDA Chapter 18](https://www.rd.usda.gov/media/file/download/usda-rd-chapter-18-servicing-non-performing-loans-advance-copy.pdf) | Select relevant staffing or servicing sections only. Verify the final USDA edition before using the advance copy. Keep supervisory guidance and program rules distinct. |
 
+**First increment.** Use `knowledge_base/SOURCES.md` and a separate reviewed catalog in `src/rag/financial.py`. Read only allowlisted local files under ignored `var/financial/sources`. Save a review snapshot outside the training pipeline. Reject unverified editions, partial output and unexpected source changes. Exercise HTML and PDF handling in `tests/test_financial.py`. Do not embed or publish these files.
+
+### Review financial sources on Windows
+
+The [source register](../loan-user-agentic-python-service/knowledge_base/SOURCES.md) lists four local inputs, their reviewed editions and use decisions. From the repository root, run the following commands once to acquire the reviewed editions. Skip downloads for files already present. If a publisher changes a file, preserve the previous copy until the change is reviewed.
+
+```powershell
+Set-Location .\loan-user-agentic-python-service
+$sources = '.\var\financial\sources'
+New-Item -ItemType Directory -Force -Path $sources | Out-Null
+$files = @{
+    'va-archive.pdf' = 'https://web.archive.org/web/20220707225024id_/https://www.benefits.va.gov/WARMS/docs/admin26/m26_03/Manual_26_3.pdf'
+    '30.html' = 'https://www.consumerfinance.gov/rules-policy/regulations/1024/30/'
+    '31.html' = 'https://www.consumerfinance.gov/rules-policy/regulations/1024/31/'
+    '40.html' = 'https://www.consumerfinance.gov/rules-policy/regulations/1024/40/'
+}
+foreach ($name in $files.Keys) {
+    $file = Join-Path $sources $name
+    if (-not (Test-Path -LiteralPath $file)) {
+        Invoke-WebRequest -UseBasicParsing -Uri $files[$name] -OutFile $file -ErrorAction Stop
+    }
+}
+.\.venv\Scripts\python.exe -B -m src.rag.financial
+if ($LASTEXITCODE -eq 0) { .\.venv\Scripts\python.exe -B -m src.rag.financial --save }
+```
+
+The Python commands run offline. Preview verifies the files without writing. Save atomically replaces `var/financial/review.json`. The snapshot has status `review_only` and groups passages by source ID. Each entry has issuer, program, edition, use scope, source and edition URLs, raw file hash, reviewed passage hash and passages. Each passage has authority, heading, anchor, text and citation URL. PDF records include the PDF page. HTML records include embedded cross-reference links.
+
+The [extractor](../loan-user-agentic-python-service/src/rag/financial.py) reads only approved PDF pages and labeled HTML paragraphs. It checks the original PDF bytes and fingerprints selected content for all four inputs. Site navigation or telemetry changes can alter the raw HTML hash without changing the passages. If a file is missing, a heading changes, or a content check fails, save marks the snapshot unavailable. Verify the edition and compare the source text and anchors before changing a catalog fingerprint. Never update hashes just to bypass the check.
+
+The current 67 financial passages are review units, before token-aware chunking. They are separate from the 67 evaluation labels for the training corpus. The training manifest, embeddings, search dropdown, agent and live transfer rules remain unchanged.
+
+### Chunk financial passages on Windows
+
+Run from `loan-user-agentic-python-service` with the reviewed sources, saved `var/financial/review.json` and the cached `o200k_base` vocabulary already present. The [chunking command](../loan-user-agentic-python-service/src/rag/financial_chunking.py) re-extracts the four documents and checks the complete review fingerprint. A preview prints aggregate counts without saving files.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m src.rag.financial_chunking
+if ($LASTEXITCODE -eq 0) { .\.venv\Scripts\python.exe -B -m src.rag.financial_chunking --save }
+```
+
+The saved `var/financial/chunks.json` contains 73 chunks grouped by source, with status `review_only`. It remains outside Git and separate from `var/knowledge/chunks.json`. A failed validation during save marks the output unavailable. If the review is stale, inspect the source changes and regenerate the reviewed snapshot before retrying. Never send these chunks through the training indexer.
+
+- Keep one page and section per VA chunk. For long pages, split at numbered or lettered items before falling back to the existing section-aware splitter. Page 18 contains four role-specific chunks. The first keeps the short and long absence criteria together. Some passages continue onto another page, so a single chunk may be incomplete evidence.
+- Keep one CFPB paragraph per chunk when it fits. The 61 selected paragraphs all fit. Nested regulatory clauses retain their parent anchors, for example `b-1-i` links to `b` and `b-1`. Commentary retains its own subject and anchor. Never infer a rule number from a commentary ID.
+- Each chunk has a stable ID, citation URL, authority, edition, historical flag, scope, prefix, original body and character offsets. Offsets are relative to the reviewed passage, with an exclusive end. The source entry holds the issuer, edition URL and checksums. Use both anchor and page to identify a VA passage.
+- The financial limit is 384 reference tokens including the prefix and two reserved tokens. Allow up to 24 tokens of overlap for an oversized item, never across different citations. The 320-token trial split the last sentence of the technician rule. The 384-token build kept it together. The training budget remains 160. Reference counts are independent of Mistral billing.
+
 ### Integration steps
 
-1. **Register sources.** Plan a source register in `knowledge_base/SOURCES.md` and a reviewed manifest extension. Store issuer, program, jurisdiction, authority type, source URL, edition, effective dates, review date, status, permitted uses and checksum. Record page or subsection anchors. Preserve existing training IDs and paths. Unknown or unreviewed material stays excluded.
-2. **Prepare passages.** Extend ingestion for approved, locally saved regulatory HTML and selected PDF sections. Exclude navigation and scripts. Preserve numbered clauses, nested conditions, tables, footnotes, exceptions and parent headings. Flag scanned or incomplete pages for review. Keep original source locations through chunking.
+1. **Register sources.** The separate register and catalog record the reviewed editions and source restrictions. Verify effective periods and cross-reference coverage before enabling date-sensitive answers. Preserve existing training IDs and paths. Unknown or unreviewed material stays excluded.
+2. **Prepare passages.** [Local chunking](#chunk-financial-passages-on-windows) covers the selected VA pages and CFPB clauses. Before expanding the scope, check cross-page continuations, external references, nested conditions, tables and footnotes for completeness.
 3. **Index and route.** Use W2.10.5.1B after validating the new source classification. The current `public-training` allowlist in manifest, embedding, search and phrase lookup must stay restrictive. Introduce explicit reviewed scopes across metadata filters, heading catalogs, vector and keyword search, reranking and citation validation. Never relabel external regulations as synthetic training content.
 4. **Answer with provenance.** Keep internal policy as the default for operational questions. Clarify an ambiguous institution or date when it changes the answer. Identify historical material visibly and cite issuer, edition, section, page when available and original URL. For comparisons, separate results by authority and report conflicts. External references cannot establish officer roles, override internal limits, authorize transfers or supply current Spring facts.
 5. **Expose source choice.** Plan an optional, server-controlled source selector alongside the search strategy in `ChatbotWidget.tsx`. Offer automatic selection, training policies, reviewed VA or CFPB sources and explicit comparison when available. Preserve the choice on retries, include it in replay identity and show the actual source scope in `PolicySources.tsx`. Source selection cannot widen access. Run [source isolation checks](WEEK2_EVALUATION_PLAN.md#financial-source-checks) before enabling it.

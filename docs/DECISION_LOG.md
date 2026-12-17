@@ -2,6 +2,14 @@
 
 Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D38 · Keep Week 2 chunking scoped to the reviewed sources
+
+**Adopted locally · 2026-12-16.** Reuse the existing section-aware splitter with a [384-token financial budget](WEEK2_KNOWLEDGE_BASE_PLAN.md#chunk-financial-passages-on-windows). Keep each source citation intact and prefer numbered VA items over arbitrary cuts. A separate budget preserves the current 160-token training behavior. Broader document onboarding is deferred. No additional parser dependency is required.
+
+## D37 · Separate financial reference intake from training evidence
+
+**Adopted locally · 2026-12-16.** Use a [review-only source catalog](../loan-user-agentic-python-service/knowledge_base/SOURCES.md) and ignored JSON snapshot. Direct VA links redirected, so preserve the archived file's original URL, capture and publication dates. Use the historical manual only for comparison. Keep CFPB interpretations distinct from regulatory text. A separate catalog avoids widening training permissions and prevents accidental embedding of the new sources. Effective periods and external processing remain open.
+
 ## D36 · Require historical evidence for legacy model identity
 
 **Adopted locally · 2026-12-16.** Pin fresh builds to `mistral-embed-2312`. Preserve the original model label on existing data. Five similar samples establish agreement on those inputs only. No local compatibility exception is enabled. An alias-only baseline requires a reviewed rebuild when new text would be mixed into it, unless a future migration establishes historical provenance. See [version safeguards](WEEK2_KNOWLEDGE_BASE_PLAN.md#embedding-version-safeguards).

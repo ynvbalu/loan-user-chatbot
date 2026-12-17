@@ -309,7 +309,7 @@ class RefreshTest(unittest.TestCase):
 
     def test_offline_tokenizer_missing_does_not_fetch(self):
         with patch.dict(os.environ, TIKTOKEN_CACHE_DIR=str(self.home)), \
-                patch.object(refresh.tiktoken, "get_encoding") as get:
+                patch("tiktoken.get_encoding") as get:
             with self.assertRaises(EmbeddingError):
                 offline_encoder()
             get.assert_not_called()

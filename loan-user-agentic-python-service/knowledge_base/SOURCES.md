@@ -1,0 +1,31 @@
+# Financial reference register
+
+Reviewed on 2026-12-16 for **local review only**. The [catalog](../src/rag/financial.py) fixes the source identities, allowed local filenames, review date, edition and SHA-256 fingerprints. The separate [training manifest](manifest.json) remains the only source for training search.
+
+| Source and edition | Local file | Selected material | Review result |
+| --- | --- | --- | --- |
+| [VA Manual 26-3, Revised](https://www.benefits.va.gov/WARMS/docs/admin26/m26_03/Manual_26_3.pdf), June 9, 2017 | `va-archive.pdf` | Chapter 2 §§ 2.05 and 2.06, PDF pages 16–20, printed pages 2-9 through 2-13 | 6 page and section excerpts. Historical Loan Guaranty procedure only. |
+| [CFPB Regulation X § 1024.30](https://www.consumerfinance.gov/rules-policy/regulations/1024/30/) | `30.html` | Scope, exclusions, exemptions and successor provisions | 9 regulatory paragraphs and 5 interpretation paragraphs |
+| [CFPB Regulation X § 1024.31](https://www.consumerfinance.gov/rules-policy/regulations/1024/31/) | `31.html` | Definitions used in servicing provisions | 25 regulatory paragraphs and 3 interpretation paragraphs |
+| [CFPB Regulation X § 1024.40](https://www.consumerfinance.gov/rules-policy/regulations/1024/40/) | `40.html` | Continuity of contact | 16 regulatory paragraphs and 3 interpretation paragraphs |
+
+## Provenance and limits
+
+The original VA URL redirected to the KnowVA landing page during review. Use the [July 7, 2022 capture of the VA-hosted PDF](https://web.archive.org/web/20220707225024id_/https://www.benefits.va.gov/WARMS/docs/admin26/m26_03/Manual_26_3.pdf). The capture date is distinct from the 2017 edition. The five selected pages were visually checked. Section 2.05 starts partway down page 16. Page 17 contains both sections. Stop before § 2.07 on page 20. Page 18 distinguishes absence length and staff roles. Preserve the discretion to request redistribution. No current VA effective period has been established.
+
+The Bureau's version histories for [§ 1024.30](https://www.consumerfinance.gov/rules-policy/regulations/1024/versions/30/), [§ 1024.31](https://www.consumerfinance.gov/rules-policy/regulations/1024/versions/31/) and [§ 1024.40](https://www.consumerfinance.gov/rules-policy/regulations/1024/versions/40/) identified April 19, 2023 as the regulation edition at review. This is a dated reference snapshot. Confirm applicable law and effective periods before using it for a particular event. Read § 1024.40 with scope and definitions. Links to other provisions are retained where present in the paragraphs. The importer does not fetch them. Paragraph IDs identify page anchors, and interpretation headings identify their subjects. In § 1024.31 the numeric IDs for commentary on loss mitigation options and service providers do not match the adjacent definition numbers.
+
+## Use decisions
+
+Reviewed the [VA copyright policy](https://department.va.gov/copyright-policy/) and the [CFPB legal notices](https://www.consumerfinance.gov/privacy/website-privacy-policy/). Both distinguish agency-created material from content that may carry other rights. The review covers selected agency text. It excludes agency branding, third-party assets, navigation, scripts and linked content.
+
+| Use | VA and CFPB decision |
+| --- | --- |
+| Local retention and extraction | Allowed for isolated review of the listed material. Keep files in ignored storage. |
+| External embedding or generation | Disabled pending review of the intended processing and separate approval. |
+| Hosted vector database | Disabled pending source isolation tests, capacity review and approval. |
+| Redistribution in Git or public deliverables | Publish references, code and original summaries only. Keep raw files and generated passages local. |
+
+These are project decisions. Neither a regulatory provision nor historical VA practice establishes internal officer capacity, proves current availability or authorizes a loan transfer.
+
+See the [Windows intake and recovery steps](../../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#review-financial-sources-on-windows) and [financial chunking guide](../../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#chunk-financial-passages-on-windows). The derived 12 historical VA chunks and 61 CFPB chunks inherit the local-review restriction.

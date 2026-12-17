@@ -4,7 +4,9 @@ import argparse
 import hashlib
 import json
 import logging
+import os
 import sys
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -20,6 +22,21 @@ REFERENCE_ENCODING = "o200k_base"
 
 class ChunkingError(ValueError):
     """The requested configuration cannot preserve the input safely."""
+
+
+def offline_encoder():
+    # tiktoken otherwise attempts a download (or removes a corrupt cache on read).
+    default = os.path.join(tempfile.gettempdir(), "data-gym-cache")
+    cache = os.getenv("TIKTOKEN_CACHE_DIR", os.getenv("DATA_GYM_CACHE_DIR", default))
+    url = f"https://openaipublic.blob.core.windows.net/encodings/{REFERENCE_ENCODING}.tiktoken"
+    expected = "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d"
+    try:
+        path = Path(cache) / hashlib.sha1(url.encode()).hexdigest()
+        if cache and hashlib.sha256(path.read_bytes()).hexdigest() == expected:
+            return tiktoken.get_encoding(REFERENCE_ENCODING)
+    except OSError:
+        pass
+    raise ChunkingError("Verified local o200k_base tokenizer required. Check the cache before preview")
 
 
 @dataclass(frozen=True)
