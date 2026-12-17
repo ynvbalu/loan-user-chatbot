@@ -25,6 +25,7 @@ Reviewed the [VA copyright policy](https://department.va.gov/copyright-policy/) 
 | External embedding | Approved for the reviewed 73 inputs with Mistral. New paid runs require approval. Generation remains disabled. |
 | Hosted vector database | Only vectors and citation metadata in `loan_financial_references`. No source files or passage bodies. |
 | [Standalone search](../../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#search-financial-references-on-windows) | Use synthetic queries with explicit issuer scope. Live queries require approval. Resolve candidate excerpts locally. No answer generation or publication of passages. |
+| [Evidence classification](../../docs/WEEK2_EVALUATION_PLAN.md#financial-retrieval-validation) | On 2026-12-17 the initial nine cases, [v2 verification, v3 M3 retest and combined nine-case run](../../docs/WEEK2_EVALUATION_PLAN.md#evidence-selection-follow-up) were separately approved for Mistral classification of up to five reviewed excerpts per question. Restrict output to evidence decisions and citation labels. MiniLM review runs locally. New live runs require separate approval. No general chat permission. |
 | Redistribution in Git or public deliverables | Publish references, code and original summaries only. Keep raw files and generated passages local. |
 
 These are project decisions. Neither a regulatory provision nor historical VA practice establishes internal officer capacity, proves current availability or authorizes a loan transfer.
