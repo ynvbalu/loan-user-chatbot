@@ -2,6 +2,12 @@
 
 Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D45 · Check financial evidence before and after local review
+
+2026-12-17 · Accepted for standalone evaluation.
+
+A retrieved list item can omit the definition that gives it meaning. A passage about telephone access can lack the requested number. Use verified list structure and explicit contact values to check Mistral's selection, then repeat those checks after MiniLM pruning. Keep the existing prompt, scoring key and five candidates. Accept additional abstentions when a required parent is absent or ambiguous. Revisit these heuristics for new document formats.
+
 ## D44 · Recover list context before financial evidence selection
 
 **Adopted for standalone evaluation · 2026-12-17.** Use one wider scoped search and a local [clause selector](WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) instead of repeating embeddings or expanding the classifier beyond five passages. Keep dense ranks visible. Mark linked lead-ins explicitly. Apply standalone citation filtering only in the optional evaluation review, recording original selections for comparison. The two corrected over-selections were used in development. This evidence does not establish safety on unseen questions. Financial chat remains disabled.

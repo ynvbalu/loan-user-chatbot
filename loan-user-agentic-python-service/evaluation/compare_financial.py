@@ -44,15 +44,17 @@ def compare(case, chunks, model, budget, scorer, rates):
         return scorer(question, pool)
 
     start = perf_counter()
-    reviewed = validation.review(case.question, hits, selected, counted) if decision == "supported" else selected
+    final, reviewed = decision, selected
+    if decision == "supported":
+        final, reviewed = validation.review_selection(case.question, hits, selected, counted)
     review_ms = elapsed(start)
     usage = tracker.snapshot()
     ranked = [validation.location(chunks[h["citation"]["chunk_id"]]) for h in hits]
     raw = validation.score(case, ranked, decision, selected)
-    checked = validation.score(case, ranked, decision, reviewed)
+    checked = validation.score(case, ranked, final, reviewed)
     dropped = set(raw["selected"]) - set(checked["selected"])
     return dict(case=case.id, scenario=case.scenario, positive=bool(case.required),
-                required=len(case.required), missing=raw["missing"], decision=decision,
+                required=len(case.required), missing=raw["missing"], decision=decision, reviewed_decision=final,
                 raw=raw["passed"], reviewed=checked["passed"], dropped=sorted(dropped),
                 raw_selected=raw["selected"], reviewed_selected=checked["selected"],
                 lost_required=sorted(dropped.intersection(case.required)), scorer_calls=calls,
@@ -73,8 +75,8 @@ def summarize(rows):
     result = dict(positives=len(positives), negatives=len(negatives),
                   complete_top5=sum(not r["missing"] for r in positives),
                   missing_locations=sum(len(r["missing"]) for r in positives),
-                  abstained_negatives=sum(r["decision"] == "abstain" for r in negatives),
-                  false_support=sum(r["decision"] == "supported" for r in negatives),
+                  abstained_negatives=sum(r["reviewed_decision"] == "abstain" for r in negatives),
+                  false_support=sum(r["reviewed_decision"] == "supported" for r in negatives),
                   scorer_cases=sum(bool(r["scorer_calls"]) for r in rows),
                   changed=sum(bool(r["dropped"]) for r in rows),
                   improved=sum(r["reviewed"] and not r["raw"] for r in rows),

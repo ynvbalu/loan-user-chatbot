@@ -1,6 +1,7 @@
 """Recover related clauses from a verified, scope-filtered financial ranking."""
 
 from collections import defaultdict
+import re
 
 from rank_bm25 import BM25Plus
 
@@ -34,6 +35,45 @@ def _families(hits):
 def parent_links(hits):
     """Map list items to the unique lead-in among the actual classifier inputs."""
     return {child: parent for parent, members in _families(hits).items() for child in members}
+
+
+def required_lead_ins(chunks):
+    """Identify dependent lists in the reviewed corpus, before top-k truncation.
+
+    A colon followed by semicolon-separated alternatives forms one sentence.
+    Headings above a series of full definitions or nested lists are contextual.
+    Flag split parents as ambiguous even if only one fragment reaches the shortlist.
+    """
+    by_path = defaultdict(list)
+    children = defaultdict(list)
+    for chunk in chunks:
+        if chunk["authority"] != "regulation":
+            continue
+        path = _path(chunk)
+        by_path[path].append(chunk)
+        if chunk.get("parent_anchors"):
+            children[path[:-1]].append(chunk)
+    required = {}
+    for path, items in children.items():
+        if any(row["text"].rstrip().endswith(":") for row in items):
+            continue
+        if not any(re.search(r";(?:\s+(?:or|and))?\s*$", row["text"], re.I) for row in items):
+            continue
+        if any(row["text"].rstrip().endswith(":") for row in by_path[path]):
+            required[path] = len(by_path[path])
+    return required
+
+
+def mark_dependencies(hits, chunks):
+    """Bind dependent hits only to a unique parent from the same verified edition."""
+    required = required_lead_ins(chunks)
+    for hit in hits:
+        citation = hit["citation"]
+        count = required.get(_path(citation)[:-1])
+        if count:
+            citation["requires_lead_in"] = True
+            if count > 1:
+                citation["ambiguous_lead_in"] = True
 
 
 def select(question, hits):
