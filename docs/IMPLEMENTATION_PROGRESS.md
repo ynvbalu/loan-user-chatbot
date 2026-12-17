@@ -1,5 +1,23 @@
 # Implementation progress
 
+## 2026-12-17 · W2.10.5.1C evidence selection follow-up
+
+Grouped citations by request, added a same-edition title directory for numeric references and separated malformed output from abstention. [V2 verification](WEEK2_EVALUATION_PLAN.md#evidence-selection-follow-up) used nine approved embeddings, read-only searches and classifications each. M1 and C3 passed along with all six previous passes. M3 included two unrelated clauses. The exact-set check rejected it.
+
+V3 clarifies selection of list items and adds a single-case option. The offline M3 preview selected one question and three required locations. All 34 financial tests and both 462-test simulated Python suites passed on Windows. No changes to the nine questions, key, ranking, chat or write paths. Spring, browser and UI checks were skipped for this evaluation-only change.
+
+**Final checks.** The approved v3 M3 retest used one embedding, one read-only search and one classifier request. It repeated both extra citations. Added local MiniLM review of selected siblings and retained raw results. The service environment lacked ONNX Runtime and the first offline uv resolution missed a cached dependency. Pinning filelock to the cached version worked. Replaying the recorded citation selections and simulated abstentions with mocked providers and real local MiniLM passed 9/9. The prior full v2 run scored 8/9. Final Windows tests passed 35 financial cases and 463 tests per simulated provider. Verify the combined method on independent cases before chat integration.
+
+**Combined live verification · 2026-12-17.** The approved nine-case v3 run used nine Mistral embeddings, nine read-only Qdrant searches and nine Mistral classifications with local MiniLM review enabled. All nine passed before and after review. No answer generation, writes or retries. [Results and limitations](WEEK2_EVALUATION_PLAN.md#evidence-selection-follow-up) distinguish this run from the earlier offline replay.
+
+## 2026-12-17 · W2.10.5.1C financial validation
+
+Added a [standalone nine-case evaluation](WEEK2_EVALUATION_PLAN.md#financial-retrieval-validation), versioned evidence prompt and regression tests. Preview validated ten citation locations against the local financial checkpoint. The test key stays outside model inputs.
+
+**Windows verification.** All 458 Python tests passed under each simulated provider, including 30 financial tests. The approved live run used nine Mistral query embeddings, nine read-only Qdrant searches and nine Mistral evidence checks. No retries, generated answers, loan operations or database writes. Spring, browser and frontend tests were skipped for this evaluation-only change.
+
+**Live outcome.** Six of nine passed. All five unsupported or incompatible requests were declined. All four positive questions retrieved their required locations, but only M2 selected every required citation. M1 returned an invalid classification. M3 and C3 abstained. No raw model responses were retained. Investigate those results before financial chat integration. Do not infer answer quality from retrieval coverage.
+
 ## 2026-12-17 · W2.10.5.1C standalone financial retrieval
 
 [Windows search](WEEK2_KNOWLEDGE_BASE_PLAN.md#search-financial-references-on-windows) previews eligible counts offline and requires an explicit issuer. Live mode uses the dedicated financial index, shared cosine checks and local citation text. Training search retains its existing passage format.

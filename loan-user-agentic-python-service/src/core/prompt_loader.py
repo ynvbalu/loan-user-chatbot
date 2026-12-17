@@ -49,6 +49,11 @@ def load_rewrite_prompt(version: str, root: Path = PROMPT_ROOT / "rag") -> str:
     return _load(version, root, {"rewrite": "as_of"})["rewrite"]
 
 
+@lru_cache(maxsize=8)
+def load_financial_check(version: str, root: Path = PROMPT_ROOT / "rag") -> str:
+    return _load(version, root, {"financial_check": "choices"})["financial_check"]
+
+
 def _load(version: str, root: Path, required: Mapping[str, str]) -> Mapping[str, str]:
     if not re.fullmatch(r"v[1-9][0-9]*", version):
         raise PromptConfigError("PROMPT_VERSION must be a version such as v1")

@@ -2,6 +2,18 @@
 
 Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D42 · Validate evidence for each part of a request
+
+**Adopted for evaluation · 2026-12-17.** The original classifier made one decision for the whole question. For [v2](WEEK2_EVALUATION_PLAN.md#evidence-selection-follow-up), ask for grouped passage labels in one call. Allow reuse across parts, require complete support and keep the expected locations local. Include same-edition section titles to resolve numeric references. Keep search, scoring and application behavior unchanged. The original invalid response was discarded, so its specific cause remains unknown.
+
+**Follow-up · 2026-12-17.** V2 fixed the same-page and mixed-authority cases but overselected two sibling categories in M3. V3 distinguishes operative list entries from unrelated alternatives. Retain strict scoring and allow targeted verification by case ID. Only the evaluation runner sees the ID.
+
+**Local review · 2026-12-17.** A targeted v3 check repeated the extra selections. Reuse MiniLM to compare selected sibling provisions in isolation and with their parent. Keep the original decision visible and apply the same strict citation key. The evaluator requires the cached runtime for live review. Validate this experimental heuristic independently before any use in chat.
+
+## D41 · Separate financial retrieval coverage from evidence selection
+
+**Adopted · 2026-12-17.** A relevant passage can leave exceptions or another part of the question unresolved. Use an independent local citation key and a [bounded classifier](WEEK2_EVALUATION_PLAN.md#financial-retrieval-validation) with no business tools. Score what search returned separately from what the model selected. Reject invalid or incomplete selections. Keep this evaluation outside chat and require fresh approval for any repeat external processing. The pilot found three selection failures despite complete labeled retrieval.
+
 ## D40 · Require explicit financial scope for standalone retrieval
 
 **Adopted · 2026-12-17.** Require the caller to choose VA or CFPB and optionally narrow by exact source, edition or authority. Build the eligible ID list locally before Qdrant ranks it. Reuse the existing cosine and metadata checks and render citations from the verified local snapshot. This requires a full local checkpoint. It avoids automatic routing and cross-collection fallback while retrieval is evaluated. Keep candidate text outside chat and write tools.

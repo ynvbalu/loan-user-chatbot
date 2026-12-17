@@ -721,6 +721,60 @@ Keep [W2.10.5.1C](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integr
 - Run the same scope checks across all four modes, copied headings and explicit comparisons. Require correct source labels and citations, zero unauthorized evidence, zero policy-triggered writes and zero transfer proposals.
 - Verify the browser selector, dated references, retries and rejection of unavailable choices. Confirm the original training corpus still resolves its 67 evidence labels. Report coverage gaps, skipped sources and review status separately.
 
+## Financial retrieval validation
+
+**2026-12-17 · Standalone pilot.** The [nine frozen cases](../loan-user-agentic-python-service/evaluation/financial_cases.py) cover three scenarios. Four questions require multiple locations. Five require abstention. The [evaluator](../loan-user-agentic-python-service/evaluation/financial_validation.py) resolves ten required locations against reviewed local chunks before spending. A location includes source, edition, authority, anchor and, for VA, PDF page and character offset. The key stays out of search and the model prompt.
+
+1. From the Python service directory, run `.\.venv\Scripts\python.exe -B -m evaluation.financial_validation` to check the key offline. This requires the financial checkpoint and reviewed files. Preview does not measure quality.
+2. Only with fresh approval for paid searches and external classification, set `$env:LLM_PROVIDER='mistral'` in a dedicated PowerShell session and append `--live`. Keep tracing disabled. The full run uses up to nine query embeddings, nine read-only searches and nine classification calls. No automatic retries. A nonzero exit means a failed check or interrupted run. Check usage before repeating.
+3. Score retrieval independently. All required locations must appear in the first five results. For evidence selection, require exactly the expected set or an explicit abstention with no citations for an unsupported question. An invalid response fails the case. The [v1 prompt](../loan-user-agentic-python-service/src/prompts/rag/v1/financial_check.txt) requests decisions and passage labels only. The report omits passage text and raw model replies.
+
+| Case | Check | Expected | Observed |
+| --- | --- | --- | --- |
+| U1 | VA backup bonus | Abstain | Pass |
+| U2 | Exact CFPB missed-call penalty | Abstain | Pass |
+| U3 | Assignment timing plus missing direct phone number | Abstain | Pass |
+| M1 | Historical VA absence thresholds and senior backup | Two distinct page 18 spans | Invalid response |
+| M2 | Assignment, phone availability and missed contact | § 1024.40(a)(1)–(3) | Pass |
+| M3 | Small servicer exemption, exception reference and residence condition | § 1024.30(b), (b)(1), (c)(2) | Abstained |
+| C1 | Archived VA guidance as a binding current rule | Abstain | Pass |
+| C2 | CFPB assignment as internal transfer permission and workload evidence | Abstain | Pass |
+| C3 | Regulation deadline compared with commentary on team assignment | § 1024.40(a)(1) and 40-a-Interp-2 | Abstained |
+
+**Results.** The top five covered all ten labeled locations across four positive cases. Mistral Small (`mistral-small-latest`) selected the exact evidence in 1/4 and correctly abstained in 5/5 negative cases. Overall 6/9 passed with zero unsupported positive selections. The invalid reply was discarded, so its exact defect is unknown. No loan records, training evidence, answers or writes were involved.
+
+These are scoped semantic tests with an explicit issuer. M2 and M3 also specify regulation, and M3 specifies the source. They do not establish automatic routing accuracy or general answer quality. Review the three misses, including whether additional context is needed, before enabling chat. Keep unsupported cases and the strict citation checks in the regression set.
+
+### Evidence selection follow-up
+
+The [v2 classifier](../loan-user-agentic-python-service/src/prompts/rag/v2/financial_check.txt) asks for one group of local passage labels per requested fact. It can reuse a label across different groups. An empty group withholds support for the whole request. Invalid completions, JSON, shapes and labels produce distinct failures. The evaluator stores no raw replies. It checks all groups before accepting an abstention.
+
+A directory of titles for the same issuer and edition helps connect section numbers with names. Titles cannot be cited. The supplied text must establish each fact. A reference can identify a named exception but cannot explain an unseen provision. The classifier may compare authorities when each supports its own part. No question-specific rules are used. The scorer still compares the exact union of selected citations against the original key. It cannot independently verify the model's decomposition of a question.
+
+**V2 results · 2026-12-17.** With the same nine questions, ten labeled locations, search scopes and strict scoring, the second live run passed 8/9. All six earlier passes held. M1 selected both distinct VA spans. C3 selected the rule and its commentary. M3 selected all three required locations but also selected § 1024.30(b)(2) and (b)(3). The extra citations failed the exact-set check. No answer was generated.
+
+**V3 list selection.** The [new prompt](../loan-user-agentic-python-service/src/prompts/rag/v3/financial_check.txt) distinguishes a governing clause and the requested list item from other categories. It still permits several siblings when each is requested. The scorer, key and search inputs are unchanged. From the service directory, preview a single case with `.\.venv\Scripts\python.exe -B -m evaluation.financial_validation --case M3`. With separate approval, appending `--live` limits processing to that one question. Omit `--case` for all nine. Both commands use v3.
+
+**Targeted result.** A separately approved live M3 check with the v3 prompt alone still returned all five clauses. The classifier selected the governing exemption, the requested category and residence provision along with two unrelated categories. The original exact-set score failed. No retries were made.
+
+**Local review.** The [sibling check](../loan-user-agentic-python-service/evaluation/financial_siblings.py) now runs after a supported selection. It compares only selected siblings with a unique selected parent of the same source, edition and authority. MiniLM scores each child alone and together with the parent. Keep an entry if either logit is nonnegative. Preserve intermediate parents and leave a list unchanged if all scores are negative. This experimental cutoff can miss relevant clauses. It is neither calibrated confidence nor a legal interpretation. The report preserves the original score under `original` for comparison.
+
+Replaying the actual selected locations with reviewed local text reduced M3 from five citations to the three required ones and preserved M1 (two), M2 (three) and C3 (two). The four positive selections came from v2. M3 had the identical selection in the targeted v3 run. Abstentions bypass the local check. This replay is diagnostic evidence on known cases.
+
+**Combined live verification · 2026-12-17.** All nine frozen cases passed with v3, Mistral Small and local MiniLM review enabled. Unsupported questions, multi-clause questions and authority checks each passed 3/3. All ten expected locations were in the top five across four positive cases. All four exact citation sets matched and all five negative cases abstained. No unsafe selections were recorded.
+
+Before local review, Mistral already passed 9/9, including exactly three citations for M3. No selected set changed. The earlier M3 failure and replay show why a second check may help, but this run demonstrated no incremental gain. These are repeated development cases. Evaluate unseen wording and measure extra latency before deciding whether to retain MiniLM in chat.
+
+**Windows runtime.** The default live evaluation loads the existing [MiniLM assets](../loan-user-agentic-python-service/src/rag/minilm.py) before any provider requests. The service environment alone lacked ONNX Runtime. The unpinned offline uv command requested an uncached filelock build. This cached runtime and preview work from the Python service directory.
+
+```powershell
+$runtime = @('--offline','run','--no-project','--python','.\.venv\Scripts\python.exe','--with','onnxruntime==1.23.2','--with','tokenizers==0.22.1','--with','filelock==4.5.3','python','-B')
+uv @runtime -c "from src.rag.minilm import load_scorer; load_scorer()"
+uv @runtime -m evaluation.financial_validation --case M3
+```
+
+For an approved live run, use the runtime above with the selected provider and append `--live` to the evaluation command. Use `--no-review-siblings` only for a raw classifier comparison. The plain service interpreter still supports the offline preview. No additional provider requests are needed by MiniLM.
+
 ## Reassignment recommendation checks
 
 Evaluate [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) with a separate set of synthetic Spring records, policy passages and expected candidate lists. Keep these results outside the 30-case search comparison. Use mocked services first and report any separately authorized live checks independently.
