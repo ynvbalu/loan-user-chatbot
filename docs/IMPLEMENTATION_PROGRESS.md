@@ -1,5 +1,11 @@
 # Implementation progress
 
+## 2026-12-17 · Financial regression verification
+
+The [live paired comparison](WEEK2_EVALUATION_PLAN.md#live-clause-recovery-verification) on `aeffd24` passed 11/15 before MiniLM and 13/15 after review. All 23 labels appeared in the top five. H03 omitted a governing definition and H11 accepted an unsupported telephone lookup. Keep financial chat disabled. No evaluation logic or scoring labels changed during verification.
+
+Windows checks passed all 42 targeted tests and all 470 Python tests under each simulated provider. The approved run used 15 query embeddings, 15 read-only Qdrant searches and 15 Mistral evidence checks. No retries, generated answers or database writes. Spring, browser and frontend checks were skipped for this standalone evaluation.
+
 ## 2026-12-17 · W2.10.5.1C clause recovery and precision
 
 [Financial search](WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) now keeps three leading dense hits and uses the remaining space for verified list context. The v4 evidence prompt receives explicit lead-in links. The comparison key and questions are unchanged.

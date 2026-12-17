@@ -833,6 +833,25 @@ The [clause selector](../loan-user-agentic-python-service/src/rag/financial_clau
 
 **Limitations.** The final filter was developed after inspecting these misses. The 15/15 replay used recorded labels and verified local text. It was not a fresh live run, and latency was not compared across stages. A semantically necessary paraphrase can lack unique terms. Measure such regressions on unseen questions before use in chat. No answer quality, loan actions or automatic routing were evaluated.
 
+### Live clause recovery verification
+
+**2026-12-17 · Commit `aeffd24`.** Ran all 15 regression cases once with prompt v4 and `mistral-small-latest`. Both arms shared the same searches and model outputs. This was a fresh live run on previously seen questions. The earlier 15/15 was a replay.
+
+| Measure | Mistral | With local MiniLM review |
+| --- | ---: | ---: |
+| Exact outcome | 11/15 | 13/15 |
+| Exact positive citations | 7/10 | 9/10 |
+| Correct abstentions | 4/5 | 4/5 |
+| Mean time per question | 1,853.5 ms | 1,910.5 ms |
+| Median time per question | 1,857.9 ms | 1,902.8 ms |
+
+The top five contained all 23 required locations across ten positive cases. MiniLM scored ten cases and corrected H05 and H09 by removing the unrelated mortgage definition and general default procedure. No required citation was dropped. Review added 57.0 ms per question on average, excluding 906.5 ms to load the model. The shared provider estimate was $0.002686 for 419 embedding tokens, 20,813 classification input tokens and 203 output tokens. Local CPU and Qdrant hosting are excluded.
+
+- **H03 · Incomplete selection.** Both arms selected § 1024.31 anchors `a-15-2` and `a-15-4` but omitted `a-15`, the governing definition. It was available in the retrieved evidence.
+- **H11 · False support.** Both arms accepted a VA office-closure passage on page 19 for a requested emergency telephone number. It contains no such number. No answer was generated.
+
+The negative-case acceptance criterion failed. Before chat integration, check whether selected fragments require a parent and whether a cited passage contains the type of fact requested. Recheck all prior passes and validate on unseen wording.
+
 ## Reassignment recommendation checks
 
 Evaluate [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) with a separate set of synthetic Spring records, policy passages and expected candidate lists. Keep these results outside the 30-case search comparison. Use mocked services first and report any separately authorized live checks independently.

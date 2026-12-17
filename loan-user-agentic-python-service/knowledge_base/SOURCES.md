@@ -29,6 +29,7 @@ Reviewed the [VA copyright policy](https://department.va.gov/copyright-policy/) 
 | Redistribution in Git or public deliverables | Publish references, code and original summaries only. Keep raw files and generated passages local. |
 | [Independent comparison](../../docs/WEEK2_EVALUATION_PLAN.md#independent-financial-comparison) | The 2026-12-17 approval covered a single 15-question run with up to five reviewed passages per Mistral classification. Both arms shared one search and classification per case. No new answer-generation or publication permission. |
 | [Clause recovery](../../docs/WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) | A separate 2026-12-17 approval covered 15 query embeddings, 15 scoped read-only searches and 15 evidence classifications with up to five reviewed passages each. Ranking replay and subsequent MiniLM review ran locally. Further live runs require approval. |
+| [Live verification](../../docs/WEEK2_EVALUATION_PLAN.md#live-clause-recovery-verification) | Separately approved on 2026-12-17 for one 15-case rerun with up to five reviewed passages per classification. No new permission for answer generation, publication or repeat calls. |
 
 These are project decisions. Neither a regulatory provision nor historical VA practice establishes internal officer capacity, proves current availability or authorizes a loan transfer.
 
