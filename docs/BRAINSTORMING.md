@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-17 · Can a correct abstention mask a weak guard?
+
+Yes. The model may decline before the guard runs. [D46](DECISION_LOG.md#d46--separate-financial-selection-quality-from-guard-behavior) pairs live questions with controlled offline errors. How should the evaluator verify which person or office a value belongs to when several appear in one excerpt?
+
 ## 2026-12-17 · What makes a citation sufficient?
 
 Adding every ancestor can pull unrelated headings into the result. Prompt guidance alone leaves required evidence optional. [D45](DECISION_LOG.md#d45--check-financial-evidence-before-and-after-local-review) combines narrow structural and contact checks with the existing classifier. How well does it handle unseen list punctuation and paraphrases?

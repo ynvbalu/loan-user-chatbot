@@ -1,5 +1,11 @@
 # Implementation progress
 
+## 2026-12-17 · Independent financial validation
+
+Added the [independent comparison](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) and [offline preview](../loan-user-agentic-python-service/README.md). Both arms passed 15/15 with all 16 locations retrieved. One approved run used 15 embeddings, 15 read-only searches and 15 evidence checks. No retries, answer generation or writes. The original dataset, ranking, prompt and guards remain unchanged.
+
+Windows Python tests under each simulated provider ran 478 cases with 476 passing and two expected failures. Both review probes independently reproduced false support for missing plural contacts and a wrong recipient. Fix both before enabling financial chat. Frontend, Spring and browser tests were skipped for this standalone evaluation.
+
 ## 2026-12-17 · Financial evidence safeguards
 
 The standalone [paired regression](WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards) now checks dependent regulation items and explicit contact values before and after MiniLM review. H03 and H11 passed. Both arms abstained on all five unsupported cases. The guarded baseline passed 13/15 and local review passed 15/15, preserving all required citations.

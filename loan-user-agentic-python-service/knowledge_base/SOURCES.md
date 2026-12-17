@@ -31,6 +31,7 @@ Reviewed the [VA copyright policy](https://department.va.gov/copyright-policy/) 
 | [Clause recovery](../../docs/WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) | A separate 2026-12-17 approval covered 15 query embeddings, 15 scoped read-only searches and 15 evidence classifications with up to five reviewed passages each. Ranking replay and subsequent MiniLM review ran locally. Further live runs require approval. |
 | [Live verification](../../docs/WEEK2_EVALUATION_PLAN.md#live-clause-recovery-verification) | Separately approved on 2026-12-17 for one 15-case rerun with up to five reviewed passages per classification. No new permission for answer generation, publication or repeat calls. |
 | [Evidence safeguards](../../docs/WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards) | Separately approved on 2026-12-17 for one repeat of the same 15 synthetic cases. Up to 15 Mistral query embeddings, 15 read-only Qdrant searches and 15 Mistral checks of up to five reviewed passages each. No retries, answers or writes. |
+| [Independent validation](../../docs/WEEK2_EVALUATION_PLAN.md#independent-financial-validation) | Approved 2026-12-17 for one run of I01–I15 with up to 15 Mistral embeddings, 15 read-only Qdrant searches and 15 Mistral evidence checks on up to five reviewed passages each. No retries, generated answers or writes. |
 
 These are project decisions. Neither a regulatory provision nor historical VA practice establishes internal officer capacity, proves current availability or authorizes a loan transfer.
 

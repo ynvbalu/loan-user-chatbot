@@ -2,6 +2,12 @@
 
 Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D46 · Separate financial selection quality from guard behavior
+
+2026-12-17 · Accepted for independent validation.
+
+Freeze a new question set and compare paired outcomes from identical retrieval and classification. Use separate forced selections to check whether a missing value or another department's number can pass the guard. The reviewed corpus cannot guarantee a realistic distractor for every question. Preserve the original set and treat both sets as regression data after use.
+
 ## D45 · Check financial evidence before and after local review
 
 2026-12-17 · Accepted for standalone evaluation.

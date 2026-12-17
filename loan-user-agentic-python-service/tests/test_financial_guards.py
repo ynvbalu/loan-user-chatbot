@@ -62,6 +62,18 @@ class FinancialGuardTests(unittest.TestCase):
         self.assertEqual(guard(question, hits, [1]), ("abstain", []))
         self.assertEqual(guard(question, hits, [1, 2]), ("supported", [1, 2]))
 
+    # Known gaps from PR #52. Remove expectedFailure when the guards are fixed.
+    @unittest.expectedFailure
+    def test_plural_request_without_contact_values(self):
+        result = guard("What are the service desk phone numbers?", [hit("x", "No contact listed.")], [0])
+        self.assertEqual(result, ("abstain", []))
+
+    @unittest.expectedFailure
+    def test_unrelated_contact_is_insufficient(self):
+        result = guard("What is the service desk phone number?",
+                       [hit("x", "Reception only. Call 212-555-0100.")], [0])
+        self.assertEqual(result, ("abstain", []))
+
     def test_review_cannot_remove_required_support(self):
         mark(self.listing, self.listing)
         with patch.object(validation, "review", return_value=[1]):

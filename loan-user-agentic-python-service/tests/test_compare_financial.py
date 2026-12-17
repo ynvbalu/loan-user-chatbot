@@ -12,6 +12,20 @@ with patch.dict(os.environ, {"OPENAI_API_KEY": "offline", "MISTRAL_API_KEY": "of
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_independent_preview_and_distinct_key(self):
+        cases = comparison.INDEPENDENT
+        previous = {c.question.casefold() for c in CASES + comparison.HOLDOUT}
+        self.assertEqual(len(cases), 15)
+        self.assertEqual(len({c.question.casefold() for c in cases} - previous), 15)
+        self.assertEqual(sum(bool(c.required) for c in cases), 10)
+        with patch.object(comparison, "search_snapshot", return_value=({}, {})), \
+                patch.object(comparison.validation, "preflight") as check, \
+                patch.object(comparison.chat, "client") as client:
+            report = comparison.run(independent=True)
+            self.assertEqual(report["required_locations"], 16)
+            check.assert_called_once_with({}, cases)
+            client.assert_not_called()
+
     def test_holdout_is_distinct_and_preview_skips_providers(self):
         questions = {c.question.casefold() for c in comparison.HOLDOUT}
         self.assertEqual(len(questions), 15)

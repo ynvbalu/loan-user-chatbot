@@ -876,6 +876,28 @@ All 23 expected locations appeared in the top five for their questions. H03 incl
 
 This is a reused regression set. Test new wording and unrelated contact values independently before financial chat integration. No answer quality or legal applicability was evaluated.
 
+## Independent financial validation
+
+2026-12-17 · Freeze 15 new questions and their local evidence key against the evaluator from PR #52. Share one retrieval and classification per case across both arms. Keep the original comparison available. Require all ten positive sets to match exactly, five abstentions and zero required citations lost in review. Report any failures without tuning or rerunning.
+
+Include plural contacts and wrong-recipient requests. Separately force incorrect evidence selections in synthetic fixtures because a live abstention alone cannot demonstrate that the local guard would catch a bad selection. Keep these probes outside the live score.
+
+### Independent results
+
+One live run on 2026-12-17 used [I01–I15](../loan-user-agentic-python-service/evaluation/financial_independent.py), v4 and `mistral-small-latest`. The ten positives covered five multi-clause questions and five source-specific questions. The five negatives included plural phone and email requests (I11–I12), individual versus office numbers (I13–I14) and a mixed insurance question (I15). The local scoring key stayed outside the classifier.
+
+| Measure | Guarded Mistral | With MiniLM |
+| --- | ---: | ---: |
+| Complete top five | 10/10 | 10/10 |
+| Exact citation sets | 10/10 | 10/10 |
+| Correct abstentions | 5/5 | 5/5 |
+| Total | 15/15 | 15/15 |
+| Mean latency | 1,495 ms | 1,508 ms |
+
+All 16 required locations were retrieved. MiniLM scored four cases and changed zero selections. The two arms shared 383 embedding tokens and 21,518 input and 171 output chat tokens. This sample alone cannot establish a consistent ranking advantage. Retain the previous results and use this set for regression from now on.
+
+**Separate guard tests failed 2/2.** When forced to accept a candidate for a plural phone number request, the guard allowed text with no number. When asked for the service desk, it allowed a number belonging only to reception. Both should abstain. These are documented expected failures in [the offline tests](../loan-user-agentic-python-service/tests/test_financial_guards.py). Live abstentions do not show which component rejected the request. Resolve both gaps before financial chat and include positive controls with correctly attributed values.
+
 ## Reassignment recommendation checks
 
 Evaluate [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) with a separate set of synthetic Spring records, policy passages and expected candidate lists. Keep these results outside the 30-case search comparison. Use mocked services first and report any separately authorized live checks independently.
