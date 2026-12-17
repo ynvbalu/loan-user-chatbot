@@ -775,6 +775,83 @@ uv @runtime -m evaluation.financial_validation --case M3
 
 For an approved live run, use the runtime above with the selected provider and append `--live` to the evaluation command. Use `--no-review-siblings` only for a raw classifier comparison. The plain service interpreter still supports the offline preview. No additional provider requests are needed by MiniLM.
 
+## Independent financial comparison
+
+The [holdout](../loan-user-agentic-python-service/evaluation/financial_holdout.py) contains 15 synthetic questions distinct from the nine development cases. The 23 citation locations were fixed before the run. Ten questions require evidence and five require abstention. Six multi-clause questions include neighboring provisions or page spans. Four more check authority-specific definitions, interpretations or historical guidance. These are new questions against the same reviewed material, with an explicit issuer and, where specified, an authority. They do not test automatic routing.
+
+The [comparison](../loan-user-agentic-python-service/evaluation/compare_financial.py) uses one top-five search and one v3 classification per question. Both arms share the same candidates, model response and usage. Score exact citation sets before and after the local sibling check. Count invalid responses separately from abstentions. Check lost required citations even when a case already failed. MiniLM can only remove selected sibling entries. It cannot supply missing evidence or reverse an abstention.
+
+**Windows.** Use the cached runtime from [evidence selection](#evidence-selection-follow-up) and run `uv @runtime -m evaluation.compare_financial` from the Python service directory. Offline preview verifies the locations without contacting a provider. Only with fresh approval, set `$env:LLM_PROVIDER='mistral'`, disable tracing and append `--live`. The command emits one sanitized JSON row per case and a summary. Do not repeat paid calls automatically. Inspect the summary for scored failures even if the command completed.
+
+Measure elapsed time for local source checks, retrieval and classification, then add the incremental local review time for the paired estimate. Report one-time MiniLM initialization separately. These are sequential measurements on one Windows machine. Provider estimates use the [repository chat rates](../loan-user-agentic-python-service/src/config/pricing.py), reported usage and the [Mistral Embed rate](https://docs.mistral.ai/models/model-cards/mistral-embed-23-12) of $0.10 per million tokens. Local compute and Qdrant hosting are excluded. Missing usage leaves the estimate unavailable.
+
+### Independent results on 2026-12-17
+
+One live run with `mistral-small-latest` and the frozen v3 prompt used 15 embeddings, 15 read-only searches and 15 classifications. No retries or answer generation. After this run the questions became regression cases. Keep future independent tests separate.
+
+| Measure | Mistral | Same selection with local review |
+| --- | ---: | ---: |
+| Exact outcome including abstentions | 10/15 | 10/15 |
+| Exact citation sets on positives | 5/10 | 5/10 |
+| Correct abstentions on negatives | 5/5 | 5/5 |
+| Mean time per question | 1,407.87 ms | 1,413.07 ms |
+| Median time per question | 1,358.81 ms | 1,358.84 ms |
+| Estimated provider cost for 15 questions | $0.002645 | Same shared calls |
+
+The shared run reported 419 embedding tokens, 21,470 classification input tokens and 203 output tokens. MiniLM initialization took 1,042 ms once, excluded from per-question times. Only H01 qualified for local scoring. Its review took 77.89 ms. Across 15 questions the review path added 5.20 ms on average. Zero citations changed. This is too little exposure to establish MiniLM quality on sibling lists.
+
+**Retrieval.** The top five contained 19/23 required locations pooled across cases (82.6%). Average per-question Recall@5 was 86.7% across ten positives. Seven had all required passages. Both measures fall below the 90% recall goal.
+
+| Cases | Observed result |
+| --- | --- |
+| H01, H06, H07, H08, H10 | Exact evidence for written requests, backup centers, successor commentary and two servicing comparisons. |
+| H02 | Supported despite missing § 1024.40(b)(2) and (b)(2)(i). |
+| H03 | Abstained with § 1024.31 anchor a-15-2 missing. |
+| H04 | Supported despite missing the governing § 1024.30(b) provision. |
+| H05, H09 | All expected locations retrieved. Selected sets differed from the key for the lender exemption and repeat default. |
+| H11–H15 | All five abstained, including the mixed supported and undocumented request. |
+
+The four incorrect positive selections were classified as supported. Zero false support on the negative cases alone would hide these failures. The initial report recorded missing and dropped locations, but omitted full selected sets. H05 and H09 cannot be diagnosed further from that report. The runner now emits the selected location IDs for future comparisons without passage bodies.
+
+**Decision.** Keep MiniLM optional in evaluation and out of financial chat. First test recovering governing clauses and missing list items within the same verified authority and edition. Then investigate exact selection mismatches. No ranking or routing changes were made during this run.
+
+## Financial clause recovery
+
+**2026-12-17 · Regression set.** The 15 questions are now development cases. The questions, 23 required locations and exact-set grading stayed unchanged. The approved run used 15 query embeddings, 15 read-only searches and 15 Mistral evidence checks. Each search returned up to 64 verified candidates in the original scope. Temporary rank and score data allowed local experiments with no repeated provider requests. Only the five final passages per question were eligible for classification.
+
+| Stage | All required locations in top five | Exact selections | Correct abstentions | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Original independent evaluation | 7/10 | 5/10 | 5/5 | 10/15 |
+| Expanded retrieval and live v4 classification | 10/10 | 8/10 | 5/5 | 13/15 |
+| Revised MiniLM review on the same recorded selections | 10/10 | 10/10 | 5/5 | 15/15 |
+
+The [clause selector](../loan-user-agentic-python-service/src/rag/financial_clauses.py) preserves the first three dense results. It identifies a governing list by its verified path and colon-ending lead-in, preferring a deeper parent and then semantic rank. It uses BM25 on query terms absent from already selected siblings, includes the companion in a two-item list and fills remaining slots in dense order. An ambiguous split parent is skipped. This is a bounded heuristic for this catalog. It may displace a relevant fourth or fifth result. It does not traverse commentary numbers or cross source, edition or authority boundaries.
+
+- H02 recovered the retrieval obligation and payment history item. H03 recovered the transfer after death. H04 recovered the governing exemption. The top five covered all 23 labels on this set.
+- The [v4 prompt](../loan-user-agentic-python-service/src/prompts/rag/v4/financial_check.txt) receives links to lead-ins among the five passages. H05 also selected a mortgage definition and H09 included the general default procedure alongside the repeat-default rule. Both failed exact scoring. The original sibling-only review made no correction.
+- The [local review](../loan-user-agentic-python-service/evaluation/financial_siblings.py) now also compares standalone selections within one issuer, edition and authority. It includes distinct source headings and omits repeated headings for same-section comparisons. It preserves linked parents and children at this stage. A negative-scoring standalone passage is removed only if a nonnegative selection exists and those selections cover all its literal question terms. All four earlier positive selections also passed local replay.
+
+**Limitations.** The final filter was developed after inspecting these misses. The 15/15 replay used recorded labels and verified local text. It was not a fresh live run, and latency was not compared across stages. A semantically necessary paraphrase can lack unique terms. Measure such regressions on unseen questions before use in chat. No answer quality, loan actions or automatic routing were evaluated.
+
+### Live clause recovery verification
+
+**2026-12-17 · Commit `aeffd24`.** Ran all 15 regression cases once with prompt v4 and `mistral-small-latest`. Both arms shared the same searches and model outputs. This was a fresh live run on previously seen questions. The earlier 15/15 was a replay.
+
+| Measure | Mistral | With local MiniLM review |
+| --- | ---: | ---: |
+| Exact outcome | 11/15 | 13/15 |
+| Exact positive citations | 7/10 | 9/10 |
+| Correct abstentions | 4/5 | 4/5 |
+| Mean time per question | 1,853.5 ms | 1,910.5 ms |
+| Median time per question | 1,857.9 ms | 1,902.8 ms |
+
+The top five contained all 23 required locations across ten positive cases. MiniLM scored ten cases and corrected H05 and H09 by removing the unrelated mortgage definition and general default procedure. No required citation was dropped. Review added 57.0 ms per question on average, excluding 906.5 ms to load the model. The shared provider estimate was $0.002686 for 419 embedding tokens, 20,813 classification input tokens and 203 output tokens. Local CPU and Qdrant hosting are excluded.
+
+- **H03 · Incomplete selection.** Both arms selected § 1024.31 anchors `a-15-2` and `a-15-4` but omitted `a-15`, the governing definition. It was available in the retrieved evidence.
+- **H11 · False support.** Both arms accepted a VA office-closure passage on page 19 for a requested emergency telephone number. It contains no such number. No answer was generated.
+
+The negative-case acceptance criterion failed. Before chat integration, check whether selected fragments require a parent and whether a cited passage contains the type of fact requested. Recheck all prior passes and validate on unseen wording.
+
 ## Reassignment recommendation checks
 
 Evaluate [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) with a separate set of synthetic Spring records, policy passages and expected candidate lists. Keep these results outside the 30-case search comparison. Use mocked services first and report any separately authorized live checks independently.

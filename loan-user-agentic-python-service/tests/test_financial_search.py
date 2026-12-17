@@ -56,8 +56,8 @@ class FinancialSearchTests(unittest.TestCase):
             self.assertEqual((request.method, request.url.path), ("POST", path + "/points/query"))
             body = json.loads(request.content)
             self.allowed = body["filter"]["must"][0]["has_id"]
-            self.assertEqual(body["limit"], 5)
-            rows = [dict(id=k, payload=dict(self.points[k].payload), score=1.0) for k in self.allowed[:5]]
+            self.assertEqual(body["limit"], 64)
+            rows = [dict(id=k, payload=dict(self.points[k].payload), score=1.0) for k in self.allowed[:64]]
             self.change(rows)
             result = {"points": rows}
         return httpx.Response(200, json={"status": "ok", "result": result})

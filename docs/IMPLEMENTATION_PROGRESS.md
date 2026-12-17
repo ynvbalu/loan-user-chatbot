@@ -1,5 +1,25 @@
 # Implementation progress
 
+## 2026-12-17 · Financial regression verification
+
+The [live paired comparison](WEEK2_EVALUATION_PLAN.md#live-clause-recovery-verification) on `aeffd24` passed 11/15 before MiniLM and 13/15 after review. All 23 labels appeared in the top five. H03 omitted a governing definition and H11 accepted an unsupported telephone lookup. Keep financial chat disabled. No evaluation logic or scoring labels changed during verification.
+
+Windows checks passed all 42 targeted tests and all 470 Python tests under each simulated provider. The approved run used 15 query embeddings, 15 read-only Qdrant searches and 15 Mistral evidence checks. No retries, generated answers or database writes. Spring, browser and frontend checks were skipped for this standalone evaluation.
+
+## 2026-12-17 · W2.10.5.1C clause recovery and precision
+
+[Financial search](WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) now keeps three leading dense hits and uses the remaining space for verified list context. The v4 evidence prompt receives explicit lead-in links. The comparison key and questions are unchanged.
+
+**Provider checks.** The separate approval covered 15 embeddings, 15 read-only Qdrant searches and 15 evidence classifications. First retrieved up to 64 scoped candidates per question. Reused verified rankings locally, then sent at most five passages per case to Mistral. Coverage rose from 19/23 to 23/23. All five negatives abstained. The live classification passed 13/15. H05 and H09 selected an extra citation each. No repeats, generated answers, new vectors or database writes.
+
+**Local checks.** The revised standalone MiniLM check removed both extra selections in replay and preserved all required evidence (15/15). Four earlier positive selections also passed replay. The final filter has not had an independent live test. All 470 Python tests passed on Windows with each simulated provider, including 39 financial tests. Spring, frontend and browser checks were skipped for this standalone change. Keep financial chat disabled pending independent verification.
+
+## 2026-12-17 · W2.10.5.1C independent financial comparison
+
+Froze 15 synthetic questions and 23 evidence locations before the [paired evaluation](WEEK2_EVALUATION_PLAN.md#independent-financial-comparison). One approved run shared 15 Mistral embeddings, 15 read-only Qdrant searches and 15 Mistral evidence checks. Both approaches scored 10/15. All five negative cases abstained. Seven of ten positives retrieved every required location and five selected the exact set. The MiniLM scorer ran once and changed nothing. Local review added 5.20 ms on average plus 1.04 seconds of startup. Shared provider cost was estimated at $0.002645.
+
+**Verification.** Offline preview validated the key. The question file hash was unchanged after the run. All 466 Python tests passed under each simulated provider on Windows, including three comparison regressions. No repeat calls, answer generation, database writes, browser, Spring or frontend tests. Added selected ID reporting after the run because the first report could not distinguish extra versus omitted selections for H05 and H09. Prioritize missing governing clauses and related list items, then check positive selections. Financial chat remains disabled.
+
 ## 2026-12-17 · W2.10.5.1C evidence selection follow-up
 
 Grouped citations by request, added a same-edition title directory for numeric references and separated malformed output from abstention. [V2 verification](WEEK2_EVALUATION_PLAN.md#evidence-selection-follow-up) used nine approved embeddings, read-only searches and classifications each. M1 and C3 passed along with all six previous passes. M3 included two unrelated clauses. The exact-set check rejected it.

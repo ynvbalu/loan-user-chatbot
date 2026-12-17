@@ -2,6 +2,14 @@
 
 Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D44 · Recover list context before financial evidence selection
+
+**Adopted for standalone evaluation · 2026-12-17.** Use one wider scoped search and a local [clause selector](WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) instead of repeating embeddings or expanding the classifier beyond five passages. Keep dense ranks visible. Mark linked lead-ins explicitly. Apply standalone citation filtering only in the optional evaluation review, recording original selections for comparison. The two corrected over-selections were used in development. This evidence does not establish safety on unseen questions. Financial chat remains disabled.
+
+## D43 · Keep local sibling review experimental
+
+**Adopted · 2026-12-17.** In the [independent comparison](WEEK2_EVALUATION_PLAN.md#independent-financial-comparison), both approaches passed 10/15. Only one case invoked MiniLM scoring. It changed no selections and added runtime. The earlier replay remains useful evidence for a specific failure. This sample gives no reason to require MiniLM in financial chat. Prioritize missing context and unsupported positive selections. Keep the original nine cases and these 15 separate from any future holdout.
+
 ## D42 · Validate evidence for each part of a request
 
 **Adopted for evaluation · 2026-12-17.** The original classifier made one decision for the whole question. For [v2](WEEK2_EVALUATION_PLAN.md#evidence-selection-follow-up), ask for grouped passage labels in one call. Allow reuse across parts, require complete support and keep the expected locations local. Include same-edition section titles to resolve numeric references. Keep search, scoring and application behavior unchanged. The original invalid response was discarded, so its specific cause remains unknown.

@@ -13,13 +13,14 @@ from src.core.prompt_loader import load_financial_check
 from src.core.turn_deadline import remaining
 from src.rag import chat, financial_search
 from src.rag.financial_index import search_snapshot
+from src.rag.financial_clauses import parent_links
 from src.rag.financial import CATALOG, HOME
 from src.rag.chunking import ChunkingError
 from src.rag.ingestion import IngestionError
 from src.rag.mistral_embeddings import EmbeddingError
 from src.rag.vector_store import VectorStoreError
 
-VERSION = "v3"
+VERSION = "v4"
 
 
 def location(chunk):
@@ -29,12 +30,12 @@ def location(chunk):
     return "/".join(str(chunk[k]) for k in fields)
 
 
-def preflight(chunks):
+def preflight(chunks, cases=CASES):
     """Require unique, in-scope reference labels before any paid calls."""
     locations = {location(c): c for c in chunks.values()}
-    if len(locations) != len(chunks) or len({c.id for c in CASES}) != len(CASES):
+    if len(locations) != len(chunks) or len({c.id for c in cases}) != len(cases):
         raise ValueError("Ambiguous validation set")
-    for case in CASES:
+    for case in cases:
         if len(set(case.required)) != len(case.required):
             raise ValueError("Duplicate required evidence")
         for key in case.required:
@@ -83,6 +84,8 @@ def classify(question, hits, model, budget):
         evidence[f"E{i}"] = {**{k: citation[k] for k in fields if k in citation}, "text": hit["text"]}
     if not evidence:
         return "empty_scope", []
+    for child, parent in parent_links(hits).items():
+        evidence[f"E{child + 1}"]["lead_in"] = f"E{parent + 1}"
     # The catalog supplies names for numeric references without adding evidence.
     sources = {row["source_id"] for row in evidence.values()}
     editions = {(s.issuer, s.edition) for s in CATALOG if s.identifier in sources}
