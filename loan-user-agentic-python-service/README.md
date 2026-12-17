@@ -1,5 +1,7 @@
 # Loan chatbot service
 
+For VA and CFPB sources, follow the [financial index guide](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#index-financial-references-on-windows). The separate collection is isolated from chatbot search and loan operations.
+
 Ask the [dashboard](../loan-user-frontend/README.md) a question in plain English, such as **"Is Alex out of the office?"** The selected model interprets the question, LangChain runs the appropriate Python function, and the [Spring Boot API](../loan-user-backend-service/README.md) supplies the current data. We use **OOO** as shorthand for *out of office*.
 
 ## Read-only policy chat

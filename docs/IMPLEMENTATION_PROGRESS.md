@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-16 · W2.10.5.1C separate financial index
+
+The [financial indexer](WEEK2_KNOWLEDGE_BASE_PLAN.md#index-financial-references-on-windows) verifies reviewed inputs and the saved snapshot, checkpoints a pinned model and checks insert-only writes. Training search and chatbot behavior remain unchanged.
+
+**Approved live run.** Six Mistral embedding calls reported 9,283 prompt tokens for 73 inputs (7,325 local reference tokens). Inserted 12 historical VA and 61 CFPB points into `loan_financial_references`. A separate read-only scan verified all IDs, citation payloads and vector directions. Both collections were healthy. Training stayed at 165 points. Repeat preview required zero requests.
+
+**Windows verification.** All 446 Python tests passed with simulated Mistral and on the simulated OpenAI rerun. The initial OpenAI run had one metrics error in `test_cached_chat_and_metrics_reads` (missing `total_requests`). It did not recur on an unchanged rerun. Cause unresolved. No live chat, frontend, Spring or browser tests. Next, verify scoped financial search and citation resolution independently of chat.
+
 ## 2026-12-16 · W2.10.5.1C financial chunking
 
 Removed the unfinished parser dependency files and kept the existing four-source importer. The new [offline command](WEEK2_KNOWLEDGE_BASE_PLAN.md#chunk-financial-passages-on-windows) checks the saved review against local sources before writing isolated review-only chunks. It shares the cached tokenizer with incremental refresh. The 320-token trial split a VA condition, so the financial budget is 384 with a maximum overlap of 24. Training defaults are unchanged.

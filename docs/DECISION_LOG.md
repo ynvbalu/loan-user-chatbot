@@ -2,6 +2,10 @@
 
 Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D39 · Isolate the reviewed financial edition
+
+**Adopted · 2026-12-16.** Store VA and CFPB vectors together in `loan_financial_references`. A shared training collection would make isolation dependent on every search filter. A dedicated collection keeps training unchanged and allows a pinned model without re-embedding older vectors. The [export decision](../loan-user-agentic-python-service/knowledge_base/SOURCES.md) covers one exact edition. Keep text local for citation lookup and require new review for changes. Future retrieval must distinguish historical guidance, regulation and commentary.
+
 ## D38 · Keep Week 2 chunking scoped to the reviewed sources
 
 **Adopted locally · 2026-12-16.** Reuse the existing section-aware splitter with a [384-token financial budget](WEEK2_KNOWLEDGE_BASE_PLAN.md#chunk-financial-passages-on-windows). Keep each source citation intact and prefer numbered VA items over arbitrary cuts. A separate budget preserves the current 160-token training behavior. Broader document onboarding is deferred. No additional parser dependency is required.

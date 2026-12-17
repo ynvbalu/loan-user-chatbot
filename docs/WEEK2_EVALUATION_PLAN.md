@@ -696,6 +696,8 @@ For [W2.10.5.1B](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-
 
 ## Financial source checks
 
+**2026-12-16 · Financial indexing.** [Offline tests](../loan-user-agentic-python-service/tests/test_financial_index.py) exercise source drift, stale plans, collection isolation, interrupted batches, partial inserts, lost checkpoints and citation conflicts. Live verification checked 73 IDs, payloads and vector directions. Training held 165 points before and after. Next, test source-specific questions, edition mismatches, unsupported topics and training-only controls before chat integration. Index integrity alone gives no retrieval accuracy score.
+
 **Financial chunking acceptance.** Reconstruct all 67 original passages from exact character spans. Require unique stable IDs, bounded overlap and token counts including headings, distinct historical and regulatory scopes, correct citation URLs and parent references. Reject stale or altered review files. Confirm no changes to training artifacts.
 
 **2026-12-16 · Results.** [Chunking tests](../loan-user-agentic-python-service/tests/test_financial_chunking.py) cover byte-for-byte repeat saves, offsets, overlap, nested anchors, role separation, token limits and stale input. The Windows build produced 12 VA chunks and 61 CFPB chunks. All 67 passages had gap-free coverage, correct source links and unique chunk IDs. Maximum usage was 381 of 384 tokens including reserve. The 320-token trial separated a final sentence on page 18. The selected budget retained both technician thresholds and the discretionary language together. The saved review and training JSON hashes stayed unchanged. No retrieval or answer metrics were measured.
