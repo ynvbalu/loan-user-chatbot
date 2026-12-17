@@ -24,6 +24,7 @@ Reviewed the [VA copyright policy](https://department.va.gov/copyright-policy/) 
 | Local retention and extraction | Allowed for isolated review of the listed material. Keep files in ignored storage. |
 | External embedding | Approved for the reviewed 73 inputs with Mistral. New paid runs require approval. Generation remains disabled. |
 | Hosted vector database | Only vectors and citation metadata in `loan_financial_references`. No source files or passage bodies. |
+| [Standalone search](../../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#search-financial-references-on-windows) | Use synthetic queries with explicit issuer scope. Live queries require approval. Resolve candidate excerpts locally. No answer generation or publication of passages. |
 | Redistribution in Git or public deliverables | Publish references, code and original summaries only. Keep raw files and generated passages local. |
 
 These are project decisions. Neither a regulatory provision nor historical VA practice establishes internal officer capacity, proves current availability or authorizes a loan transfer.

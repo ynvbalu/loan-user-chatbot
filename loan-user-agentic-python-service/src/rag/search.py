@@ -88,8 +88,9 @@ def passage(chunk: dict) -> dict:
     )}
 
 
-def _rank(store: SearchStore, vector: list[float], allowed: dict[str, VectorPoint],
-          chunks: dict[str, dict], limit: int) -> list[dict]:
+def verified_rank(store: SearchStore, vector: list[float], allowed: dict[str, VectorPoint],
+                  chunks: dict[str, dict], limit: int, *, render=passage) -> list[dict]:
+    """Verify remote matches and render only trusted local passages."""
     direction = unit_direction(vector)
     remaining()
     hits = store.search(vector, list(allowed), limit)
@@ -111,7 +112,7 @@ def _rank(store: SearchStore, vector: list[float], allowed: dict[str, VectorPoin
             raise VectorStoreError("Similarity score differs from the local embedding")
         previous = hit.score
         chunk = chunks[expected.payload["chunk_id"]]
-        ranked.append({"rank": rank, "score": hit.score, **passage(chunk)})
+        ranked.append({"rank": rank, "score": hit.score, **render(chunk)})
     return ranked
 
 
@@ -127,7 +128,7 @@ def dense_rankings(question: str, scope: SearchScope, groups: dict[str, dict[str
             # The turn may have closed during collection inspection or client setup.
             remaining()
             batch = embed_batch(client, key, [question.strip()], model=scope.model)
-        rankings = {name: _rank(store, batch.vectors[0], allowed, scope.chunks, limit)
+        rankings = {name: verified_rank(store, batch.vectors[0], allowed, scope.chunks, limit)
                     for name, allowed in groups.items()}
     return rankings, batch.prompt_tokens
 

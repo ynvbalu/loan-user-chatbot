@@ -111,6 +111,21 @@ From the Python service directory, complete intake and chunking first. Keep the 
 
 After interruption, inspect usage and preview again before approving remaining work. Restore the exact verified checkpoint if remote points already exist. Unknown points, conflicting citations or vectors, and changed inputs block indexing. Never clear a collection to bypass a mismatch. No financial index is activated for chat.
 
+### Search financial references on Windows
+
+From the Python service directory, keep the reviewed source files, review and chunk snapshots, complete financial embedding checkpoint and cached tokenizer available. These examples preview the eligible passage count offline.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m src.rag.financial_search "When are cases reassigned during an absence?" --issuer VA --edition 2017-06-09
+.\.venv\Scripts\python.exe -B -m src.rag.financial_search "When must personnel be assigned?" --issuer CFPB --source-id CFPB-1024.40 --authority regulation
+.\.venv\Scripts\python.exe -B -m src.rag.financial_search "Can a team handle a borrower's case?" --issuer CFPB --authority official_interpretation
+```
+
+- Choose `VA` or `CFPB` explicitly. Optional filters intersect. Use `--source-id` for a single catalog entry, `--edition` for the exact publication date and `--authority` for `historical_manual`, `regulation` or `official_interpretation`. An edition date does not establish applicability. An empty scope skips both services.
+- With separate approval, append `--live` to a synthetic question. The command checks the collection configuration and count, sends the question once to the pinned embedding model and queries only the eligible point IDs in `loan_financial_references`. No retries, answer generation or writes.
+- Inspect up to five candidates. Scores measure cosine similarity. Each result uses reviewed local text with a citation including source, edition, authority, heading, anchor, URL and PDF page where applicable. The search checks returned IDs, metadata, ordering and scores against the local checkpoint. If verification fails, use the read-only index check above.
+- A nearest passage may be unrelated or incomplete. Inspect surrounding clauses, scope and exceptions before interpreting it. The [three search checks](WEEK2_EVALUATION_PLAN.md#financial-source-checks) cover explicit filters only. No general relevance threshold or automatic source selection has been validated.
+
 - Keep one page and section per VA chunk. For long pages, split at numbered or lettered items before falling back to the existing section-aware splitter. Page 18 contains four role-specific chunks. The first keeps the short and long absence criteria together. Some passages continue onto another page, so a single chunk may be incomplete evidence.
 - Keep one CFPB paragraph per chunk when it fits. The 61 selected paragraphs all fit. Nested regulatory clauses retain their parent anchors, for example `b-1-i` links to `b` and `b-1`. Commentary retains its own subject and anchor. Never infer a rule number from a commentary ID.
 - Each chunk has a stable ID, citation URL, authority, edition, historical flag, scope, prefix, original body and character offsets. Offsets are relative to the reviewed passage, with an exclusive end. The source entry holds the issuer, edition URL and checksums. Use both anchor and page to identify a VA passage.

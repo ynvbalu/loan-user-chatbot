@@ -696,6 +696,16 @@ For [W2.10.5.1B](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-
 
 ## Financial source checks
 
+**2026-12-17 · Scoped semantic retrieval.** [Mocked HTTP tests](../loan-user-agentic-python-service/tests/test_financial_search.py) check prefiltering, historical and commentary labels, invalid hits, incomplete collections, expired turns and empty scopes. [Checkpoint tests](../loan-user-agentic-python-service/tests/test_financial_index.py) block partial caches. The live pilot used one query embedding and one read-only search per question. Each row supplied only issuer and authority. No source ID or edition was supplied.
+
+| Synthetic question | Scope | Eligible | Expected citation | Rank |
+| --- | --- | ---: | --- | --- |
+| When a technician is absent, how many business days affect case reassignment? | Historical VA manual | 12 | PDF page 18 | 3 and 4 |
+| For continuity of contact, when must servicers assign personnel to a delinquent borrower? | CFPB regulation | 50 | § 1024.40(a)(1) | 1 |
+| What does the commentary say about assigning a single person or a team to a delinquent borrower? | CFPB interpretation | 11 | § 1024.40, 40-a-Interp-2 | 1 |
+
+Three expected citations appeared in the top five. VA pages 19 and 16 ranked ahead of page 18. This checks target locations only. It does not measure full evidence recall, routing, applicability or answer quality. Before chat integration, evaluate unsupported questions, missing context, competing authorities and multi-clause evidence.
+
 **2026-12-16 · Financial indexing.** [Offline tests](../loan-user-agentic-python-service/tests/test_financial_index.py) exercise source drift, stale plans, collection isolation, interrupted batches, partial inserts, lost checkpoints and citation conflicts. Live verification checked 73 IDs, payloads and vector directions. Training held 165 points before and after. Next, test source-specific questions, edition mismatches, unsupported topics and training-only controls before chat integration. Index integrity alone gives no retrieval accuracy score.
 
 **Financial chunking acceptance.** Reconstruct all 67 original passages from exact character spans. Require unique stable IDs, bounded overlap and token counts including headings, distinct historical and regulatory scopes, correct citation URLs and parent references. Reject stale or altered review files. Confirm no changes to training artifacts.
