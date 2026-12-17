@@ -107,12 +107,17 @@ class FinancialIndexTests(unittest.TestCase):
         with self.assertRaises(index.EmbeddingError):
             self.apply()
         self.store.insert_missing.assert_not_called()
+        with self.assertRaises(index.EmbeddingError):
+            index.search_snapshot(self.home)
         self.assertEqual(self.preview()["embedding_requests"], 1)
         self.embed.side_effect = self.batch
         self.store.insert_missing.side_effect = lambda points: self.points.append(points[0])
         with self.assertRaises(index.VectorStoreError):
             self.apply()
         self.assertEqual(self.apply()["submitted"], 1)
+        chunks, points = index.search_snapshot(self.home)
+        self.assertEqual(set(chunks), {"0", "1"})
+        self.assertEqual(set(points), {p.id for p in self.points})
         self.assertEqual(self.embed.call_count, 3)
 
     def test_conflicting_citation_and_lost_checkpoint_fail_closed(self):

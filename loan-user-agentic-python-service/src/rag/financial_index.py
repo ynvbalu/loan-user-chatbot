@@ -56,17 +56,31 @@ def _points(chunks, keys, vectors):
     return points
 
 
+def _load_checkpoint(home, chunks):
+    keys = [refresh._input(c) for c in chunks]
+    if len(set(keys)) != len(keys):
+        raise EmbeddingError("Duplicate financial input")
+    path = home / "embeddings.json"
+    identity = digest([FINANCIAL.name, FINANCIAL.metadata, keys])
+    vectors, model, usage = refresh._checkpoint(path, identity, keys, PINNED_MODEL)
+    return keys, path, identity, vectors, model, usage
+
+
+def search_snapshot(home):
+    """Load the reviewed text and complete pinned vectors without opening a writer."""
+    chunks = reviewed_chunks(home)
+    keys, _, _, vectors, _, _ = _load_checkpoint(home, chunks)
+    if len(vectors) != len(keys):
+        raise EmbeddingError("Financial search requires the complete local checkpoint")
+    return {c["chunk_id"]: c for c in chunks}, _points(chunks, keys, vectors)
+
+
 def run(*, home=HOME, apply=None, verify=False, mistral_transport=None, qdrant_transport=None):
     if verify and apply is not None:
         raise ValueError("Select one mode")
     with refresh._writer(home) if apply is not None else nullcontext():
         chunks = reviewed_chunks(home)
-        keys = [refresh._input(c) for c in chunks]
-        if len(set(keys)) != len(keys):
-            raise EmbeddingError("Duplicate financial input")
-        path = home / "embeddings.json"
-        identity = digest([FINANCIAL.name, FINANCIAL.metadata, keys])
-        vectors, model, usage = refresh._checkpoint(path, identity, keys, PINNED_MODEL)
+        keys, path, identity, vectors, model, usage = _load_checkpoint(home, chunks)
         batches = sum(1 for _ in refresh._batches(chunks, len(vectors)))
         plan = digest([identity, len(vectors), batches])
         report = dict(collection=FINANCIAL.name, model=model, chunks=len(chunks),

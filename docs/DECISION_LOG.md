@@ -2,6 +2,10 @@
 
 Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D40 · Require explicit financial scope for standalone retrieval
+
+**Adopted · 2026-12-17.** Require the caller to choose VA or CFPB and optionally narrow by exact source, edition or authority. Build the eligible ID list locally before Qdrant ranks it. Reuse the existing cosine and metadata checks and render citations from the verified local snapshot. This requires a full local checkpoint. It avoids automatic routing and cross-collection fallback while retrieval is evaluated. Keep candidate text outside chat and write tools.
+
 ## D39 · Isolate the reviewed financial edition
 
 **Adopted · 2026-12-16.** Store VA and CFPB vectors together in `loan_financial_references`. A shared training collection would make isolation dependent on every search filter. A dedicated collection keeps training unchanged and allows a pinned model without re-embedding older vectors. The [export decision](../loan-user-agentic-python-service/knowledge_base/SOURCES.md) covers one exact edition. Keep text local for citation lookup and require new review for changes. Future retrieval must distinguish historical guidance, regulation and commentary.

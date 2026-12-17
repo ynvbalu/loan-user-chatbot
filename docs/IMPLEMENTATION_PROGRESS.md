@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-17 · W2.10.5.1C standalone financial retrieval
+
+[Windows search](WEEK2_KNOWLEDGE_BASE_PLAN.md#search-financial-references-on-windows) previews eligible counts offline and requires an explicit issuer. Live mode uses the dedicated financial index, shared cosine checks and local citation text. Training search retains its existing passage format.
+
+**Verification.** All 24 financial tests and both 452-test Python suites passed on Windows with simulated providers. Offline preview found 16 regulation chunks in CFPB § 1024.40. The [approved pilot](WEEK2_EVALUATION_PLAN.md#financial-source-checks) used three Mistral embeddings (68 reported tokens) and three read-only Qdrant searches. Both CFPB targets ranked first. The VA target page ranked third and fourth. No retries, writes, chat calls or live training searches. Spring, UI and browser tests were skipped because this is a standalone Python command.
+
+Next, measure unsupported questions and evidence completeness. The pilot supplied issuer and authority and did not exercise automatic routing or generation.
+
 ## 2026-12-16 · W2.10.5.1C separate financial index
 
 The [financial indexer](WEEK2_KNOWLEDGE_BASE_PLAN.md#index-financial-references-on-windows) verifies reviewed inputs and the saved snapshot, checkpoints a pinned model and checks insert-only writes. Training search and chatbot behavior remain unchanged.
