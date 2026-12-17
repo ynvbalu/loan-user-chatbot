@@ -13,6 +13,7 @@ from src.core.turn_deadline import remaining
 from .chunking import ChunkingError
 from .embeddings import embedding_key
 from .financial import CATALOG, HOME
+from .financial_clauses import DEPTH, select
 from .financial_index import CITATION, FINANCIAL, search_snapshot
 from .ingestion import IngestionError
 from .mistral_embeddings import MAX_INPUT_BYTES, PINNED_MODEL, EmbeddingError, embed_batch
@@ -23,7 +24,6 @@ from .vector_store import VectorStoreError, check_collection
 SOURCES = {s.identifier: s for s in CATALOG}
 ISSUERS = sorted({s.issuer for s in CATALOG})
 AUTHORITIES = ("historical_manual", "regulation", "official_interpretation")
-TOP_K = 5
 
 
 def _passage(chunk):
@@ -72,7 +72,8 @@ def run(question: str, *, issuer: str, source_id=None, edition=None, authority=N
             key = embedding_key()
             remaining()
             batch = embed_batch(client, key, [question.strip()], model=PINNED_MODEL)
-        ranked = verified_rank(store, batch.vectors[0], allowed, chunks, TOP_K, render=_passage)
+        ranked = verified_rank(store, batch.vectors[0], allowed, chunks, DEPTH, render=_passage)
+        ranked = select(question, ranked)
     remaining()
     return dict(report, status="candidates", candidates=ranked, prompt_tokens=batch.prompt_tokens)
 

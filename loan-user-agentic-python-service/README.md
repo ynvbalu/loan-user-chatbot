@@ -1,5 +1,9 @@
 # Loan chatbot service
 
+Preview the [15-question financial comparison](../docs/WEEK2_EVALUATION_PLAN.md#independent-financial-comparison) with `.\.venv\Scripts\python.exe -B -m evaluation.compare_financial`. It checks the local citation key offline. Live comparisons require separate approval and the cached MiniLM runtime.
+
+The current [clause recovery and v4 evidence checks](../docs/WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) use the same 15 questions as regressions. Search returns the original dense rank and final rank for up to five verified passages. The optional local evaluation checks list entries and redundant standalone passages. Existing vectors remain compatible.
+
 For VA and CFPB sources, follow the [financial index guide](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#index-financial-references-on-windows) and [standalone financial search examples](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#search-financial-references-on-windows). The separate collection is isolated from chatbot search and loan operations.
 
 Run `.\.venv\Scripts\python.exe -B -m evaluation.financial_validation` from this directory for an offline [financial validation preview](../docs/WEEK2_EVALUATION_PLAN.md#financial-retrieval-validation). This checks the citation key against the local index checkpoint. Append `--case M3` to select a single case. Live classification requires separate approval and the [cached MiniLM runtime](../docs/WEEK2_EVALUATION_PLAN.md#evidence-selection-follow-up) for local review of list entries.

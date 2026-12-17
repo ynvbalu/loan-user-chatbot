@@ -71,10 +71,13 @@ class FinancialValidationTests(unittest.TestCase):
     def test_scope_parent_and_child_with_section_directory(self):
         case = next(c for c in CASES if c.id == "M3")
         self.hits = [{"citation": self.chunks[k], "text": "Synthetic"} for k in case.required]
+        self.hits[0]["text"] = "The following are exempt:"
+        self.hits[1]["citation"]["parent_anchors"] = ["b"]
         decision, selected = self.classify('{"parts":[["E1","E2"],["E1"],["E3"]]}')
         data = json.loads(self.model.invoke.call_args.args[0][1].content)
         self.assertIn("Continuity of contact", data["section_directory"]["CFPB-1024.40"])
         self.assertNotIn("VA-26-3", data["section_directory"])
+        self.assertEqual(data["passages"]["E2"]["lead_in"], "E1")
         self.assertTrue(validation.score(case, case.required, decision, selected)["passed"])
         self.assertEqual(self.classify('{"parts":[["CFPB-1024.40"]]}'), ("invalid_citation", []))
 
@@ -108,6 +111,24 @@ class FinancialValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validation.review("query", hits, selected, scorer)
         self.assertEqual(validation.review("query", hits, [1, 2, 3], scorer), [1, 2, 3])
+
+    def test_standalone_review_preserves_distinct_terms_and_governing_context(self):
+        def hit(anchor, text, path=()):
+            return dict(text=text, citation=dict(source_id="guide", edition="1", issuer="Example",
+                        authority="regulation", title="Guide", heading="Records", anchor=anchor,
+                        parent_anchors=list(path)))
+
+        hits = [hit("x", "Submit the following:"), hit("x-1", "Ledger", ["x"]),
+                hit("y", "Ledger details"), hit("z", "Policy dates")]
+        scorer = Mock(return_value=[-3, 2, -1, -2])
+        selected = [0, 1, 2, 3]
+        self.assertEqual(validation.review("Ledger and dates", hits, selected, scorer), [0, 1, 3])
+        scorer.return_value = [-1] * 4
+        self.assertEqual(validation.review("Ledger", hits, selected, scorer), selected)
+        hits[3]["citation"]["authority"] = "official_interpretation"
+        scorer.reset_mock()
+        self.assertEqual(validation.review("Ledger", hits, selected, scorer), selected)
+        scorer.assert_not_called()
 
     def test_no_evidence_or_budget_does_not_call_model(self):
         self.assertEqual(validation.classify("Question", [], self.model, self.budget), ("empty_scope", []))
