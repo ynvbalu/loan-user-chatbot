@@ -1,5 +1,7 @@
 # Loan chatbot service
 
+Both financial evaluation commands apply [evidence safeguards](../docs/WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards). In paired output, `decision` includes local checks before MiniLM and `reviewed_decision` includes the final recheck. Run `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_financial_guards.py` for synthetic examples.
+
 Preview the [15-question financial comparison](../docs/WEEK2_EVALUATION_PLAN.md#independent-financial-comparison) with `.\.venv\Scripts\python.exe -B -m evaluation.compare_financial`. It checks the local citation key offline. Live comparisons require separate approval and the cached MiniLM runtime.
 
 The current [clause recovery and v4 evidence checks](../docs/WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) use the same 15 questions as regressions. Search returns the original dense rank and final rank for up to five verified passages. The optional local evaluation checks list entries and redundant standalone passages. Existing vectors remain compatible.

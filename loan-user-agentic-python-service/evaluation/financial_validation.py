@@ -8,6 +8,7 @@ from collections import Counter
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from evaluation.financial_cases import CASES
+from evaluation.financial_guards import guard
 from evaluation.financial_siblings import review
 from src.core.prompt_loader import load_financial_check
 from src.core.turn_deadline import remaining
@@ -109,7 +110,14 @@ def classify(question, hits, model, budget):
     remaining()
     if not chat.valid_completion(reply) or not isinstance(reply.content, str):
         return "invalid_completion", []
-    return _selection(reply.content, evidence)
+    decision, selected = _selection(reply.content, evidence)
+    if decision == "supported":
+        return guard(question, hits, selected)
+    return decision, selected
+
+
+def review_selection(question, hits, selected, scorer):
+    return guard(question, hits, review(question, hits, selected, scorer))
 
 
 def score(case, ranked, decision, selected):
@@ -156,8 +164,8 @@ def run(*, live=False, case_id=None, review_siblings=True):
         decision, selected = classify(case.question, hits, model, budget)
         row = score(case, ranked, decision, selected)
         if review_siblings and decision == "supported":
-            reviewed = review(case.question, hits, selected, scorer)
-            row = dict(score(case, ranked, decision, reviewed), original=row)
+            final, reviewed = review_selection(case.question, hits, selected, scorer)
+            row = dict(score(case, ranked, final, reviewed), original=row)
         rows.append(row)
 
     positives = [row for row, case in zip(rows, cases, strict=True) if case.required]

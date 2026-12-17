@@ -13,7 +13,7 @@ from src.core.turn_deadline import remaining
 from .chunking import ChunkingError
 from .embeddings import embedding_key
 from .financial import CATALOG, HOME
-from .financial_clauses import DEPTH, select
+from .financial_clauses import DEPTH, mark_dependencies, select
 from .financial_index import CITATION, FINANCIAL, search_snapshot
 from .ingestion import IngestionError
 from .mistral_embeddings import MAX_INPUT_BYTES, PINNED_MODEL, EmbeddingError, embed_batch
@@ -74,6 +74,7 @@ def run(question: str, *, issuer: str, source_id=None, edition=None, authority=N
             batch = embed_batch(client, key, [question.strip()], model=PINNED_MODEL)
         ranked = verified_rank(store, batch.vectors[0], allowed, chunks, DEPTH, render=_passage)
         ranked = select(question, ranked)
+        mark_dependencies(ranked, chunks.values())
     remaining()
     return dict(report, status="candidates", candidates=ranked, prompt_tokens=batch.prompt_tokens)
 

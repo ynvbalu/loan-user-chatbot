@@ -852,6 +852,30 @@ The top five contained all 23 required locations across ten positive cases. Mini
 
 The negative-case acceptance criterion failed. Before chat integration, check whether selected fragments require a parent and whether a cited passage contains the type of fact requested. Recheck all prior passes and validate on unseen wording.
 
+## Financial evidence safeguards
+
+2026-12-17 · W2.10.5.1C · [Decision D45](DECISION_LOG.md#d45--check-financial-evidence-before-and-after-local-review)
+
+Use the same 15 questions, unchanged citation key, v4 prompt and five verified candidates. Apply both checks after validating the model's labels and again after MiniLM removes passages.
+
+- The local catalog identifies regulation lists with a colon lead-in and semicolon-separated items, excluding headings over nested lists. Even the final item ending in a period can depend on the lead-in. Restore only a unique parent in the retrieved set matching the source, edition, authority and full ancestor path. Abstain when absent or split.
+- For explicit phone number or email address requests, require each requested value in selected body text. A heading, unselected passage or discussion of telephone access cannot supply a missing contact. The format checks cover common US telephone labels and email patterns. They can miss paraphrases and cannot prove a value belongs to the requested person.
+
+### Paired live regression
+
+One approved run with `mistral-small-latest` shared retrieval and classification across both arms. The baseline includes local safeguards. The earlier [13/15 reviewed run](#live-clause-recovery-verification) remains the historical comparison.
+
+| Measure | Mistral with safeguards | Same selection with MiniLM review |
+| --- | ---: | ---: |
+| Exact positive citations | 8/10 | 10/10 |
+| Correct abstentions | 5/5 | 5/5 |
+| Total passed | 13/15 | 15/15 |
+| Mean latency | 1,683 ms | 1,732 ms |
+
+All 23 expected locations appeared in the top five for their questions. H03 included the parent and both transfer categories. H11 abstained on the absent number. MiniLM removed extra passages in H05 and H09, lost zero required citations and added 49 ms on average. The report records decisions after safeguards, so the live totals cannot isolate model variation from guard interventions. Synthetic tests force the omissions directly.
+
+This is a reused regression set. Test new wording and unrelated contact values independently before financial chat integration. No answer quality or legal applicability was evaluated.
+
 ## Reassignment recommendation checks
 
 Evaluate [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) with a separate set of synthetic Spring records, policy passages and expected candidate lists. Keep these results outside the 30-case search comparison. Use mocked services first and report any separately authorized live checks independently.

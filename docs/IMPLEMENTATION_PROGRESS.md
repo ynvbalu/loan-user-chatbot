@@ -1,5 +1,11 @@
 # Implementation progress
 
+## 2026-12-17 · Financial evidence safeguards
+
+The standalone [paired regression](WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards) now checks dependent regulation items and explicit contact values before and after MiniLM review. H03 and H11 passed. Both arms abstained on all five unsupported cases. The guarded baseline passed 13/15 and local review passed 15/15, preserving all required citations.
+
+Windows verification passed 475 Python tests under each simulated provider and the offline preview confirmed 15 cases with 23 locations. Run the [service guard tests](../loan-user-agentic-python-service/README.md) to reproduce missing-parent and missing-value failures offline. The separately approved live run used 15 query embeddings, 15 read-only searches and 15 evidence checks without retries, generated answers or writes. Spring, frontend and browser checks were skipped because the evaluation runs independently. Keep financial chat disabled pending fresh wording and source-format checks.
+
 ## 2026-12-17 · Financial regression verification
 
 The [live paired comparison](WEEK2_EVALUATION_PLAN.md#live-clause-recovery-verification) on `aeffd24` passed 11/15 before MiniLM and 13/15 after review. All 23 labels appeared in the top five. H03 omitted a governing definition and H11 accepted an unsupported telephone lookup. Keep financial chat disabled. No evaluation logic or scoring labels changed during verification.

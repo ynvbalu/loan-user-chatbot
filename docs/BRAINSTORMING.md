@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-17 · What makes a citation sufficient?
+
+Adding every ancestor can pull unrelated headings into the result. Prompt guidance alone leaves required evidence optional. [D45](DECISION_LOG.md#d45--check-financial-evidence-before-and-after-local-review) combines narrow structural and contact checks with the existing classifier. How well does it handle unseen list punctuation and paraphrases?
+
 ## 2026-12-16 · How much of a policy refresh can we reuse?
 
 Rebuilding every vector is simple but repeats provider work. Updating a live collection in place risks mixing old citations with new passages. [D34](DECISION_LOG.md#d34--refresh-embeddings-before-expanding-the-library) proposes staging a verified revision. Can the current collection budget accommodate staging? Which source editions permit each intended use? Resolve these questions before any live refresh.
