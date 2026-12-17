@@ -5,16 +5,13 @@ import json
 import logging
 import os
 import sys
-import tempfile
 from contextlib import contextmanager
-from hashlib import sha1, sha256
-from pathlib import Path
+from hashlib import sha256
 
 import httpx
-import tiktoken
 
-from . import embeddings, revisions
-from .chunking import REFERENCE_ENCODING, Budget, ChunkingError, build_chunks
+from . import chunking, embeddings, revisions
+from .chunking import Budget, ChunkingError, build_chunks
 from .embeddings import batch_inputs, describe, restore
 from .indexing import reconcile
 from .ingestion import LIBRARY, IngestionError, ingest, publish_snapshot
@@ -25,17 +22,10 @@ from .vector_store import VectorStoreError, check_collection
 
 
 def offline_encoder():
-    # tiktoken otherwise attempts a download (or removes a corrupt cache on read).
-    default = os.path.join(tempfile.gettempdir(), "data-gym-cache")
-    cache = os.getenv("TIKTOKEN_CACHE_DIR", os.getenv("DATA_GYM_CACHE_DIR", default))
-    url = f"https://openaipublic.blob.core.windows.net/encodings/{REFERENCE_ENCODING}.tiktoken"
-    expected = "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d"
     try:
-        if cache and sha256((Path(cache) / sha1(url.encode()).hexdigest()).read_bytes()).hexdigest() == expected:
-            return tiktoken.get_encoding(REFERENCE_ENCODING)
-    except OSError:
-        pass
-    raise EmbeddingError("Verified local o200k_base tokenizer required. Check the cache before preview")
+        return chunking.offline_encoder()
+    except ChunkingError as exc:
+        raise EmbeddingError(str(exc)) from exc
 
 
 def _saved(directory, revision):

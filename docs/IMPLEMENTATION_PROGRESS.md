@@ -1,5 +1,17 @@
 # Implementation progress
 
+## 2026-12-16 · W2.10.5.1C financial chunking
+
+Removed the unfinished parser dependency files and kept the existing four-source importer. The new [offline command](WEEK2_KNOWLEDGE_BASE_PLAN.md#chunk-financial-passages-on-windows) checks the saved review against local sources before writing isolated review-only chunks. It shares the cached tokenizer with incremental refresh. The 320-token trial split a VA condition, so the financial budget is 384 with a maximum overlap of 24. Training defaults are unchanged.
+
+**Windows verification.** The [local checks](WEEK2_EVALUATION_PLAN.md#financial-source-checks) verified all 67 passages across 73 chunks with a maximum of 381 tokens including reserve. All 13 focused tests passed. All 441 Python tests passed separately for simulated OpenAI and Mistral. No live model calls, database changes, application restarts, browser, frontend or Java tests. Review cross-page context and processing permissions before indexing.
+
+## 2026-12-16 · W2.10.5.1C local financial reference intake
+
+Added the [source register](../loan-user-agentic-python-service/knowledge_base/SOURCES.md), [offline extraction and Windows steps](WEEK2_KNOWLEDGE_BASE_PLAN.md#review-financial-sources-on-windows). The VA link redirected to KnowVA. Used a dated capture of the VA PDF and visually checked pages 16–20 against the section boundaries. Poppler reported two font warnings. The selected text was readable and had no replacement characters. Extracted six historical excerpts and verified all 61 labeled paragraphs across the three Bureau pages. Kept the four originals and review JSON outside Git.
+
+**Verification.** All 435 Python tests passed separately under simulated OpenAI and Mistral, including seven new offline tests and the original training evidence checks. Live activity was limited to public source research and download. No live models, Qdrant, browser, Java or frontend checks. No application restart. Next, validate chunking, context and citation boundaries. Financial sources remain unavailable for chat or external processing.
+
 ## 2026-12-16 · W2.10.5.1B model pinning
 
 New builds request `mistral-embed-2312`. Query and refresh requests follow the recorded revision. Unversioned inputs retain the [rebuild safeguard](WEEK2_KNOWLEDGE_BASE_PLAN.md#embedding-version-safeguards). The [live comparison](WEEK2_EVALUATION_PLAN.md#incremental-refresh-checks) covered five synthetic passages in one embedding request. No historical version was established. The bundle fingerprint was unchanged and the local preview scheduled zero work for 165 unchanged passages.

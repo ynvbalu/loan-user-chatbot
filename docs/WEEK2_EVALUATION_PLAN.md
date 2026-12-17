@@ -696,6 +696,12 @@ For [W2.10.5.1B](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-
 
 ## Financial source checks
 
+**Financial chunking acceptance.** Reconstruct all 67 original passages from exact character spans. Require unique stable IDs, bounded overlap and token counts including headings, distinct historical and regulatory scopes, correct citation URLs and parent references. Reject stale or altered review files. Confirm no changes to training artifacts.
+
+**2026-12-16 · Results.** [Chunking tests](../loan-user-agentic-python-service/tests/test_financial_chunking.py) cover byte-for-byte repeat saves, offsets, overlap, nested anchors, role separation, token limits and stale input. The Windows build produced 12 VA chunks and 61 CFPB chunks. All 67 passages had gap-free coverage, correct source links and unique chunk IDs. Maximum usage was 381 of 384 tokens including reserve. The 320-token trial separated a final sentence on page 18. The selected budget retained both technician thresholds and the discretionary language together. The saved review and training JSON hashes stayed unchanged. No retrieval or answer metrics were measured.
+
+**2026-12-16 · Local intake.** [Seven offline tests](../loan-user-agentic-python-service/tests/test_financial.py) cover generated PDF pages, HTML anchors, commentary, links, altered sources, review-only scope, partial failures and training separation. The [registered inputs](../loan-user-agentic-python-service/knowledge_base/SOURCES.md) produced six historical VA page excerpts, 50 regulation paragraphs and 11 interpretation paragraphs. Check VA page 17 across the section break, page 18 at both absence thresholds and page 20 before § 2.07. Check CFPB § 1024.31 anchor `a-4` and keep interpretation headings independent of numeric IDs. These counts measure extraction only. Retrieval and answer quality remain unscored.
+
 Keep [W2.10.5.1C](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integration) separate from the 30 training cases. Start with synthetic PDF and HTML fixtures in ingestion, chunking, metadata filter, search and policy chat tests. Use approved excerpts only after source review. Freeze an independent answer key with source, edition, page or subsection, required conditions and excluded authorities.
 
 - Check historical VA absence coverage at 20 and 21 business days. Preserve the difference between discretionary and mandatory action. Never present a historical procedure as a current rule.

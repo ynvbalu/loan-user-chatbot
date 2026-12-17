@@ -147,6 +147,10 @@ Live chatbot questions can consume credits. Inspect the cited rule alongside the
 
 ## Standalone policy setup
 
+**Financial chunks.** After saving the four-source review below, run `.\.venv\Scripts\python.exe -B -m src.rag.financial_chunking` to preview. Add `--save` to generate `var/financial/chunks.json`. See [Windows chunking and citation checks](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#chunk-financial-passages-on-windows). This command runs offline and leaves the training index alone.
+
+**VA and CFPB references.** Follow the [Windows intake guide](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#review-financial-sources-on-windows) to prepare the four [registered sources](knowledge_base/SOURCES.md). Preview with `.\.venv\Scripts\python.exe -B -m src.rag.financial`. Add `--save` to write the isolated `var/financial/review.json` for inspection. These passages are unavailable to chat, embeddings and indexing.
+
 New builds request [Mistral Embed v23.12](https://docs.mistral.ai/models/model-cards/mistral-embed-23-12) as `mistral-embed-2312`. Search requests the exact identifier recorded by the selected bundle. Existing aliases remain aliases. Check `source_model` and `target_model` in the preview. Changing the environment cannot establish an old model version. See [legacy model safeguards](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#embedding-version-safeguards).
 
 **Updating an existing index on Windows?** Before replacing any generated files, run `.\.venv\Scripts\python.exe -B -m src.rag.refresh` here. It compares the reviewed library to the saved local build with no network access or index writes. Check `inputs_to_embed`, `estimated_batches`, `full_rebuild_reason` and `staging_points_upper_bound`. Follow the [incremental refresh and recovery guide](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#refresh-an-existing-index-on-windows) for changes. The setup commands below build the original unversioned installation.
