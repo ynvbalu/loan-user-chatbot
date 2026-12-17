@@ -1,6 +1,6 @@
 # Financial reference register
 
-Reviewed on 2026-12-16 for **local review only**. The [catalog](../src/rag/financial.py) fixes the source identities, allowed local filenames, review date, edition and SHA-256 fingerprints. The separate [training manifest](manifest.json) remains the only source for training search.
+Reviewed on 2026-12-16. The [catalog](../src/rag/financial.py) fixes the source identities, allowed local filenames, review date, edition and SHA-256 fingerprints. The separate [training manifest](manifest.json) remains the only source for training search.
 
 | Source and edition | Local file | Selected material | Review result |
 | --- | --- | --- | --- |
@@ -22,10 +22,10 @@ Reviewed the [VA copyright policy](https://department.va.gov/copyright-policy/) 
 | Use | VA and CFPB decision |
 | --- | --- |
 | Local retention and extraction | Allowed for isolated review of the listed material. Keep files in ignored storage. |
-| External embedding or generation | Disabled pending review of the intended processing and separate approval. |
-| Hosted vector database | Disabled pending source isolation tests, capacity review and approval. |
+| External embedding | Approved for the reviewed 73 inputs with Mistral. New paid runs require approval. Generation remains disabled. |
+| Hosted vector database | Only vectors and citation metadata in `loan_financial_references`. No source files or passage bodies. |
 | Redistribution in Git or public deliverables | Publish references, code and original summaries only. Keep raw files and generated passages local. |
 
 These are project decisions. Neither a regulatory provision nor historical VA practice establishes internal officer capacity, proves current availability or authorizes a loan transfer.
 
-See the [Windows intake and recovery steps](../../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#review-financial-sources-on-windows) and [financial chunking guide](../../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#chunk-financial-passages-on-windows). The derived 12 historical VA chunks and 61 CFPB chunks inherit the local-review restriction.
+The [local intake](../../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#review-financial-sources-on-windows) and [chunking](../../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#chunk-financial-passages-on-windows) artifacts retain their local-review label. The [financial indexer](../src/rag/financial_index.py) checks a separate SHA-256 fingerprint covering the exact 12 historical VA and 61 CFPB chunks including citations. Changed material requires new review.

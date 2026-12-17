@@ -101,6 +101,16 @@ if ($LASTEXITCODE -eq 0) { .\.venv\Scripts\python.exe -B -m src.rag.financial_ch
 
 The saved `var/financial/chunks.json` contains 73 chunks grouped by source, with status `review_only`. It remains outside Git and separate from `var/knowledge/chunks.json`. A failed validation during save marks the output unavailable. If the review is stale, inspect the source changes and regenerate the reviewed snapshot before retrying. Never send these chunks through the training indexer.
 
+### Index financial references on Windows
+
+From the Python service directory, complete intake and chunking first. Keep the tokenizer cached. The [source register](../loan-user-agentic-python-service/knowledge_base/SOURCES.md) describes the narrow export permission. Only the [financial indexer](../loan-user-agentic-python-service/src/rag/financial_index.py) can use this reviewed edition. It rebuilds the inputs, compares the saved snapshot and checks the approved digest before network access.
+
+1. Run `.\.venv\Scripts\python.exe -B -m src.rag.financial_index` offline. Check the collection, cached count, request count and plan ID. Reference tokens cover the whole corpus and use a different tokenizer from Mistral.
+2. For an approved run only, configure Mistral and Qdrant in the ignored service environment and run `.\.venv\Scripts\python.exe -B -m src.rag.financial_index --apply <plan_id>` with the preview value. The command checks or creates the financial collection before spending. It sends prefix and passage text to `mistral-embed-2312`, saves successful batches to ignored `var/financial/embeddings.json` and inserts missing points only. Qdrant stores 1,024-dimensional cosine vectors and citation data.
+3. Run `.\.venv\Scripts\python.exe -B -m src.rag.financial_index --verify` for read-only verification against a complete checkpoint. Expect 73 verified points. Usage totals include cached batches. Repeat the offline preview to confirm zero requests.
+
+After interruption, inspect usage and preview again before approving remaining work. Restore the exact verified checkpoint if remote points already exist. Unknown points, conflicting citations or vectors, and changed inputs block indexing. Never clear a collection to bypass a mismatch. No financial index is activated for chat.
+
 - Keep one page and section per VA chunk. For long pages, split at numbered or lettered items before falling back to the existing section-aware splitter. Page 18 contains four role-specific chunks. The first keeps the short and long absence criteria together. Some passages continue onto another page, so a single chunk may be incomplete evidence.
 - Keep one CFPB paragraph per chunk when it fits. The 61 selected paragraphs all fit. Nested regulatory clauses retain their parent anchors, for example `b-1-i` links to `b` and `b-1`. Commentary retains its own subject and anchor. Never infer a rule number from a commentary ID.
 - Each chunk has a stable ID, citation URL, authority, edition, historical flag, scope, prefix, original body and character offsets. Offsets are relative to the reviewed passage, with an exclusive end. The source entry holds the issuer, edition URL and checksums. Use both anchor and page to identify a VA passage.
