@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-19 · Which contact belongs to the requested recipient?
+
+Searching for a name and a number anywhere in one passage can confuse adjacent directory entries. [D47](DECISION_LOG.md#d47--require-contact-values-under-the-requested-recipient) uses a direct label and stops at an intervening recipient. How often do valid sources use aliases or put a name after its contact details?
+
 ## 2026-12-17 · What makes a citation sufficient?
 
 Adding every ancestor can pull unrelated headings into the result. Prompt guidance alone leaves required evidence optional. [D45](DECISION_LOG.md#d45--check-financial-evidence-before-and-after-local-review) combines narrow structural and contact checks with the existing classifier. How well does it handle unseen list punctuation and paraphrases?

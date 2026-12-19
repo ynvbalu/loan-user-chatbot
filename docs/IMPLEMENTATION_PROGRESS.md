@@ -1,5 +1,11 @@
 # Implementation progress
 
+## 2026-12-19 · W2.10.5.1C contact evidence fixes
+
+Both probes from `bf997a0` failed on the previous guard and now pass as regular regressions. The [guard](../loan-user-agentic-python-service/evaluation/financial_guards.py) rejects missing plural values and contacts attributed only to another recipient. Tests cover I11–I14 with forced selections, valid contact pairs, mixed recipients and loss of evidence after review. Retrieval, prompts and scoring keys are unchanged. Financial chat stays disabled.
+
+**Offline verification on macOS.** All 483 Python tests passed under each simulated provider, including 55 financial tests and 13 guard tests. The previews validated 9 cases with 10 required locations and 15 cases with 23 required locations. No live calls or index writes. Spring, frontend and browser checks were outside this standalone change. Windows verification remains open. Run the [guard tests](../loan-user-agentic-python-service/README.md) and [Python suite](../AGENTS.md#windows-verification) there. The [label check](WEEK2_EVALUATION_PLAN.md#contact-regression-checks) can miss paraphrases and cannot verify list completeness.
+
 ## 2026-12-17 · Financial evidence safeguards
 
 The standalone [paired regression](WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards) now checks dependent regulation items and explicit contact values before and after MiniLM review. H03 and H11 passed. Both arms abstained on all five unsupported cases. The guarded baseline passed 13/15 and local review passed 15/15, preserving all required citations.

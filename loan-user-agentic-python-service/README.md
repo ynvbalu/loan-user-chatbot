@@ -1,6 +1,8 @@
 # Loan chatbot service
 
-Both financial evaluation commands apply [evidence safeguards](../docs/WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards). In paired output, `decision` includes local checks before MiniLM and `reviewed_decision` includes the final recheck. Run `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_financial_guards.py` for synthetic examples.
+Both financial evaluation commands apply [evidence safeguards](../docs/WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards). In paired output, `decision` includes local checks before MiniLM and `reviewed_decision` includes the final recheck. Singular and plural contact requests require a value for each requested type in selected text. A number labeled only for reception cannot support a service desk lookup.
+
+From this directory, run the offline guard tests with `.venv/bin/python -B -m unittest discover -s tests -p test_financial_guards.py` on macOS or `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_financial_guards.py` on Windows.
 
 Preview the [15-question financial comparison](../docs/WEEK2_EVALUATION_PLAN.md#independent-financial-comparison) with `.\.venv\Scripts\python.exe -B -m evaluation.compare_financial`. It checks the local citation key offline. Live comparisons require separate approval and the cached MiniLM runtime.
 

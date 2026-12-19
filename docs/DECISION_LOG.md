@@ -1,6 +1,12 @@
 # Decision log
 
-Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D47 · Require contact values under the requested recipient
+
+2026-12-19 · Adopted for standalone evaluation.
+
+Two forced selections exposed false support even though the classifier could abstain on its own. Extend [D45](#d45--check-financial-evidence-before-and-after-local-review) to plural requests and require a local link between a named recipient and each requested contact type in selected text. Repeat the check after pruning. This can reject valid paraphrases. Keep the probes separate from live comparison scores.
 
 ## D45 · Check financial evidence before and after local review
 
