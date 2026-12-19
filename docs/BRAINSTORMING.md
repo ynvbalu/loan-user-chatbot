@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-19 · How should we preserve one-off benchmarks?
+
+The historical scripts change global settings and expect private files beside the source. [D48](DECISION_LOG.md#d48--isolate-historical-benchmarks) preserves their logic behind an archive guard. Any future reproduction needs a separate review of inputs, model access and output handling.
+
 ## 2026-12-19 · Which contact belongs to the requested recipient?
 
 Searching for a name and a number anywhere in one passage can confuse adjacent directory entries. [D47](DECISION_LOG.md#d47--require-contact-values-under-the-requested-recipient) uses a direct label and stops at an intervening recipient. How often do valid sources use aliases or put a name after its contact details?

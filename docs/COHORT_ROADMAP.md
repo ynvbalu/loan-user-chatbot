@@ -22,6 +22,8 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 ### Where to resume
 
+**W2.10.6 · Historical benchmark.** Preserve the December 15 scripts as reference material. Keep the original sample separate from the planned 30-case evaluation. Verify the archive cannot start an experiment or write local reports in the tracked directory.
+
 **2026-12-19 · W2.10.5.1C contact checks.** All 14 [review cases](WEEK2_EVALUATION_PLAN.md#contact-regression-checks) pass on macOS before and after simulated evidence review. Check each recipient separately and reject missing or mislabeled contact values. Windows verification remains open. Financial chat stays disabled.
 
 **2026-12-16 · Retrieval inputs verified locally.** The [search dropdown](https://github.com/ynvbalu/loan-user-chatbot/pull/42) is merged. Keep the current defaults and implement one approved step at a time.

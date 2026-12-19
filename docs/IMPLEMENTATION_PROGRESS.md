@@ -1,5 +1,9 @@
 # Implementation progress
 
+## 2026-12-19 · Policy benchmark archive review
+
+The [December 15 archive](../loan-user-agentic-python-service/archive/policy-benchmark-20261215/README.md) preserves four scripts. Verified their original logic against `e70c9d1` and checked exclusion of nine example input and output names. All eight import and execution checks stopped at the guard. The 491 Python tests passed on macOS under each simulated provider. The financial previews and 14 guard examples passed. No historical experiment, provider request, Windows or UI run for this archive-only change. Private inputs and generated reports remain outside the repository.
+
 ## 2026-12-19 · Independent financial evaluation integration
 
 Reconciled [I01–I15](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) with PR #53. Preserved the frozen questions and the two passing contact regressions. The default preview verified 15 cases and 23 locations. The independent preview verified 15 cases and 16 locations. A simulated run checked the case order and output for both choices.

@@ -2,6 +2,10 @@
 
 Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D48 · Isolate historical benchmarks
+
+2026-12-19 · Adopted. Keep the original policy experiment logic available for inspection. Block imports and in-place execution before the scripts change settings or write reports. Ignore local experiment data in the archive. This preserves the historical comparison without adding another supported evaluator.
+
 ## D47 · Require contact values under the requested recipient
 
 2026-12-19 · Adopted for standalone evaluation.
