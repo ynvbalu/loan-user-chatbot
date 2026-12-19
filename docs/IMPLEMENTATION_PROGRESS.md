@@ -1,5 +1,11 @@
 # Implementation progress
 
+## 2026-12-19 · Independent financial evaluation integration
+
+Reconciled [I01–I15](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) with PR #53. Preserved the frozen questions and the two passing contact regressions. The default preview verified 15 cases and 23 locations. The independent preview verified 15 cases and 16 locations. A simulated run checked the case order and output for both choices.
+
+All 490 Python tests passed on macOS under each simulated provider, including 62 financial tests. The 14 additional contact examples, nine Spring tests, frontend lint and build passed. Vite reported a bundle size warning. No fresh live comparison, Windows run or browser run for this standalone change. The historical live scores describe evidence selection only. Financial chat remains disabled.
+
 ## 2026-12-19 · PR #53 review of W2.10.5.1C
 
 Eight of 14 additional examples failed at `1cb992c`. All 14 now pass with forced selections before and after simulated pruning. The [guard tests](../loan-user-agentic-python-service/tests/test_financial_guards.py) cover reach phrasing, multiple recipients, separate clauses and numeric email, fax and account labels. The guard can still abstain on unfamiliar wording and aliases. Financial chat stays disabled.
@@ -13,6 +19,12 @@ Eight of 14 additional examples failed at `1cb992c`. All 14 now pass with forced
 Both probes from `bf997a0` failed on the previous guard and now pass as regular regressions. The [guard](../loan-user-agentic-python-service/evaluation/financial_guards.py) rejects missing plural values and contacts attributed only to another recipient. Tests cover I11–I14 with forced selections, valid contact pairs, mixed recipients and loss of evidence after review. Retrieval, prompts and scoring keys are unchanged. Financial chat stays disabled.
 
 **Offline verification on macOS.** All 483 Python tests passed under each simulated provider, including 55 financial tests and 13 guard tests. The previews validated 9 cases with 10 required locations and 15 cases with 23 required locations. No live calls or index writes. Spring, frontend and browser checks were outside this standalone change. Windows verification remains open. Run the [guard tests](../loan-user-agentic-python-service/README.md) and [Python suite](../AGENTS.md#windows-verification) there. The [label check](WEEK2_EVALUATION_PLAN.md#contact-regression-checks) can miss paraphrases and cannot verify list completeness.
+
+## 2026-12-17 · Independent financial validation
+
+Added the [independent comparison](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) and [offline preview](../loan-user-agentic-python-service/README.md). Both arms passed 15/15 with all 16 locations retrieved. One approved run used 15 embeddings, 15 read-only searches and 15 evidence checks. No retries, answer generation or writes. The original dataset, ranking, prompt and guards remain unchanged.
+
+Windows Python tests under each simulated provider ran 478 cases with 476 passing and two expected failures. Both review probes independently reproduced false support for missing plural contacts and a wrong recipient. PR #53 subsequently fixed both offline failures. Frontend, Spring and browser tests were skipped for this standalone evaluation.
 
 ## 2026-12-17 · Financial evidence safeguards
 

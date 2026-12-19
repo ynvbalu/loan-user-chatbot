@@ -10,6 +10,12 @@ Two forced selections exposed false support even though the classifier could abs
 
 **PR #53 review.** Check each named recipient within the relevant clause. An unresolved request must abstain. A numeric email remains an email, and explicit fax or account labels override a phone-shaped value. Require a phone cue for unformatted digits. This can reject a real phone number printed without a label or separators.
 
+## D46 · Separate financial selection quality from guard behavior
+
+2026-12-17 · Accepted for independent validation.
+
+Freeze a new question set and compare paired outcomes from identical retrieval and classification. Use separate forced selections to check whether a missing value or another department's number can pass the guard. The reviewed corpus cannot guarantee a realistic distractor for every question. Preserve the original set and treat both sets as regression data after use.
+
 ## D45 · Check financial evidence before and after local review
 
 2026-12-17 · Accepted for standalone evaluation.
