@@ -7,82 +7,131 @@ from src.rag.financial_clauses import parent_links
 # Ask for a value explicitly. Telephone availability is a separate fact.
 _PHONE_LABEL = r"(?:phone|telephone|contact|callback|hotline|mobile|cell)"
 _PHONE_REQUEST = (rf"{_PHONE_LABEL}[ -]+(?:numbers?|nos?)"
-                  r"|numbers?(?=[^?.!]{0,60}\b(?:call|dial|reach|contact)\b)"
+                  r"|numbers?(?=[^?.!]{0,60}\b(?:calls?|dial|reach(?:es)?|contacts?)\b)"
                   r"|hotlines?")
 _EMAIL_REQUEST = r"e-?mail[ -]+address(?:es)?|(?<=what )e-?mails?|(?<=which )e-?mails?"
 _KIND = re.compile(rf"\b(?:(?P<phone>{_PHONE_REQUEST})|(?P<email>{_EMAIL_REQUEST}))\b")
 
-# Reviewed US sources. Do not treat dates, section references or bare IDs as phones.
-_PHONE = r"(?<!\d)(?:\+?1[ .-]?)?(?:\([2-9]\d{2}\)|[2-9]\d{2})[ .-]?[2-9]\d{2}[ .-]?\d{4}(?!\d)"
+# Match an entire value. In particular a numeric email local part is not a phone.
+_PHONE = (r"(?<!\d)(?:\+?1[ .-]?)?(?:\([2-9]\d{2}\)|[2-9]\d{2})[ .-]?[2-9]\d{2}[ .-]?\d{4}"
+          r"(?![\w@]|[.+-][\w.+-]*@)")
 _EMAIL = r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b"
 _PHONE_CUE = rf"\b(?:call\b|dial\b|tel\b\.?|{_PHONE_LABEL}\b)(?:\s+(?:numbers?|nos?\.?|us))*"
 _EMAIL_CUE = r"\be-?mail\b(?:\s+address(?:es)?)?"
 _LINK = r"\s*(?:(?:is|are|at|on)\b\s*)*[:#–—-]?\s*"
-_GENERIC = {"phone": re.compile(_PHONE_CUE + _LINK + _PHONE), "email": re.compile(_EMAIL)}
-_ENTRY = re.compile(rf"(?P<phone>(?:{_PHONE_CUE})?{_LINK}{_PHONE})"
-                    rf"|(?P<email>(?:{_EMAIL_CUE})?{_LINK}{_EMAIL})")
+_GENERIC_PHONE = re.compile(rf"(?P<cue>{_PHONE_CUE}){_LINK}(?P<phone>{_PHONE})")
+_ENTRY = re.compile(rf"(?:{_EMAIL_CUE})?{_LINK}(?P<email>{_EMAIL})"
+                    rf"|(?P<cue>{_PHONE_CUE})?{_LINK}(?P<phone>{_PHONE})")
 _JOIN = re.compile(r"\s*(?:,|;|and\b|or\b)\s*")
+_OTHER_VALUE = r"(?:fax|facsimile|account|acct|loan|reference|case|id)\b"
+_OTHER_BEFORE = re.compile(rf"\b{_OTHER_VALUE}(?:[ -](?:only|number|id|no\.?|the|for))*[: ]+$")
+_OTHER_AFTER = re.compile(rf"\s*(?:[(\[–—/-]?\s*(?:for )?{_OTHER_VALUE}|,\s*(?:fax|facsimile) only\b)")
+_QUALIFIERS = {"direct", "personal", "individual", "emergency"}
 
 
 def _normalize(text):
     return re.sub(r"['’]s?(?=\s|$)", "", " ".join(text.lower().split()))
 
 
-def _recipient(before, after):
-    """Recognize a named party on either side of the requested contact type."""
-    front = re.match(r"for (?:the )?([^,]+),", before)
+def _names(phrase):
+    """Keep every recipient when a request shares a contact type across a list."""
+    parts = re.split(r"\s*(?:,\s*(?:and\b)?|\band\b|\bor\b|&)\s*", phrase)
+    return tuple(re.sub(r"^(?:also |both |for )?(?:the )?", "", p.strip()) for p in parts if p.strip())
+
+
+def _recipients(before, after):
+    """A blank name permits a generic lookup. No names means an unresolved request."""
+    front = re.match(r"for (.+?),\s*(?:what|which|list|give|show|provide)\b", before)
     if front:
-        return front.group(1)
+        return _names(front.group(1))
+
     # A named prefix takes precedence over context like "for short closures".
-    prefix = re.split(r"[.,;:?!]|\b(?:what|which|is|are|give|list|provide|show|need|the|their|and|or)\b",
-                      before)[-1].strip()
-    if prefix not in ("", "all", "me", "direct", "personal", "individual", "emergency"):
-        return prefix
-    # "What number should I call for the service desk?"
-    after = re.sub(r"^ (?:should|can|do) (?:i|we) (?:call|dial|use)\b", "", after)
-    suffix = re.match(r" (?:for|of|to reach|to contact|to call|belongs? to) (?:the )?([^.,;?!]+)", after)
+    prefix = re.split(r"\b(?:what|which|is|are|give|list|provide|show|need)\b", before)[-1].strip()
+    prefix = re.sub(r"^(?:me\b\s*)?(?:(?:the|their|all)\b\s*)?", "", prefix)
+    if prefix and prefix not in _QUALIFIERS:
+        return _names(prefix)
+
+    # "Which number reaches X?", "What number can I reach X at?" or "... for X?"
+    after = re.sub(r"^(?:(?:should|could|can|do) (?:i|we)|(?:i|we) can) ", "", after.strip())
+    after = re.sub(r"^(?:call|dial|use|is|are) (?=for |to )", "", after)
+    suffix = re.fullmatch(r"(?:for|of|belongs? to|(?:to )?(?:reach(?:es)?|contacts?|calls?|email)) "
+                          r"(.+?)(?: at)?", after)
     if suffix:
-        return re.split(r"\b(?:and|or)\b", suffix.group(1))[0].strip()
-    # "What email addresses do assigned personnel use ...?"
-    subject = re.match(r" (?:do|does) (?:the )?(.+?) use\b", after)
+        return _names(suffix.group(1))
+    subject = re.match(r"(?:do|does) (.+?) use\b", after)
     if subject:
-        return subject.group(1)
-    return "" if prefix in ("all", "me") else prefix
+        return _names(subject.group(1))
+    # Unknown wording can hide a recipient. Never silently use any contact in the hit.
+    if not re.fullmatch(r"(?:call|dial|use|(?:is |are )?(?:published|listed|available|provided))?", after):
+        return ()
+    return (prefix,)
 
 
 def _requests(question):
-    # A name on either side of "phone number and email address" applies to both.
-    start = end = 0
-    kinds = set()
-    for match in _KIND.finditer(question):
-        # Keep bare "number" and "hotline" scoped to direct lookup questions.
-        if match[0] in ("number", "numbers", "hotline", "hotlines"):
-            if not re.search(r"\b(?:what|which) (?:\w+ ){0,3}$", question[:match.start()]):
-                continue
-        if kinds and not re.fullmatch(r"\s*(?:and|or|,)\s*(?:the\s+)?", question[end:match.start()]):
-            yield kinds, _recipient(question[:start], question[end:match.start()])
-            kinds = set()
-        if not kinds:
-            start = match.start()
-        kinds.add(match.lastgroup)
-        end = match.end()
-    if kinds:
-        yield kinds, _recipient(question[:start], question[end:])
+    """Scope each request to its clause. Adjacent types can share a recipient list."""
+    # Keep the recipient in "phone no. for X" in the same clause as the lookup.
+    question = re.sub(rf"\b({_PHONE_LABEL}[ -]+nos?)\.", r"\1", question)
+    for clause in re.split(r"[;?!]|\.(?: |$)", question):
+        clause = clause.strip()
+        kinds = set()
+        end = 0
+        for match in _KIND.finditer(clause):
+            if match[0] in ("number", "numbers", "hotline", "hotlines"):
+                if not re.search(r"\b(?:what|which) (?:\w+ ){0,3}$", clause[:match.start()]):
+                    continue
+            gap = clause[end:match.start()]
+            if not kinds:
+                before = gap
+            elif re.fullmatch(r"\s*(?:and|or|,)\s*(?:the\s+)?", gap):
+                # "A's phone number and email address for B" has two owners.
+                # With no A, the trailing "for B" applies to both types.
+                left = _recipients(before, "")
+                if left != ("",) and re.match(r" (?:for|of) ", clause[match.end():]):
+                    yield kinds, left
+                    before = ""
+                    kinds = set()
+            else:
+                # "phone for A and B, and email for C" keeps A and B together.
+                # "phone and for B, list the email" starts the next clause at "and".
+                breaks = list(re.finditer(r",?\s*\b(?:and|or)\b|,", gap))
+                if not breaks:
+                    yield kinds, ()
+                    return
+                split = breaks[0] if not gap[:breaks[0].start()].strip() else breaks[-1]
+                yield kinds, _recipients(before, gap[:split.start()])
+                before = gap[split.end():].strip()
+                kinds = set()
+            kinds.add(match.lastgroup)
+            end = match.end()
+        if kinds:
+            yield kinds, _recipients(before, clause[end:])
+
+
+def _is_phone(text, entry, start):
+    if _OTHER_BEFORE.search(text[:start]) or _OTHER_AFTER.match(text, entry.end()):
+        return False
+    # Bare digit strings need a phone cue even when preceded by a recipient name.
+    if entry["cue"] or not entry["phone"].isdigit():
+        return True
+    return bool(re.search(r"\b(?:call|dial|contact) (?:the )?$", text[:start]))
 
 
 def _has_values(kinds, recipient, texts):
     if not recipient:
-        return all(any(_GENERIC[kind].search(text) for text in texts) for kind in kinds)
+        if "email" in kinds and not any(re.search(_EMAIL, text) for text in texts):
+            return False
+        return "phone" not in kinds or any(_is_phone(text, m, m.start()) for text in texts
+                                           for m in _GENERIC_PHONE.finditer(text))
 
-    # Read only the contact list immediately following this label. A different
-    # recipient, fax label or intervening sentence ends the list.
+    # A new label or intervening sentence ends the contact list.
     label = re.compile(rf"\b{re.escape(recipient)}\b(?: can be reached)?[\s,:#–—-]*")
     found = set()
     for text in texts:
         for name in label.finditer(text):
             entry = _ENTRY.match(text, name.end())
             while entry:
-                found.add(entry.lastgroup)
+                if entry["email"] or _is_phone(text, entry, name.start()):
+                    found.add(entry.lastgroup)
                 if kinds <= found:
                     return True
                 join = _JOIN.match(text, entry.end())
@@ -109,7 +158,7 @@ def guard(question, hits, selected):
             pending.append(parent)
 
     texts = [_normalize(hits[i]["text"]) for i in chosen]
-    for kinds, recipient in _requests(_normalize(question)):
-        if not _has_values(kinds, recipient, texts):
+    for kinds, recipients in _requests(_normalize(question)):
+        if not recipients or not all(_has_values(kinds, name, texts) for name in recipients):
             return "abstain", []
     return "supported", sorted(chosen)

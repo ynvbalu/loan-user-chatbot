@@ -1,6 +1,6 @@
 # Loan chatbot service
 
-Both financial evaluation commands apply [evidence safeguards](../docs/WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards). In paired output, `decision` includes local checks before MiniLM and `reviewed_decision` includes the final recheck. Singular and plural contact requests require a value for each requested type in selected text. A number labeled only for reception cannot support a service desk lookup.
+Both financial evaluation commands apply [evidence safeguards](../docs/WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards). In paired output, `decision` includes local checks before MiniLM and `reviewed_decision` includes the final recheck. Singular and plural requests require the right contact type for each named recipient in selected text. A reception number alone cannot support a lookup for both reception and the service desk. Fax lines, account IDs and numeric emails cannot supply a missing telephone number.
 
 From this directory, run the offline guard tests with `.venv/bin/python -B -m unittest discover -s tests -p test_financial_guards.py` on macOS or `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_financial_guards.py` on Windows.
 

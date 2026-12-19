@@ -8,6 +8,8 @@ Status as of 2026-12-19. **Adopted** describes current practice or an agreed dir
 
 Two forced selections exposed false support even though the classifier could abstain on its own. Extend [D45](#d45--check-financial-evidence-before-and-after-local-review) to plural requests and require a local link between a named recipient and each requested contact type in selected text. Repeat the check after pruning. This can reject valid paraphrases. Keep the probes separate from live comparison scores.
 
+**PR #53 review.** Check each named recipient within the relevant clause. An unresolved request must abstain. A numeric email remains an email, and explicit fax or account labels override a phone-shaped value. Require a phone cue for unformatted digits. This can reject a real phone number printed without a label or separators.
+
 ## D45 · Check financial evidence before and after local review
 
 2026-12-17 · Accepted for standalone evaluation.

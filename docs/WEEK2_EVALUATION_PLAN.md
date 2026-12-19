@@ -858,7 +858,7 @@ The negative-case acceptance criterion failed. Before chat integration, check wh
 
 Force a selection using synthetic passages, including the two probes from `bf997a0`. Test singular and plural phone and email requests. A service desk request must reject a reception number even when the desk is mentioned elsewhere. Require an explicit link between each requested recipient and its value in selected body text. Repeat the checks after local review, and preserve unqualified lookups and availability questions. Score these separately from the historical live runs.
 
-The [offline tests](../loan-user-agentic-python-service/tests/test_financial_guards.py) pair I11–I14 with matching and unrelated contacts. For a named recipient, read the contact list directly following that label. An intervening recipient or sentence breaks the link. Plural lookups require at least one matching value per requested type. This check cannot establish that a list is complete or resolve aliases. See [D47](DECISION_LOG.md#d47--require-contact-values-under-the-requested-recipient).
+The [offline tests](../loan-user-agentic-python-service/tests/test_financial_guards.py) pair I11–I14 with matching and unrelated contacts. Read each recipient's contact list separately. A new recipient or sentence ends the list. Require at least one matching value per requested type for each named party. Dropping one party's evidence during review must cause abstention. A phone lookup must reject fax and account labels and numeric email addresses. These checks cannot establish that a directory is complete or resolve aliases. See [D47](DECISION_LOG.md#d47--require-contact-values-under-the-requested-recipient).
 
 ### Original checks
 

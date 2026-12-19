@@ -168,6 +168,81 @@ class FinancialGuardTests(unittest.TestCase):
                     self.assertEqual(validation.review_selection(question, hits, [0, 1, 2], Mock()),
                                      ("abstain", []))
 
+    def assert_contact(self, question, text, supported):
+        hits = [hit("x", text)]
+        expected = ("supported", [0]) if supported else ("abstain", [])
+        with self.subTest(question=question, text=text):
+            self.assertEqual(self.classify(question, hits), expected)
+            with patch.object(validation, "review", return_value=[0]):
+                self.assertEqual(validation.review_selection(question, hits, [0], Mock()), expected)
+
+    def test_reach_phrasings_preserve_the_recipient(self):
+        for question in ("What phone number can I reach the service desk at?",
+                         "Which phone number reaches the service desk?",
+                         "Which number reaches the service desk?",
+                         "What is the phone no. for the service desk?",
+                         "Which telephone numbers are for the service desk?",
+                         "What number should I dial to reach the service desk?",
+                         "Which phone numbers can we use to contact the service desk?"):
+            self.assert_contact(question, "Reception only. Call 212-555-0100.", False)
+            self.assert_contact(question, "Service desk: 212-555-0101.", True)
+        self.assert_contact("What email address should I use for the service desk?",
+                            "Reception: info@example.org.", False)
+
+    def test_non_phone_values_cannot_supply_named_or_generic_numbers(self):
+        for question in ("What is the service desk phone number?", "What is the phone number?"):
+            for value in ("2125550100@example.org", "2125550100+info@example.org",
+                          "212-555-0100 (fax only)", "2125550100 (account ID)",
+                          "212-555-0100 — facsimile", "2125550100 (loan number)", "212-555-0100, fax only"):
+                self.assert_contact(question, f"Service desk: {value}.", False)
+                self.assert_contact(question, f"Service desk phone: {value}.", False)
+        self.assert_contact("Which service desk phone number?", "Service desk: 2125550100.", False)
+        self.assert_contact("Which service desk phone number?", "Service desk phone: 2125550100.", True)
+        self.assert_contact("Which service desk phone number?", "Fax the service desk at 212-555-0100.", False)
+        self.assert_contact("Which service desk phone number?", "Fax only: service desk 212-555-0100.", False)
+        self.assert_contact("Which service desk phone number?", "Fax-only: service desk 212-555-0100.", False)
+        self.assert_contact("Which service desk phone number?",
+                            "Service desk: 212-555-0100, fax: 212-555-0101.", True)
+        self.assert_contact("What is the service desk email address?", "Service desk: 2125550100@example.org.", True)
+
+    def test_each_named_recipient_needs_selected_evidence(self):
+        hits = [hit("a", "Reception: call 212-555-0100."), hit("b", "Service desk: 212-555-0101.")]
+        for question in ("What are the phone numbers for reception and the service desk?",
+                         "What are the telephone nos. of reception and the service desk?",
+                         "What are the phone numbers for reception and for the service desk?",
+                         "Give the reception and service desk phone numbers.",
+                         "For reception and the service desk, list the telephone numbers."):
+            with self.subTest(question=question):
+                self.assertEqual(guard(question, hits, [0, 1]), ("supported", [0, 1]))
+                for remaining in ([0], [1]):
+                    self.assertEqual(guard(question, hits, remaining), ("abstain", []))
+                    with patch.object(validation, "review", return_value=remaining):
+                        self.assertEqual(validation.review_selection(question, hits, [0, 1], Mock()),
+                                         ("abstain", []))
+
+    def test_clauses_keep_separate_contacts(self):
+        for separator in (". ", "; ", " and "):
+            question = f"For the service desk, list the phone number{separator}For reception, list the email address."
+            self.assert_contact(question, "Service desk: 212-555-0100, email desk@example.org.", False)
+            self.assert_contact(question, "Service desk: 212-555-0100. Reception: info@example.org.", True)
+        question = "Give the email addresses for reception, the service desk and the branch."
+        self.assert_contact(question, "Reception: a@example.org. Branch: b@example.org.", False)
+        self.assert_contact(question, "Reception: a@example.org. Service desk: c@example.org. Branch: b@example.org.", True)
+        question = "Give the phone numbers for reception and the service desk, and the email address for billing."
+        partial = "Reception: 212-555-0100. Billing: b@example.org."
+        self.assert_contact(question, partial, False)
+        self.assert_contact(question, partial + " Service desk: 212-555-0101.", True)
+
+    def test_adjacent_types_with_distinct_recipients(self):
+        for question in ("What is the service desk phone number and the email address for reception?",
+                         "Give the phone number for the service desk and the email address for reception."):
+            self.assert_contact(question, "Service desk: 212-555-0100, email desk@example.org.", False)
+            self.assert_contact(question, "Service desk: 212-555-0100. Reception: info@example.org.", True)
+        question = "Give the phone numbers and email addresses for the service desk and reception."
+        partial = "Service desk: 212-555-0100, desk@example.org. Reception: 212-555-0101."
+        self.assert_contact(question, partial, False)
+        self.assert_contact(question, partial + " Reception: info@example.org.", True)
+
     def test_review_cannot_remove_required_support(self):
         mark(self.listing, self.listing)
         with patch.object(validation, "review", return_value=[1]):

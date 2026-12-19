@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-19 · PR #53 review of W2.10.5.1C
+
+Eight of 14 additional examples failed at `1cb992c`. All 14 now pass with forced selections before and after simulated pruning. The [guard tests](../loan-user-agentic-python-service/tests/test_financial_guards.py) cover reach phrasing, multiple recipients, separate clauses and numeric email, fax and account labels. The guard can still abstain on unfamiliar wording and aliases. Financial chat stays disabled.
+
+**Offline checks on macOS.** All 488 Python tests passed under each simulated provider, including 60 financial tests. Both financial previews passed. All 9 Spring tests passed. Frontend lint and build passed with a bundle size warning. No live model calls or index changes. [Windows checks](../AGENTS.md#windows-verification) remain unverified.
+
+**Browser checks.** The existing Windows keyboard sequence left the native dropdown unchanged on macOS in Chrome, Firefox and WebKit (30/31 passed). The same failure predates this PR. All 31 scenarios passed in Chrome under each simulated provider using a temporary Mac keyboard variant with identical assertions. The first OpenAI rerun reused test metrics. Restoring the normal Playwright output directory isolated both runs. To reproduce on Mac, use `k` to select Keyword, let type-ahead reset, then type `h` twice to select Hybrid + Reranking.
+
 ## 2026-12-19 · W2.10.5.1C contact evidence fixes
 
 Both probes from `bf997a0` failed on the previous guard and now pass as regular regressions. The [guard](../loan-user-agentic-python-service/evaluation/financial_guards.py) rejects missing plural values and contacts attributed only to another recipient. Tests cover I11–I14 with forced selections, valid contact pairs, mixed recipients and loss of evidence after review. Retrieval, prompts and scoring keys are unchanged. Financial chat stays disabled.
