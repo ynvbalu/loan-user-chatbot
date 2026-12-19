@@ -854,6 +854,14 @@ The negative-case acceptance criterion failed. Before chat integration, check wh
 
 ## Financial evidence safeguards
 
+### Contact regression checks
+
+Force a selection using synthetic passages, including the two probes from `bf997a0`. Test singular and plural phone and email requests. A service desk request must reject a reception number even when the desk is mentioned elsewhere. Require an explicit link between each requested recipient and its value in selected body text. Repeat the checks after local review, and preserve unqualified lookups and availability questions. Score these separately from the historical live runs.
+
+The [offline tests](../loan-user-agentic-python-service/tests/test_financial_guards.py) pair I11–I14 with matching and unrelated contacts. Read each recipient's contact list separately. A new recipient or sentence ends the list. Require at least one matching value per requested type for each named party. Dropping one party's evidence during review must cause abstention. A phone lookup must reject fax and account labels and numeric email addresses. These checks cannot establish that a directory is complete or resolve aliases. See [D47](DECISION_LOG.md#d47--require-contact-values-under-the-requested-recipient).
+
+### Original checks
+
 2026-12-17 · W2.10.5.1C · [Decision D45](DECISION_LOG.md#d45--check-financial-evidence-before-and-after-local-review)
 
 Use the same 15 questions, unchanged citation key, v4 prompt and five verified candidates. Apply both checks after validating the model's labels and again after MiniLM removes passages.

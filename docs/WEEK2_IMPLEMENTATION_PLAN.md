@@ -81,6 +81,10 @@ For **“Can Alex's loans go to Linda under the policy?”**, select policy sear
 
 ## Implementation sequence
 
+**W2.10.5.1C · PR #53 review.** Resolve each recipient in a shared list and in separate clauses. Test both valid and missing contacts. Prevent a numeric email address, fax line or account ID from satisfying a phone request. Verify the original 14 review cases, positive controls and removal of one recipient by local review.
+
+**W2.10.5.1C · Contact evidence follow-up (2026-12-19).** [Offline checks passed on macOS](IMPLEMENTATION_PROGRESS.md#2026-12-19--w21051c-contact-evidence-fixes). Force selection of missing phone numbers, missing email addresses and a different recipient's contact. Require abstention even when an unrelated contact appears alongside the target. Verify matching contacts, mixed requests and loss of evidence after review. Keep the existing prompts, retrieval, reference answers and chat behavior unchanged.
+
 Each row is independently reviewable. Python paths are relative to `loan-user-agentic-python-service/`. Names below are proposed locations. Keep the current startup path usable without an index, new hosted account or extra provider key.
 
 | Step | Files or components | Acceptance evidence |
