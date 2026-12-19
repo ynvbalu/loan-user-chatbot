@@ -1,6 +1,28 @@
 # Decision log
 
-Status as of 2026-12-16. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D49 · Share the browser suite across Mac and Windows
+
+2026-12-19 · Adopted. The Windows keyboard sequence left the dropdown unchanged on macOS. Use native type-ahead in Chrome on Mac and keep the existing Windows keys. Select the service virtual environment and Maven command by platform. Both paths use the same assertions, synthetic data and isolated ports. The Windows startup scripts remain Windows-only.
+
+## D48 · Isolate historical benchmarks
+
+2026-12-19 · Adopted. Keep the original policy experiment logic available for inspection. Block imports and in-place execution before the scripts change settings or write reports. Ignore local experiment data in the archive. This preserves the historical comparison without adding another supported evaluator.
+
+## D47 · Require contact values under the requested recipient
+
+2026-12-19 · Adopted for standalone evaluation.
+
+Two forced selections exposed false support even though the classifier could abstain on its own. Extend [D45](#d45--check-financial-evidence-before-and-after-local-review) to plural requests and require a local link between a named recipient and each requested contact type in selected text. Repeat the check after pruning. This can reject valid paraphrases. Keep the probes separate from live comparison scores.
+
+**PR #53 review.** Check each named recipient within the relevant clause. An unresolved request must abstain. A numeric email remains an email, and explicit fax or account labels override a phone-shaped value. Require a phone cue for unformatted digits. This can reject a real phone number printed without a label or separators.
+
+## D46 · Separate financial selection quality from guard behavior
+
+2026-12-17 · Accepted for independent validation.
+
+Freeze a new question set and compare paired outcomes from identical retrieval and classification. Use separate forced selections to check whether a missing value or another department's number can pass the guard. The reviewed corpus cannot guarantee a realistic distractor for every question. Preserve the original set and treat both sets as regression data after use.
 
 ## D45 · Check financial evidence before and after local review
 

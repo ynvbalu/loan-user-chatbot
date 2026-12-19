@@ -1,5 +1,41 @@
 # Implementation progress
 
+## 2026-12-19 · MacBook restore and browser verification
+
+Updated the [Mac guide](../MACBOOK_SETUP.md) for the merged checks. All 14 zsh blocks parsed. A synthetic archive restored with restricted permissions and refused an existing destination, a symbolic link and missing ignore rules. The restore test simulated the Git command. Separately verified that this checkout ignores all three paths. The policy preview found 157 eligible passages. The independent and holdout financial previews verified 16 and 23 locations.
+
+The original Windows keyboard sequence had failed one Mac scenario. The checked-in [browser suite](TESTING.md) now passes 31/31 in Chrome under each simulated provider on macOS without a temporary test copy. All 492 Python tests passed per provider, including the platform command check and 62 financial tests. Nine Spring tests, frontend lint and build passed during integration. Vite reported a bundle size warning. No fresh machine installation, real credential restore, Windows run, optional MiniLM download or live provider call. Verify the Windows path on its native platform.
+
+## 2026-12-19 · Policy benchmark archive review
+
+The [December 15 archive](../loan-user-agentic-python-service/archive/policy-benchmark-20261215/README.md) preserves four scripts. Verified their original logic against `e70c9d1` and checked exclusion of nine example input and output names. All eight import and execution checks stopped at the guard. The 491 Python tests passed on macOS under each simulated provider. The financial previews and 14 guard examples passed. No historical experiment, provider request, Windows or UI run for this archive-only change. Private inputs and generated reports remain outside the repository.
+
+## 2026-12-19 · Independent financial evaluation integration
+
+Reconciled [I01–I15](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) with PR #53. Preserved the frozen questions and the two passing contact regressions. The default preview verified 15 cases and 23 locations. The independent preview verified 15 cases and 16 locations. A simulated run checked the case order and output for both choices.
+
+All 490 Python tests passed on macOS under each simulated provider, including 62 financial tests. The 14 additional contact examples, nine Spring tests, frontend lint and build passed. Vite reported a bundle size warning. No fresh live comparison, Windows run or browser run for this standalone change. The historical live scores describe evidence selection only. Financial chat remains disabled.
+
+## 2026-12-19 · PR #53 review of W2.10.5.1C
+
+Eight of 14 additional examples failed at `1cb992c`. All 14 now pass with forced selections before and after simulated pruning. The [guard tests](../loan-user-agentic-python-service/tests/test_financial_guards.py) cover reach phrasing, multiple recipients, separate clauses and numeric email, fax and account labels. The guard can still abstain on unfamiliar wording and aliases. Financial chat stays disabled.
+
+**Offline checks on macOS.** All 488 Python tests passed under each simulated provider, including 60 financial tests. Both financial previews passed. All 9 Spring tests passed. Frontend lint and build passed with a bundle size warning. No live model calls or index changes. [Windows checks](../AGENTS.md#windows-verification) remain unverified.
+
+**Browser checks.** The existing Windows keyboard sequence left the native dropdown unchanged on macOS in Chrome, Firefox and WebKit (30/31 passed). The same failure predates this PR. All 31 scenarios passed in Chrome under each simulated provider using a temporary Mac keyboard variant with identical assertions. The first OpenAI rerun reused test metrics. Restoring the normal Playwright output directory isolated both runs. To reproduce on Mac, use `k` to select Keyword, let type-ahead reset, then type `h` twice to select Hybrid + Reranking.
+
+## 2026-12-19 · W2.10.5.1C contact evidence fixes
+
+Both probes from `bf997a0` failed on the previous guard and now pass as regular regressions. The [guard](../loan-user-agentic-python-service/evaluation/financial_guards.py) rejects missing plural values and contacts attributed only to another recipient. Tests cover I11–I14 with forced selections, valid contact pairs, mixed recipients and loss of evidence after review. Retrieval, prompts and scoring keys are unchanged. Financial chat stays disabled.
+
+**Offline verification on macOS.** All 483 Python tests passed under each simulated provider, including 55 financial tests and 13 guard tests. The previews validated 9 cases with 10 required locations and 15 cases with 23 required locations. No live calls or index writes. Spring, frontend and browser checks were outside this standalone change. Windows verification remains open. Run the [guard tests](../loan-user-agentic-python-service/README.md) and [Python suite](../AGENTS.md#windows-verification) there. The [label check](WEEK2_EVALUATION_PLAN.md#contact-regression-checks) can miss paraphrases and cannot verify list completeness.
+
+## 2026-12-17 · Independent financial validation
+
+Added the [independent comparison](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) and [offline preview](../loan-user-agentic-python-service/README.md). Both arms passed 15/15 with all 16 locations retrieved. One approved run used 15 embeddings, 15 read-only searches and 15 evidence checks. No retries, answer generation or writes. The original dataset, ranking, prompt and guards remain unchanged.
+
+Windows Python tests under each simulated provider ran 478 cases with 476 passing and two expected failures. Both review probes independently reproduced false support for missing plural contacts and a wrong recipient. PR #53 subsequently fixed both offline failures. Frontend, Spring and browser tests were skipped for this standalone evaluation.
+
 ## 2026-12-17 · Financial evidence safeguards
 
 The standalone [paired regression](WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards) now checks dependent regulation items and explicit contact values before and after MiniLM review. H03 and H11 passed. Both arms abstained on all five unsupported cases. The guarded baseline passed 13/15 and local review passed 15/15, preserving all required citations.

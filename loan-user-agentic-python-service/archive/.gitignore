@@ -1,0 +1,8 @@
+# Private inputs and generated reports for the historical policy comparison.
+/workload-comparison-20261215.html
+/policy-benchmark-20261215/*
+!/policy-benchmark-20261215/README.md
+!/policy-benchmark-20261215/runner.py
+!/policy-benchmark-20261215/fixed-v6.py
+!/policy-benchmark-20261215/report.py
+!/policy-benchmark-20261215/preview_reports.py

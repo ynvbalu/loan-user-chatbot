@@ -1,4 +1,8 @@
-# Browser tests on Windows
+# Browser tests on Windows and macOS
+
+On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-checks) using Chrome, the service's Unix virtual environment and `mvn`. The same scenarios use native select type-ahead on Mac and arrow keys on Windows. Both paths check the selected values, submitted strategies, and new-chat reset. The commands below use Windows PowerShell.
+
+## Windows setup
 
 Run from the repository root in PowerShell. Complete the [first-run setup](../README.md#first-run-on-windows) through dependency installation. The E2E runner uses the service's Python 3.11 virtual environment, Maven, JDK 21, Node, npm and installed Microsoft Edge. You can leave your regular app open.
 

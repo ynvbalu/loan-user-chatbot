@@ -8,6 +8,7 @@ from time import perf_counter
 
 from evaluation import financial_validation as validation
 from evaluation.financial_holdout import HOLDOUT
+from evaluation.financial_independent import INDEPENDENT
 from src.config.pricing import RATES
 from src.config.provider import Provider
 from src.rag import chat, financial_search, minilm
@@ -93,12 +94,14 @@ def summarize(rows):
     return result
 
 
-def run(*, live=False, emit=None):
+def run(*, live=False, emit=None, independent=False):
+    cases = INDEPENDENT if independent else HOLDOUT
     chunks, _ = search_snapshot(HOME)
-    validation.preflight(chunks, HOLDOUT)
+    validation.preflight(chunks, cases)
     validation.load_financial_check(validation.VERSION)
-    report = dict(mode="live" if live else "preview", cases=len(HOLDOUT), prompt=validation.VERSION,
-                  required_locations=sum(len(c.required) for c in HOLDOUT))
+    report = dict(mode="live" if live else "preview", cases=len(cases), prompt=validation.VERSION,
+                  dataset="independent" if independent else "holdout",
+                  required_locations=sum(len(c.required) for c in cases))
     if not live:
         return report
     from src.config.settings import LLM_MODEL, LLM_PROVIDER
@@ -110,7 +113,7 @@ def run(*, live=False, emit=None):
     startup = elapsed(start)
     model, budget = chat.client()
     rows = []
-    for case in HOLDOUT:
+    for case in cases:
         row = compare(case, chunks, model, budget, scorer, RATES.get((LLM_PROVIDER, LLM_MODEL)))
         rows.append(row)
         if emit:
@@ -121,9 +124,12 @@ def run(*, live=False, emit=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--live", action="store_true", help="Run 15 paid paired cases once")
+    parser.add_argument("--independent", action="store_true", help="Use the post-PR #52 questions")
     logging.getLogger("pypdf").setLevel(logging.CRITICAL)
     try:
-        report = run(live=parser.parse_args().live, emit=lambda row: print(json.dumps(row), flush=True))
+        args = parser.parse_args()
+        report = run(live=args.live, independent=args.independent,
+                     emit=lambda row: print(json.dumps(row), flush=True))
     except (OSError, KeyError, ValueError, RuntimeError, chat.AnswerError, ChunkingError,
             IngestionError, EmbeddingError, VectorStoreError):
         parser.error("Comparison stopped. Check usage and completed rows before another run.")

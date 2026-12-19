@@ -1,6 +1,6 @@
 # Restore Loan User Chatbot on a MacBook
 
-Use this guide with the Windows migration archive and the Week 2 code from December 17, 2026. Commands use macOS Terminal with zsh. The Windows launchers do not run on macOS.
+Use this guide with the Windows migration archive and the current `main` branch. Commands use macOS Terminal with zsh. The Windows launchers do not run on macOS. If the project is already set up, skip directly to [daily startup](#6-start-three-services) or [developer checks](#8-developer-checks).
 
 **Before returning the Windows laptop**, confirm you can download `Loan-Chatbot-Mac.7z` and retrieve its password from a separate password manager on another device. The Windows password recovery file only works under the original Windows account. Keep the archive private. Never upload the extracted credentials to GitHub or paste them into chat.
 
@@ -42,7 +42,7 @@ cd loan-user-chatbot
 git status -sb
 ```
 
-The default `main` branch runs the application. At migration, [8f71a17](https://github.com/ynvbalu/loan-user-chatbot/commit/8f71a172a5b85a699e2cbd3ea7739c49829585c2) was the tested Windows baseline. To resume the latest independent evaluation work, run `git switch test/week2-independent-financial-validation` **before setup** if it is still unmerged. Its [saved commit](https://github.com/ynvbalu/loan-user-chatbot/commit/bf997a047e9cf0c0f07a7327e86ef1a4af0c7bc9) also works with `git switch -c resume-week2 bf997a0` in a full clone containing that commit. The [historical script archive](https://github.com/ynvbalu/loan-user-chatbot/tree/chore/archive-policy-benchmark-scripts) is optional.
+Stay on `main`. It includes the [independent financial evaluation](docs/WEEK2_EVALUATION_PLAN.md#independent-financial-validation) and the [historical script archive](loan-user-agentic-python-service/archive/policy-benchmark-20261215/README.md). The scripts are for reference and are unnecessary for setup.
 
 ## 3. Restore the encrypted archive
 
@@ -55,19 +55,36 @@ archive="$HOME/Downloads/Loan-Chatbot-Mac.7z"
 7zz t "$archive"
 ```
 
-Continue only if the test succeeds and this checkout has no existing `.env`, `var/knowledge` or `var/financial`. The archive starts at the Python service root. The extraction command skips existing files.
+Continue only if the test succeeds. The archive starts at the Python service root. This block checks the destination and Git ignore rules before extracting. It stops if the checkout already has restored data.
 
 ```zsh
-7zz x -aos "$archive"
-chmod 600 .env
-chmod -R go-rwx var/knowledge var/financial
-test -s .env && test -s var/knowledge/embeddings.json && test -s var/financial/embeddings.json && echo "Restore paths OK"
-find .env var/knowledge var/financial -type f | wc -l
-git check-ignore .env var/knowledge/embeddings.json var/financial/embeddings.json
-git status --short
+(
+  set -eu
+  cd ~/Projects/loan-user-chatbot/loan-user-agentic-python-service
+  umask 077
+  test ! -L var || exit 1
+  for item in .env var/knowledge var/financial; do
+    if [[ -e "$item" || -L "$item" ]]; then
+      echo "Existing restore destination $item. Stopping."
+      exit 1
+    fi
+  done
+  for item in .env var/knowledge/embeddings.json var/financial/embeddings.json; do
+    git check-ignore -q -- "$item"
+  done
+  7zz x -aos "$archive"
+  chmod 600 .env
+  chmod -R go-rwx var/knowledge var/financial
+  test -s .env
+  test -s var/knowledge/embeddings.json
+  test -s var/financial/embeddings.json
+  echo "Restore paths OK"
+  find .env var/knowledge var/financial -type f | wc -l
+  git status --short
+)
 ```
 
-Expect 13 files before running any services, three ignored paths and a clean Git status. Finder hides `.env` by default. Press Command–Shift–period to show hidden files. Stop if any restored files appear in Git status.
+The original archive contained 13 files. Expect the success message and a clean Git status. Finder hides `.env` by default. Press Command–Shift–period to show hidden files. Stop if any restored files appear in Git status.
 
 The archive contains credentials, training snapshots, reviewed agency sources, chunks and embeddings. Qdrant Cloud stays remote. The archive excludes old chat metrics, audio, benchmark runs and MiniLM. Spring recreates sample loans in memory. Chat history and pending approvals start empty.
 
@@ -81,9 +98,10 @@ uv pip install --python .venv/bin/python -r requirements.txt
 npm --prefix ../loan-user-frontend ci
 .venv/bin/python -m src.rag.search "Which desk handles coverage questions?"
 .venv/bin/python -m evaluation.compare_financial
+.venv/bin/python -m evaluation.compare_financial --independent
 ```
 
-These previews make no paid model or Qdrant calls. The migration baseline reported 157 eligible training passages, zero Mistral requests and a financial preview of 15 cases with 23 required locations. An empty search results list is normal in preview. On the independent validation branch, `.venv/bin/python -m evaluation.compare_financial --independent` checks 15 cases with 16 locations.
+These previews make no paid model or Qdrant calls. The migration baseline reported 157 eligible training passages and zero Mistral requests. An empty search results list is normal in preview. The holdout and independent financial previews each check 15 cases, with 23 and 16 required locations respectively.
 
 **Do not re-embed, reindex or recreate collections during restore.** If a preview fails, check the branch, archive paths, file integrity and model settings first. Preserve original embedding labels. A preview does not verify cloud access.
 
@@ -164,13 +182,36 @@ When ready to spend provider credits, ask **Is Alex out of office?** and then **
 | Search fails after local previews succeed | Verify the original Qdrant cluster, collection access, network restrictions and Mistral account. Keep the archive intact. |
 | Package installation fails | Confirm Java 21, Python 3.11, Node 22 and native architecture with `uname -m`. Keep the committed lockfiles intact. |
 
-Optional developer checks from the repository root, with the services stopped.
+## 8. Developer checks
+
+From the repository root, run these offline model checks with the services stopped. The first run may download build dependencies and a tokenizer. Use the physical temporary path on macOS so the isolated tests see consistent file locations.
 
 ```zsh
-(cd loan-user-agentic-python-service && LLM_PROVIDER=mistral MISTRAL_API_KEY=offline OPENAI_API_KEY=offline PYTHON_DOTENV_DISABLED=1 .venv/bin/python -m unittest discover -s tests)
+(
+  set -e
+  cd loan-user-agentic-python-service
+  export TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
+  export MISTRAL_API_KEY=offline OPENAI_API_KEY=offline PYTHON_DOTENV_DISABLED=1
+  for provider in mistral openai; do
+    LLM_PROVIDER="$provider" .venv/bin/python -B -m unittest discover -s tests
+  done
+)
 mvn -f loan-user-backend-service/pom.xml test
 npm --prefix loan-user-frontend run lint
 npm --prefix loan-user-frontend run build
 ```
 
-The independent validation branch records two expected contact-guard failures. Review [implementation progress](docs/IMPLEMENTATION_PROGRESS.md) for branch-specific results. Windows browser test launchers require a separate macOS adaptation.
+Use an installed Google Chrome for the [browser tests](docs/TESTING.md). They start isolated services on ports 13001, 18000 and 18080. Run the providers one at a time. The browser uses synthetic data and simulated model responses.
+
+```zsh
+(
+  set -e
+  unset E2E_LIVE
+  export E2E_BROWSER=chrome
+  npm --prefix e2e ci
+  E2E_PROVIDER=mistral npm --prefix e2e test
+  E2E_PROVIDER=openai npm --prefix e2e test
+)
+```
+
+Both contact guard regressions are ordinary passing tests. See [implementation progress](docs/IMPLEMENTATION_PROGRESS.md) for the checks performed on each platform.

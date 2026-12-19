@@ -42,7 +42,10 @@ def command(name, env):
             jdk = next(Path("C:/Program Files/Microsoft").glob("jdk-21*"), None)
             if jdk:
                 env["JAVA_HOME"] = str(jdk)
-        maven = shutil.which("mvn.cmd") or next(Path("C:/Tools").glob("apache-maven-*/bin/mvn.cmd"), None)
+        # The Mac browser suite reuses this command without running the Windows launcher.
+        maven = shutil.which("mvn" if sys.platform == "darwin" else "mvn.cmd")
+        if not maven and sys.platform == "win32":
+            maven = next(Path("C:/Tools").glob("apache-maven-*/bin/mvn.cmd"), None)
         if not maven or not (env.get("JAVA_HOME") or shutil.which("javac")):
             raise RuntimeError("Install JDK 21 and Maven or set JAVA_HOME and PATH.")
         return BACK, [str(maven), "spring-boot:run", "-Dspring-boot.run.arguments=--server.address=127.0.0.1"]

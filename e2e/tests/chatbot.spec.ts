@@ -293,11 +293,18 @@ test('policy search uses the keyboard choice per submission and resets in a new 
     'Semantic Search', 'Keyword Search', 'Hybrid Search', 'Hybrid + Reranking',
   ]);
   await expect(page.getByText('Applies to document questions only.')).toBeVisible();
-  await picker.press('ArrowDown');
+  // Native Mac selects open a menu on ArrowDown. Type the option initials instead.
+  const mac = process.platform === 'darwin';
+  await picker.press(mac ? 'k' : 'ArrowDown');
   await expect(picker).toHaveValue('keyword');
   expect(sent).toEqual([]);
   await ask(page, 'What are the transfer rules?', /Check the owner first/);
-  await picker.press('End');
+  if (mac) {
+    await picker.press('h');
+    await picker.press('h');
+  } else {
+    await picker.press('End');
+  }
   await expect(picker).toHaveValue('hybrid_reranked');
   await expect(page.getByRole('region', { name: 'Policy sources' })).toHaveCount(1);
   expect(sent).toEqual(['keyword']);
