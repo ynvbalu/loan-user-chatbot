@@ -21,6 +21,7 @@ LOAN_TRANSFER_API_URL = f"{BASE_API_URL}/api/loans/transfer"
 
 LLM_PROVIDER = Provider.parse(os.getenv("LLM_PROVIDER", "openai"))
 PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v1")
+FINANCIAL_CHAT_ENABLED = os.getenv("FINANCIAL_CHAT_ENABLED", "false").strip().casefold() == "true"
 RAG_ENABLED = os.getenv("RAG_ENABLED", "false").strip().casefold() == "true"
 RAG_SEARCH_STRATEGIES = enabled_strategies(os.getenv("RAG_SEARCH_STRATEGIES", "semantic"))
 RAG_SEARCH_SELECTOR_ENABLED = os.getenv("RAG_SEARCH_SELECTOR_ENABLED", "false").strip().casefold() == "true"

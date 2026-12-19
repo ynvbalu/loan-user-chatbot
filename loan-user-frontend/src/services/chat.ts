@@ -1,3 +1,5 @@
+import { financialLabels, readFinancial, type FinancialEvidence, type FinancialSource } from './financial';
+
 export interface PolicyCitation {
   reference: number;
   document_id: string;
@@ -12,6 +14,7 @@ export interface ChatMessage {
   sender: 'user' | 'bot';
   text: string;
   citations?: PolicyCitation[];
+  financial?: FinancialEvidence;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -65,11 +68,19 @@ export function readCitations(value: unknown): PolicyCitation[] | undefined {
   return citations;
 }
 
-export function chatReply(payload: unknown): ChatMessage {
+export function chatReply(payload: unknown, source?: FinancialSource): ChatMessage {
   if (!isRecord(payload) || typeof payload.message !== 'string' || !payload.message.trim()) {
     throw new Error('Missing chatbot message');
   }
   const text = payload.message.trim();
+  if (payload.status === 'SUCCESS' && (source || payload.tool_used === 'search_financial_documents')) {
+    const financial = readFinancial(payload.data);
+    if (payload.tool_used !== 'search_financial_documents' || !financial || financial.source !== source) {
+      return { sender: 'bot', text: 'Could not verify the financial citations.' };
+    }
+    const label = financialLabels[financial.source] + ' · ' + financial.citations[0].edition + ' edition';
+    return { sender: 'bot', text: label, financial };
+  }
   if (payload.tool_used !== 'search_loan_policies' || payload.status !== 'SUCCESS' || !isRecord(payload.data)) {
     return { sender: 'bot', text };
   }

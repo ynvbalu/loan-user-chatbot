@@ -17,6 +17,7 @@ def serve_chat(backend, chat):
     os.environ.update(
         METRICS_DB_PATH=str(ROOT / "e2e" / "test-results" / "metrics.sqlite3"),
         PYTHON_DOTENV_DISABLED="1", LLM_PROVIDER=provider, LOAN_BACKEND_URL=backend, RAG_ENABLED="false",
+        FINANCIAL_CHAT_ENABLED="false",
         CONTEXT_TOKEN_BUDGET="16384", OUTPUT_TOKEN_RESERVE="2048", MESSAGE_TOKEN_RESERVE="256",
         OPENAI_BASE_URL="https://api.openai.com/v1",
     )

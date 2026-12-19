@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**Financial document chat · W2.10.5.1C.** The shared chatbot supports opt-in, source-specific searches. Require verified citations, an archive warning, and abstention without loan reads or writes. Check the [plan](WEEK2_IMPLEMENTATION_PLAN.md#w21051c--read-only-financial-chat) against the API and browser. Exercise timeout replay, restoring a source after refresh, conflicting source labels and numeric paragraph order.
+
 **W2.10.3 rewrite v2.** Keep v1 for comparison. Put the question after the catalog and distinguish missing topics from missing evidence. Check all 14 decisions before ranking. Require clarification only for F04, keep for F05, and a relevant expansion for at least one short workload probe. Compare top-five section ranks with rewriting off. Keep routing, filters and defaults unchanged. [V2 results](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) passed the clarification check but missed the target heading twice.
 
 This project follows [Mastering Agentic AI on Maven](https://maven.com/aishwarya-srinivasan/mastering-ai-agents). The sequence below is a proposed engineering plan for this repository. Week 1 is the [reviewed baseline](WEEK1_IMPLEMENTATION.md). Phase 4 covers agent improvements. Later cohort milestones remain open.
@@ -22,11 +24,11 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 ### Where to resume
 
-**Mac verification.** Check the restore instructions against the merged financial previews. Run the same 31 browser scenarios with Mac tools and native keyboard selection, preserving the Windows path and assertions.
+**Mac verification.** Check the restore instructions against the merged financial previews. Run the shared browser scenarios with Mac tools and native keyboard selection, preserving the Windows path and assertions.
 
 **W2.10.6 · Historical benchmark.** Preserve the December 15 scripts as reference material. Keep the original sample separate from the planned 30-case evaluation. Verify the archive cannot start an experiment or write local reports in the tracked directory.
 
-**2026-12-19 · W2.10.5.1C contact checks.** All 14 [review cases](WEEK2_EVALUATION_PLAN.md#contact-regression-checks) pass on macOS before and after simulated evidence review. Check each recipient separately and reject missing or mislabeled contact values. Windows verification remains open. Financial chat stays disabled.
+**2026-12-19 · W2.10.5.1C contact checks.** All 14 [review cases](WEEK2_EVALUATION_PLAN.md#contact-regression-checks) pass on macOS before and after simulated evidence review. Check each recipient separately and reject missing or mislabeled contact values. Windows verification remains open. Local financial chat is now opt-in.
 
 **2026-12-16 · Retrieval inputs verified locally.** The [search dropdown](https://github.com/ynvbalu/loan-user-chatbot/pull/42) is merged. Keep the current defaults and implement one approved step at a time.
 
@@ -42,7 +44,7 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
    - [Independent financial comparison](WEEK2_EVALUATION_PLAN.md#independent-financial-comparison) — Evaluate 15 unseen synthetic questions once. Require all five negatives to abstain, measure exact citations on ten positives and flag any dropped required clauses. Compare local review latency and cost before deciding on chat integration. Both passed 10/15. Next, address incomplete clause retrieval and selection before financial chat integration.
    - [Clause recovery](WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) — Fix missing context without widening source permissions or adding provider requests. Keep five final passages, require all negative cases to abstain and retain baseline successes. Report remaining misses before chat integration. Live v4 classification passed 13/15. Revised local review passed 15/15 on recorded decisions. The [full live check](WEEK2_EVALUATION_PLAN.md#live-clause-recovery-verification) passed 13/15 with local review. Resolve incomplete and unsupported selections before financial chat.
    - [Evidence safeguards](WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards) — Restore required governing clauses within the verified candidates and withhold support for missing contact details. Regression passed 13/15 before MiniLM and 15/15 after review. Validate unseen wording before financial chat.
-   - [Independent validation](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) — Freeze 15 fresh questions, compare both arms once and report plural and wrong-recipient probes separately. Require exact citations and safe abstentions before financial chat. Both live arms passed 15/15. Both forced errors bypassed the original guard. Verify the independent preview alongside the holdout and preserve the passing PR #53 guard tests. Keep financial chat disabled.
+   - [Independent validation](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) — Freeze 15 fresh questions, compare both arms once and report plural and wrong-recipient probes separately. Require exact citations and safe abstentions before financial chat. Both live arms passed 15/15. Both forced errors bypassed the original guard. Verify the independent preview alongside the holdout and preserve the passing PR #53 guard tests. The [chat integration](../loan-user-agentic-python-service/README.md#financial-document-chat) uses these checks in a read-only source mode.
 4. [W2.10.5.2](WEEK2_IMPLEMENTATION_PLAN.md#w21052-view-retrieval-details) — Show ranking changes, selected and cited passages, and timings per reply without a second request.
 5. [W2.10.5.3](WEEK2_IMPLEMENTATION_PLAN.md#w21053-validate-evidence-and-clarify-ambiguity) — Test answers requiring several passages, focused clarifications and missing evidence. Preserve zero writes on policy questions.
 6. [W2.10.5.4](WEEK2_IMPLEMENTATION_PLAN.md#w21054-preserve-policy-tables) — Check PDF and Markdown limits, units and exceptions against the original rows.

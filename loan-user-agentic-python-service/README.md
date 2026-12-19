@@ -1,5 +1,21 @@
 # Loan chatbot service
 
+## Financial document chat
+
+Use the existing chatbot with `LLM_PROVIDER=mistral` and `FINANCIAL_CHAT_ENABLED=true` in this service's ignored `.env`. Restart FastAPI. The default is off. The reviewed local financial snapshot, cached tokenizer, `MISTRAL_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY` and matching financial collection are required. Training policy flags and MiniLM are independent.
+
+Open the chatbot and choose **Chat source**. Select CFPB Regulation X, CFPB official interpretations or the archived VA manual. Ask a complete public question such as “Which records does § 1024.40(b)(2) cover?” Avoid personal and account data. Live searches can incur embedding and chat charges. Each turn uses just the question, verifies the ranked hits against the local snapshot and runs the v4 evidence check. Only selected excerpts and their locations are displayed. Incomplete evidence leads to abstention. The indexed editions are dated 2023-04-19 and 2017-06-09 respectively. Links to CFPB pages may show newer text. The VA manual is historical.
+
+The existing `POST /api/v1/process` and `/api/v1/process/structured` accept an optional `financial_source` of `regulation`, `official_interpretation` or `historical_manual`. See `GET /api/v1/financial/sources` for enabled choices. Omit `search_strategy` on financial turns and keep the question within 2,048 UTF-8 bytes. Source changes require a fresh request ID. Structured replies include citations, retrieval count and reported query embedding tokens. AI Metrics counts the search and evidence check, with costs for chat tokens only.
+
+Document turns consume pending approvals and bypass Spring and the loan agent. Financial questions and extracts stay out of future agent prompts. Select **Loan assistant** to resume ordinary chat. **New Chat** clears the session and restores the default mode.
+
+Reloading the tab restores its financial source. If that source is unavailable, choose another source explicitly before sending. The widget keeps unsent drafts separate while switching sources in the same page. It checks the response against the selected source, document ID, location and edition consistency before showing citations.
+
+If an accepted document lookup times out, the server caches the timeout under its request ID. Reusing that ID recovers the result while the cache entry survives. A new submission starts another billable search. A timeout while waiting to acquire the session lock does not reserve the ID.
+
+## Financial evidence evaluation
+
 Both financial evaluation commands apply [evidence safeguards](../docs/WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards). In paired output, `decision` includes local checks before MiniLM and `reviewed_decision` includes the final recheck. Singular and plural requests require the right contact type for each named recipient in selected text. A reception number alone cannot support a lookup for both reception and the service desk. Fax lines, account IDs and numeric emails cannot supply a missing telephone number.
 
 From this directory, run the offline guard tests with `.venv/bin/python -B -m unittest discover -s tests -p test_financial_guards.py` on macOS or `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_financial_guards.py` on Windows.
@@ -10,7 +26,7 @@ Preview the [15-question financial comparison](../docs/WEEK2_EVALUATION_PLAN.md#
 
 The current [clause recovery and v4 evidence checks](../docs/WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) use the same 15 questions as regressions. Search returns the original dense rank and final rank for up to five verified passages. The optional local evaluation checks list entries and redundant standalone passages. Existing vectors remain compatible.
 
-For VA and CFPB sources, follow the [financial index guide](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#index-financial-references-on-windows) and [standalone financial search examples](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#search-financial-references-on-windows). The separate collection is isolated from chatbot search and loan operations.
+For VA and CFPB sources, follow the [financial index guide](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#index-financial-references-on-windows) and [standalone financial search examples](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#search-financial-references-on-windows). The separate collection is isolated from training policies and loan operations.
 
 Run `.\.venv\Scripts\python.exe -B -m evaluation.financial_validation` from this directory for an offline [financial validation preview](../docs/WEEK2_EVALUATION_PLAN.md#financial-retrieval-validation). This checks the citation key against the local index checkpoint. Append `--case M3` to select a single case. Live classification requires separate approval and the [cached MiniLM runtime](../docs/WEEK2_EVALUATION_PLAN.md#evidence-selection-follow-up) for local review of list entries.
 
@@ -163,7 +179,7 @@ Live chatbot questions can consume credits. Inspect the cited rule alongside the
 
 **Financial chunks.** After saving the four-source review below, run `.\.venv\Scripts\python.exe -B -m src.rag.financial_chunking` to preview. Add `--save` to generate `var/financial/chunks.json`. See [Windows chunking and citation checks](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#chunk-financial-passages-on-windows). This command runs offline and leaves the training index alone.
 
-**VA and CFPB references.** Follow the [Windows intake guide](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#review-financial-sources-on-windows) to prepare the four [registered sources](knowledge_base/SOURCES.md). Preview with `.\.venv\Scripts\python.exe -B -m src.rag.financial`. Add `--save` to write the isolated `var/financial/review.json` for inspection. These passages are unavailable to chat, embeddings and indexing.
+**VA and CFPB references.** Follow the [Windows intake guide](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#review-financial-sources-on-windows) to prepare the four [registered sources](knowledge_base/SOURCES.md). Preview with `.\.venv\Scripts\python.exe -B -m src.rag.financial`. Add `--save` to write the isolated `var/financial/review.json` for inspection. Complete review, chunking and indexing before enabling document chat.
 
 New builds request [Mistral Embed v23.12](https://docs.mistral.ai/models/model-cards/mistral-embed-23-12) as `mistral-embed-2312`. Search requests the exact identifier recorded by the selected bundle. Existing aliases remain aliases. Check `source_model` and `target_model` in the preview. Changing the environment cannot establish an old model version. See [legacy model safeguards](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#embedding-version-safeguards).
 

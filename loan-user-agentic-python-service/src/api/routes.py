@@ -11,8 +11,11 @@ from src.config.pricing import RATES
 from src.config import settings
 from src.rag.strategy import SearchStrategy
 from src.config.settings import LLM_MODEL, LLM_PROVIDER, PROMPT_VERSION, TURN_TIMEOUT_SECONDS
-from src.core import backend_client as backend
-from src.core.models import ChatResponse, ChatStatus, PolicySearchOptions, RequestMetrics, StructuredChatResponse, UserInput
+from src.core import backend_client as backend, financial_chat
+from src.core.models import (
+    ChatResponse, ChatStatus, FinancialSource, PolicySearchOptions, RequestMetrics, StructuredChatResponse, UserInput,
+)
+from src.rag.mistral_embeddings import MAX_INPUT_BYTES
 from src.core.token_usage import measure_tool, track_usage
 from src.core.context import ContextLimitExceeded
 from src.core.memory import (
@@ -30,6 +33,13 @@ UNCERTAIN = ("The change may have completed. Check current loan assignments or "
 
 # Create agent instance
 agent_executor = create_agent()
+
+
+@router.get("/financial/sources")
+async def financial_sources(response: Response) -> tuple[FinancialSource, ...]:
+    """Only advertise explicit document searches. No paid calls or index access."""
+    response.headers["Cache-Control"] = "no-store"
+    return financial_chat.sources()
 
 
 @router.get("/policy/search-strategies")
@@ -131,7 +141,9 @@ async def _measured_request(user_input: UserInput, request: Request | None) -> t
                     async with asyncio.timeout(0.5):
                         await asyncio.to_thread(
                             store.record, usage, provider=LLM_PROVIDER.value, model=LLM_MODEL,
-                            prompt_version=PROMPT_VERSION, session_id=user_input.session_id,
+                            prompt_version=(financial_chat.PROMPT_VERSION
+                                            if user_input.financial_source else PROMPT_VERSION),
+                            session_id=user_input.session_id,
                             outcome=outcome, http_status=http_status, replayed=replayed,
                             tool_used=result.tool_used if result and not replayed else None,
                         )
@@ -145,10 +157,24 @@ def _notice(fingerprint: bytes, message: str, status: ChatStatus) -> Reply:
     return Reply(fingerprint, message, ChatResponse(message=message, status=status))
 
 
+def _timeout(fingerprint: bytes, scope: FinancialSource | None) -> Reply:
+    message = ("Document search timed out. Send a new question to search again."
+               if scope else "The request timed out. Please try again.")
+    return _notice(fingerprint, message, "TIMEOUT")
+
+
 async def _process(user_input: UserInput) -> Reply:
     text = user_input.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Enter a message.")
+    scope = user_input.financial_source
+    if scope is not None:
+        if scope not in financial_chat.sources():
+            raise HTTPException(status_code=422, detail="Financial document search is disabled.")
+        if user_input.search_strategy is not None:
+            raise HTTPException(status_code=422, detail="Choose one document search mode.")
+        if len(text.encode()) > MAX_INPUT_BYTES:
+            raise HTTPException(status_code=422, detail="Please shorten the financial question.")
     strategy = user_input.search_strategy or SearchStrategy.SEMANTIC
     if user_input.search_strategy is not None and (
         not settings.RAG_ENABLED or strategy not in settings.RAG_SEARCH_STRATEGIES
@@ -160,7 +186,8 @@ async def _process(user_input: UserInput) -> Reply:
         raise HTTPException(status_code=503, detail="Chat is busy. Please try again.") from exc
 
     # Omitted and explicit semantic choices represent the same submission.
-    fingerprint = sha256(f"{strategy.value}\0{text}".encode()).digest()
+    mode = f"financial:{scope}" if scope else strategy.value
+    fingerprint = sha256(f"{mode}\0{text}".encode()).digest()
     limit = backend.Deadline(backend.monotonic() + TURN_TIMEOUT_SECONDS)
     token = backend.deadline.set(limit)
     try:
@@ -169,7 +196,7 @@ async def _process(user_input: UserInput) -> Reply:
     except TimeoutError:
         if limit.write_started:
             return _notice(fingerprint, UNCERTAIN, "UNCERTAIN")
-        return _notice(fingerprint, "The request timed out. Please try again.", "TIMEOUT")
+        return _timeout(fingerprint, scope)
     finally:
         # A cancelled coroutine cannot stop a synchronous worker already running.
         limit.closed = True
@@ -193,11 +220,15 @@ async def _process_turn(user_input: UserInput, text: str, chat: Conversation, fi
         operation_id = uuid5(NAMESPACE_URL, f"loan-chat/{user_input.session_id}/{key}")
         try:
             reply = await _answer(user_input, text, chat, operation_id, fingerprint)
-        except (Exception, asyncio.CancelledError):
+        except (Exception, asyncio.CancelledError) as exc:
             # An interrupted write may still commit on the worker thread.
             limit = backend.deadline.get()
             if limit and limit.write_started:
                 chat.record(key, _notice(fingerprint, UNCERTAIN, "UNCERTAIN"))
+            elif user_input.financial_source and isinstance(exc, (TimeoutError, asyncio.CancelledError)):
+                # A billable worker may outlive this request. Reserve the accepted
+                # ID before releasing the lock, never while waiting for the lock.
+                chat.record(key, _timeout(fingerprint, user_input.financial_source))
             raise
         chat.record(key, reply)
         return reply
@@ -211,6 +242,12 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
     # Replays return before this point. Every new turn consumes the lookup topic,
     # including early returns for policy answers, failed requests and approvals.
     previous_read_tool, chat.last_read_tool = chat.last_read_tool, None
+    # This must precede confirmation parsing, even for a literal "yes". Never
+    # include business history in a search or save extracts in future prompts.
+    if user_input.financial_source:
+        result = await asyncio.to_thread(financial_chat.search, text, user_input.financial_source)
+        backend.remaining()
+        return Reply(fingerprint, result.message, result)
     reply = text.casefold().rstrip("!.")
     if reply in {"yes", "confirm", "yes please", "yes, please", "confirm transfer"}:
         if not pending or monotonic() - pending.created >= CONFIRM_SECONDS:
