@@ -131,7 +131,11 @@ curl -fL "$base/onnx/model.onnx" -o var/minilm/model.onnx
 .venv/bin/python -c 'from src.rag.minilm import MiniLM; MiniLM(); print("MiniLM ready")'
 ```
 
-After success set `RAG_SEARCH_STRATEGIES=semantic,keyword,hybrid,hybrid_reranked`. If a compatible wheel or model is unavailable, use the three modes above. The separate VA and CFPB library is for evaluation only at this milestone.
+After success set `RAG_SEARCH_STRATEGIES=semantic,keyword,hybrid,hybrid_reranked`. If a compatible wheel or model is unavailable, use the three modes above. The separate VA and CFPB search works without MiniLM.
+
+### Financial document search
+
+With the verified financial snapshot and its Qdrant collection, set `LLM_PROVIDER=mistral` and `FINANCIAL_CHAT_ENABLED=true` in the service's ignored `.env`. Check the Mistral and Qdrant credentials. Restart the Python service. Open [AI Metrics](http://localhost:3001/metrics), open the chatbot and choose a document from **Chat source**. Each search can incur charges. For document search alone you can run just tabs 2 and 3 below. The dashboard and business tools require tab 1. See [financial document chat](loan-user-agentic-python-service/README.md#financial-document-chat).
 
 ## 6. Start three services
 

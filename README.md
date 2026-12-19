@@ -6,6 +6,8 @@
 
 Week 1 runs locally on Windows with sample loans. Start with the [setup instructions](#first-run-on-windows) or the [browser tests](docs/TESTING.md). Week 2 adds [optional read-only policy chat](loan-user-agentic-python-service/README.md#read-only-policy-chat). It is disabled by default. Business tools still use live Spring Boot records.
 
+The [financial document search](loan-user-agentic-python-service/README.md#financial-document-chat) is a separate, opt-in source choice inside the same chatbot. With Mistral configured and the reviewed index available, enable `FINANCIAL_CHAT_ENABLED=true` in the service's local `.env`, restart FastAPI and select a CFPB or archived VA source from **Chat source**. This mode quotes indexed passages and cannot access loan operations.
+
 | Question | Where to look |
 | --- | --- |
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |

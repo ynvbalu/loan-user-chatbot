@@ -1,0 +1,80 @@
+"""Terminal, extractive search over reviewed public documents. No business tools."""
+
+import logging
+from typing import get_args
+
+from src.config import settings
+from src.config.provider import Provider
+from src.core.models import ChatResponse, FinancialCitation, FinancialData, FinancialSource
+from src.core.token_usage import measure_tool
+from src.rag import chat, financial_evidence, financial_search
+from src.rag.financial_evidence import VERSION as PROMPT_VERSION
+
+logger = logging.getLogger(__name__)
+TOOL = "search_financial_documents"
+
+
+def sources() -> tuple[FinancialSource, ...]:
+    if settings.FINANCIAL_CHAT_ENABLED and settings.LLM_PROVIDER == Provider.MISTRAL:
+        return get_args(FinancialSource)
+    return ()
+
+
+def _citation(hit: dict, scope: FinancialSource) -> FinancialCitation:
+    # Build links from the pinned catalog, never a model or vector-store URL.
+    ref = hit["citation"]
+    doc = financial_search.SOURCES[ref["source_id"]]
+    if (ref["authority"] != scope or ref["edition"] != doc.edition
+            or doc.historical != (scope == "historical_manual")):
+        raise ValueError("Unexpected financial source")
+    page = ref["page"] if doc.historical else None
+    url = f"{doc.edition_url}#page={page}" if doc.historical else f'{doc.url}#{ref["anchor"]}'
+    return FinancialCitation(document_id=doc.identifier, title=doc.title, edition=doc.edition,
+                             anchor=ref["anchor"], page=page, url=url, quote=hit["text"])
+
+
+def _location(hit: dict) -> tuple:
+    ref = hit["citation"]
+    return ref["source_id"], ref.get("page", 0), ref["anchor"], ref.get("start", 0)
+
+
+def _extract(question: str, scope: FinancialSource) -> ChatResponse:
+    historical = scope == "historical_manual"
+    model, budget = chat.client()
+    with measure_tool():
+        report = financial_search.run(question, issuer="VA" if historical else "CFPB",
+                                      authority=scope, live=True)
+    hits = report["candidates"]
+    decision, chosen = financial_evidence.classify(question, hits, model, budget)
+    if decision in ("abstain", "empty_scope"):
+        return ChatResponse(tool_used=TOOL, status="MESSAGE", message=(
+            "The selected documents do not support every part of this question. "
+            "Try a narrower question or choose another source."
+        ))
+    if decision != "supported" or not chosen:
+        raise ValueError("Unverified selection")
+    ordered = sorted((hits[i] for i in chosen), key=_location)
+    data = FinancialData(source=scope, historical=historical, retrieved=len(hits),
+                         embedding_tokens=report.get("prompt_tokens"),
+                         citations=[_citation(hit, scope) for hit in ordered])
+    label = {"regulation": "CFPB Regulation X", "official_interpretation": "CFPB official interpretations",
+             "historical_manual": "Archived VA manual · Historical reference only"}[scope]
+    lines = [label + " · " + data.citations[0].edition + " edition"]
+    for i, ref in enumerate(data.citations, 1):
+        location = f"§ {ref.anchor}, page {ref.page}" if ref.page else ref.anchor
+        lines.append(f"[{i}] {ref.title} · {location}\n{ref.quote}\n{ref.url}")
+    return ChatResponse(message="\n\n".join(lines), status="SUCCESS", tool_used=TOOL, data=data)
+
+
+def search(question: str, scope: FinancialSource) -> ChatResponse:
+    try:
+        return _extract(question, scope)
+    except TimeoutError:
+        raise
+    except Exception as exc:
+        # Never fall back to the agent or expose provider payloads and local paths.
+        logger.warning("Financial search unavailable (%s)", type(exc).__name__)
+        return ChatResponse(status="ERROR", tool_used=TOOL, message=(
+            "Financial search could not verify the evidence. Check the financial index and "
+            "provider configuration or try a shorter question."
+        ))

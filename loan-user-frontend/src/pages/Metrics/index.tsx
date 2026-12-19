@@ -75,7 +75,7 @@ function Summary({ data }: { data: MetricsSummary }) {
       </Box>
       <Typography variant="body2" color="text.secondary">
         Requests and average latency include cached replays. Replays add no model cost.
-        Cost estimates use configured rates and may differ from your provider bill.
+        Chat token counts and cost estimates exclude embeddings. Estimates use configured rates and may differ from your provider bill.
       </Typography>
     </>
   );

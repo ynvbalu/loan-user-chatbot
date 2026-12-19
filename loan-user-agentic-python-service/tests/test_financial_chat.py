@@ -1,0 +1,143 @@
+"""Both real chat endpoints, with offline retrieval and classification transports."""
+import os
+import unittest
+from unittest.mock import Mock, patch
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
+
+with patch.dict(os.environ, {"MISTRAL_API_KEY": "offline", "OPENAI_API_KEY": "offline"}):
+    from src.api import routes
+    from src.config import settings
+    from src.config.provider import Provider
+    from src.core import memory
+    from src.main import create_app
+    from src.rag import chat, financial_search
+
+URL = "/api/v1/process"
+SOURCES = "/api/v1/financial/sources"
+
+
+def hit(source="regulation", anchor="b-2", quote="Records:"):
+    va = source == "historical_manual"
+    citation = dict(authority=source, anchor=anchor, historical=va,
+                    edition="2017-06-09" if va else "2023-04-19",
+                    source_id="VA-26-3" if va else "CFPB-1024.40",
+                    url="https://invalid.example/", parent_anchors=[])
+    if va:
+        citation["page"] = 19
+    return dict(citation=citation, text=quote)
+
+
+class FinancialChatTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(settings, "LLM_PROVIDER", Provider.MISTRAL))
+        self.enterContext(patch.object(settings, "FINANCIAL_CHAT_ENABLED", True))
+        self.client = self.enterContext(TestClient(create_app(metrics_path=None)))
+        self.session = uuid4()
+        self.addCleanup(self.client.delete, "/api/v1/sessions/" + str(self.session))
+        self.model = Mock()
+        self.model.invoke.return_value = AIMessage(content='{"parts":[["E1"]]}')
+        self.enterContext(patch.object(chat, "client", return_value=(self.model, Mock())))
+        self.search = self.enterContext(patch.object(financial_search, "run", return_value={
+            "candidates": [hit()], "prompt_tokens": 8,
+        }))
+        self.agent = self.enterContext(patch.object(routes, "agent_executor"))
+        self.transfer = self.enterContext(patch.object(routes, "execute_transfer"))
+        self.addCleanup(self.agent.ainvoke.assert_not_called)
+        self.addCleanup(self.transfer.assert_not_called)
+
+    def send(self, *, plain=False, **fields):
+        body = {"text": "Which records?", "financial_source": "regulation",
+                "session_id": str(self.session), **fields}
+        return self.client.post(URL if plain else URL + "/structured", json=body)
+
+    def test_capabilities_disabled_unknown_mixed_and_oversized(self):
+        self.assertEqual(self.client.get(SOURCES).json(),
+                         ["regulation", "official_interpretation", "historical_manual"])
+        for field in [dict(search_strategy="semantic"), dict(financial_source="unknown"),
+                      dict(text="€" * 700)]:
+            self.assertEqual(self.send(**field).status_code, 422)
+        with patch.object(settings, "LLM_PROVIDER", Provider.OPENAI):
+            self.assertEqual(self.client.get(SOURCES).json(), [])
+            self.assertEqual(self.send().status_code, 422)
+        settings.FINANCIAL_CHAT_ENABLED = False
+        self.assertEqual(self.client.get(SOURCES).json(), [])
+        self.assertEqual(self.send(plain=True).status_code, 422)
+        self.search.assert_not_called()
+        self.model.invoke.assert_not_called()
+
+    def test_scoped_replay_and_plain_text(self):
+        key = str(uuid4())
+        reply = self.send(request_id=key).json()
+        self.assertEqual(reply["tool_used"], "search_financial_documents")
+        self.assertEqual(reply["status"], "SUCCESS")
+        self.assertEqual(reply["metadata"]["tool_calls"], 1)
+        self.assertEqual(reply["data"]["embedding_tokens"], 8)
+        self.assertIn("consumerfinance.gov/rules-policy/regulations/1024/40/#b-2", reply["message"])
+        self.assertNotIn("invalid.example", reply["message"])
+        self.assertEqual(self.send(plain=True, request_id=key).text, reply["message"])
+        self.assertEqual(self.send(request_id=key).json()["metadata"]["tool_calls"], 0)
+        for other in ("historical_manual", "official_interpretation", None):
+            self.assertEqual(self.send(request_id=key, financial_source=other).status_code, 409)
+        self.search.assert_called_once_with("Which records?", issuer="CFPB", authority="regulation", live=True)
+        self.model.invoke.assert_called_once()
+
+    def test_history_and_approval_isolation_even_for_yes(self):
+        session = memory.conversation(self.session)
+        session.remember("business question", "private result")
+        session.pending = memory.Transfer("one", "two")
+        session.last_read_tool = "check_user_ooo"
+        self.assertEqual(self.send(text="yes").json()["tool_used"], "search_financial_documents")
+        self.assertIsNone(session.pending)
+        self.assertIsNone(session.last_read_tool)
+        self.assertEqual(len(session.history.messages), 2)
+        self.assertNotIn("private result", str(self.model.invoke.call_args))
+        self.assertEqual(self.send(text="confirm", financial_source=None).json()["status"], "NEEDS_INPUT")
+
+    def test_archive_and_interpretations(self):
+        for scope, issuer in [("historical_manual", "VA"), ("official_interpretation", "CFPB")]:
+            self.search.return_value = {"candidates": [hit(scope, "2.06" if issuer == "VA" else "40-a-Interp-1")]}
+            response = self.send(financial_source=scope).json()
+            self.search.assert_called_with("Which records?", issuer=issuer, authority=scope, live=True)
+            self.assertEqual(response["data"]["historical"], issuer == "VA")
+            if issuer == "VA":
+                self.assertIn("Historical reference only", response["message"])
+                self.assertIn("2017-06-09", response["message"])
+                self.assertIn("web.archive.org", response["message"])
+                self.assertIn("#page=19", response["message"])
+            else:
+                self.assertIn("official interpretations", response["message"])
+
+    def test_guard_rejects_missing_contact_and_partial_answer(self):
+        for text, labels in [("What is the phone number?", '[["E1"]]'),
+                             ("Who and when?", '[["E1"],[]]')]:
+            self.model.invoke.return_value = AIMessage(content='{"parts":' + labels + '}')
+            answer = self.send(text=text).json()
+            self.assertEqual(answer["status"], "MESSAGE")
+            self.assertIsNone(answer["data"])
+            self.assertNotIn("Records:", answer["message"])
+
+    def test_missing_parent_and_recovered_parent(self):
+        child = hit(anchor="b-2-i", quote="First item")
+        child["citation"].update(requires_lead_in=True, parent_anchors=["b", "b-2"])
+        self.search.return_value = {"candidates": [child]}
+        self.assertEqual(self.send().json()["status"], "MESSAGE")
+        parent = hit()
+        parent["citation"]["parent_anchors"] = ["b"]
+        self.search.return_value["candidates"].append(parent)
+        answer = self.send().json()
+        self.assertEqual([ref["anchor"] for ref in answer["data"]["citations"]], ["b-2", "b-2-i"])
+
+    def test_invalid_model_scope_timeout_and_service_failure_are_closed(self):
+        self.model.invoke.return_value = AIMessage(content='{"parts":[["E7"]]}')
+        self.assertEqual(self.send().json()["status"], "ERROR")
+        self.model.invoke.return_value = AIMessage(content='{"parts":[["E1"]]}')
+        self.assertEqual(self.send(financial_source="historical_manual").json()["status"], "ERROR")
+        self.search.side_effect = RuntimeError("sensitive detail")
+        response = self.send().json()
+        self.assertEqual(response["status"], "ERROR")
+        self.assertNotIn("sensitive detail", response["message"])
+        self.search.side_effect = TimeoutError
+        self.assertEqual(self.send().json()["status"], "TIMEOUT")

@@ -32,6 +32,7 @@ def _passage(chunk):
     citation.update(issuer=source.issuer, title=source.title, heading=chunk["heading"])
     if "page" in chunk:
         citation["page"] = chunk["page"]
+        citation["start"] = chunk.get("start", 0)
     return {"citation": citation, "text": chunk["text"]}
 
 

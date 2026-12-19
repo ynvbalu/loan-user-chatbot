@@ -561,3 +561,92 @@ test('mobile AI Metrics recovers from failure and distinguishes incomplete usage
   await expect(page.getByText('12.5 ms')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
+
+const scopeUrl = '**/api/v1/financial/sources';
+const financialScopes = ['regulation', 'official_interpretation', 'historical_manual'];
+const sourcePicker = (page: Page) => page.getByRole('combobox', { name: 'Chat source' });
+const financeReply = {
+  status: 'SUCCESS', tool_used: 'search_financial_documents', message: 'Public extract',
+  data: { source: 'regulation', retrieved: 5, historical: false, citations: [{
+    title: 'Continuity of contact', edition: '2023-04-19', anchor: 'b-2', page: null,
+    quote: 'Example extract <b>inert</b>',
+    url: 'https://www.consumerfinance.gov/rules-policy/regulations/1024/40/#b-2',
+  }] },
+};
+
+test('financial chat isolates the source, displays safe extracts and resets with New Chat', async ({ page }) => {
+  await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
+  await page.route(strategiesUrl, route => route.fulfill({ json: strategyOptions }));
+  const business: string[] = [];
+  page.on('request', req => {
+    if (req.url().startsWith(backend + '/')) business.push(req.method());
+  });
+  const submissions: { financial_source?: string; search_strategy?: string }[] = [];
+  await page.route('**/api/v1/process/structured', route => {
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill({ json: financeReply });
+  });
+  await openChat(page, '/metrics');
+  const picker = sourcePicker(page);
+  await expect(picker).toHaveValue('');
+  await expect(strategyPicker(page)).toBeVisible();
+  await picker.selectOption('regulation');
+  await expect(strategyPicker(page)).toHaveCount(0);
+  await ask(page, 'Which records?', /Regulation X.*2023-04-19/);
+  expect(submissions[0].financial_source).toBe('regulation');
+  expect(submissions[0].search_strategy).toBeUndefined();
+  const panel = page.getByRole('region', { name: 'Financial sources' });
+  await expect(panel.getByRole('link')).toHaveAttribute('href', financeReply.data.citations[0].url);
+  await expect(panel.locator('blockquote')).toHaveText('Example extract <b>inert</b>');
+  await expect(panel.locator('b')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await expect(panel).toBeVisible();
+  await page.getByRole('button', { name: 'New Chat' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(picker).toHaveValue('');
+  expect(business).toEqual([]);
+  expect(submissions).toHaveLength(1);
+});
+
+test('financial retries retain the submission and never make untrusted citations clickable', async ({ page }) => {
+  await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
+  const attempts: string[] = [];
+  const ref = { ...financeReply.data.citations[0], url: 'https://untrusted.example/' };
+  await page.route('**/api/v1/process/structured', route => {
+    attempts.push(route.request().postData()!);
+    if (attempts.length === 1) return route.abort();
+    return route.fulfill({ json: { ...financeReply, data: { ...financeReply.data, citations: [ref] } } });
+  });
+  await openChat(page, '/metrics');
+  await sourcePicker(page).selectOption('regulation');
+  await ask(page, 'Which records?', /No document result/);
+  await page.getByRole('button', { name: 'Retry last message' }).click();
+  await expect(page.getByText('Could not verify the financial citations.')).toBeVisible();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1] === attempts[0]).toBe(true);
+  await expect(page.getByLabel('Chat history').getByRole('link')).toHaveCount(0);
+});
+
+test('long VA extracts open at the archive warning and keep the PDF page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
+  const url = 'https://web.archive.org/web/20220707225024id_/https://www.benefits.va.gov/WARMS/docs/admin26/m26_03/Manual_26_3.pdf#page=19';
+  const ref = { title: 'Manual 26-3', anchor: '2.06', page: 19, edition: '2017-06-09',
+    quote: 'A long historical extract. '.repeat(60), url };
+  await page.route('**/api/v1/process/structured', route => route.fulfill({ json: {
+    ...financeReply, data: { source: 'historical_manual', historical: true, retrieved: 5, citations: [ref] },
+  } }));
+  await openChat(page, '/metrics');
+  const picker = sourcePicker(page);
+  await picker.selectOption('historical_manual');
+  await ask(page, 'How are centers selected?', /archived.*2017-06-09/);
+  const warning = page.getByText(/Historical reference only/);
+  await expect(warning).toBeInViewport({ ratio: 0.95 });
+  await expect(page.getByRole('link', { name: /Page 19/ })).toHaveAttribute('href', url);
+  await page.getByRole('button', { name: 'Close chatbot' }).click();
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await expect(warning).toBeInViewport({ ratio: 0.95 });
+  await page.getByRole('button', { name: 'New Chat' }).click();
+  await expect(picker).toHaveValue('');
+});

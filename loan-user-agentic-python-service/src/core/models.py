@@ -11,8 +11,14 @@ class PolicySearchOptions(BaseModel):
     strategies: list[SearchStrategy] = Field(default_factory=list)
 
 
+FinancialSource = Literal["regulation", "official_interpretation", "historical_manual"]
+
+
 class UserInput(BaseModel):
     """Input model for processing natural language requests."""
+    financial_source: FinancialSource | None = Field(
+        default=None, description="Read-only public document scope. Never invokes the loan agent."
+    )
     search_strategy: SearchStrategy | None = Field(
         default=None, description="Server-enabled policy search for this request. Defaults to semantic."
     )
@@ -160,11 +166,29 @@ class PolicyData(ResponseModel):
         return self
 
 
+class FinancialCitation(ResponseModel):
+    document_id: str = Field(pattern=r"^(?:CFPB-1024\.(?:30|31|40)|VA-26-3)$")
+    title: str = Field(min_length=1)
+    edition: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    anchor: str = Field(pattern=r"^[a-zA-Z0-9.-]+$")
+    page: int | None = Field(ge=1)
+    url: str
+    quote: str = Field(min_length=1, max_length=4096)
+
+
+class FinancialData(ResponseModel):
+    source: FinancialSource
+    historical: bool
+    citations: list[FinancialCitation] = Field(min_length=1, max_length=5)
+    retrieved: int = Field(ge=1, le=5)
+    embedding_tokens: int | None = Field(ge=0)
+
+
 ToolName = Literal["get_user_count", "check_user_loans", "check_user_ooo", "set_user_ooo", "transfer_loan",
-                   "search_loan_policies"]
+                   "search_loan_policies", "search_financial_documents"]
 ChatStatus = Literal["SUCCESS", "MESSAGE", "NEEDS_INPUT", "PENDING_APPROVAL", "CANCELLED",
                      "REJECTED", "ERROR", "UNCERTAIN", "TIMEOUT"]
-ChatData = UserCountData | LoanCountData | AvailabilityData | TransferData | PolicyData
+ChatData = UserCountData | LoanCountData | AvailabilityData | TransferData | PolicyData | FinancialData
 
 
 class ChatResponse(ResponseModel):
@@ -184,6 +208,7 @@ class ChatResponse(ResponseModel):
                 "set_user_ooo": AvailabilityData,
                 "transfer_loan": TransferData,
                 "search_loan_policies": PolicyData,
+                "search_financial_documents": FinancialData,
             }
             if not self.tool_used or not isinstance(self.data, expected[self.tool_used]):
                 raise ValueError("Success requires matching tool data")

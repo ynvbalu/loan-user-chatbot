@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 from langchain_core.messages import AIMessage
 
 from evaluation import financial_validation as validation
-from evaluation.financial_guards import guard
+from src.rag.financial_guards import guard
 from src.rag.financial_clauses import mark_dependencies
 
 

@@ -30,6 +30,10 @@ npm.cmd --prefix e2e run report
 
 If Edge is unavailable, set `$env:E2E_BROWSER = 'chrome'` for installed Chrome. Use one worker and one run at a time because scenarios share the disposable seed data. A new browser context isolates each conversation. Each run replaces the previous report.
 
+## Financial document search
+
+The browser suite intercepts financial source choices and responses. It checks source selection, isolation from Spring, citation links, saved history, reset, retry identity and rejection of untrusted links. The [API tests](../loan-user-agentic-python-service/tests/test_financial_chat.py) use the real chat endpoints and evidence checks with simulated retrieval and model responses. A separate live check uses two public questions in the real widget. Look for the correct editions, source locations and two new requests in AI Metrics.
+
 ## Chatbot search dropdown
 
 The offline suite keeps policy search disabled on the test server. The selector scenarios simulate the list of choices and structured policy replies in the browser. They check the keyboard, separate tabs, New Chat, narrow screens, retry identity, unavailable choices and older services. The Python policy-chat tests exercise the actual FastAPI configuration and search dispatch using simulated dependencies.

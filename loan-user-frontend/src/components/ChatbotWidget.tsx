@@ -26,6 +26,8 @@ import {
   type ChatMessage, type SearchOptions, type SearchStrategy,
 } from '../services/chat';
 import PolicySources from './PolicySources';
+import FinancialSources from './FinancialSources';
+import { financialLabels, isFinancialSource, readFinancial, type FinancialSource } from '../services/financial';
 import { AppDispatch } from '../store';
 
 // Add type definitions for Web Speech API
@@ -66,6 +68,7 @@ interface Submission {
   text: string;
   created: number;
   strategy?: SearchStrategy;
+  source?: FinancialSource;
 }
 
 const CHAT_KEY = 'loan-chat-v1';
@@ -80,6 +83,7 @@ function initialChat(): { id: string; messages: ChatMessage[] } {
         messages.push({
           sender: msg.sender, text: msg.text,
           citations: msg.sender === 'bot' ? readCitations(msg.citations) : undefined,
+          financial: msg.sender === 'bot' ? readFinancial(msg.financial) : undefined,
         });
       }
       return { id: chat.id, messages };
@@ -98,15 +102,37 @@ const ChatbotWidget: React.FC = () => {
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>(initial.messages);
   const [retry, setRetry] = useState<Submission | null>(null);
   const [options, setOptions] = useState<SearchOptions>();
+  const [sources, setSources] = useState<FinancialSource[]>([]);
+  const [source, setSource] = useState<FinancialSource>();
   const [choice, setChoice] = useState<SearchStrategy>();
-  const strategy = options && (choice ?? options.default);
+  const strategy = !source && options ? (choice ?? options.default) : undefined;
   const sending = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const latestExtract = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const dispatch = useDispatch<AppDispatch>();
+
+  useEffect(() => {
+    if (!open || sources.length) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    fetch(API_URL + '/financial/sources', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : [])
+      .then(value => {
+        if (!controller.signal.aborted && Array.isArray(value) && value.every(isFinancialSource)) {
+          setSources([...new Set(value)]);
+        }
+      })
+      .catch(() => { /* Older services still support ordinary chat. */ })
+      .finally(() => window.clearTimeout(timer));
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [open, sources.length]);
 
   useEffect(() => {
     if (!open || options) return;
@@ -132,8 +158,12 @@ const ChatbotWidget: React.FC = () => {
   }, [open, options]);
 
   useEffect(() => {
-    if (open && chatEndRef.current) {
-      chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    if (!open) return;
+    // Long extracts must open at the edition and historical warning.
+    if (latestExtract.current) {
+      latestExtract.current.scrollIntoView({ block: 'start' });
+    } else {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [chatHistory, open]);
 
@@ -182,6 +212,7 @@ const ChatbotWidget: React.FC = () => {
   const handleNewChat = async () => {
     setRetry(null);
     setChoice(undefined);
+    setSource(undefined);
     setSessionId(crypto.randomUUID());
     setChatHistory([]);
     setInputText('');
@@ -207,7 +238,7 @@ const ChatbotWidget: React.FC = () => {
       setError('Retry expired. Check current records before making a new request.');
       return;
     }
-    const submission = previous ?? { id: crypto.randomUUID(), text: inputText, created: Date.now(), strategy };
+    const submission = previous ?? { id: crypto.randomUUID(), text: inputText, created: Date.now(), strategy, source };
     sending.current = true;
     setRetry(null);
     if (!previous) {
@@ -225,9 +256,14 @@ const ChatbotWidget: React.FC = () => {
         },
         body: JSON.stringify({
           text: submission.text, session_id: sessionId, request_id: submission.id,
-          search_strategy: submission.strategy,
+          search_strategy: submission.strategy, financial_source: submission.source,
         }),
       });
+      if (response.status === 422 && submission.source) {
+        setError('Document search unavailable. Check the source settings or shorten your question.');
+        setInputText(submission.text);
+        return;
+      }
       if (response.status === 422 && submission.strategy &&
           (await response.json()).detail === 'This policy search strategy is disabled.') {
         setChoice(undefined);
@@ -243,16 +279,21 @@ const ChatbotWidget: React.FC = () => {
       const reply = chatReply(await response.json());
       setChatHistory((prev) => [
         ...prev,
-        previous ? { ...reply, text: 'Reply to your earlier request. Check the dashboard for current records.\n' + reply.text } : reply,
+        previous && !submission.source
+          ? { ...reply, text: 'Reply to your earlier request. Check the dashboard for current records.\n' + reply.text }
+          : reply,
       ]);
-      dispatch(silentFetchLoans());
-      dispatch(silentFetchUsers());
+      if (!submission.source) {
+        dispatch(silentFetchLoans());
+        dispatch(silentFetchUsers());
+      }
     } catch {
       setRetry(submission);
       setError('Failed to get response.');
       setChatHistory((prev) => [
         ...prev,
-        { sender: 'bot', text: 'No reply received. Check the current records before retrying any changes.' },
+        { sender: 'bot', text: submission.source ? 'No document result received.'
+          : 'No reply received. Check the current records before retrying any changes.' },
       ]);
     } finally {
       dispatch(metricsApi.util.invalidateTags(['Metrics']));
@@ -262,7 +303,8 @@ const ChatbotWidget: React.FC = () => {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !loading) {
+    if (e.key === 'Enter' && !loading && !e.nativeEvent.isComposing && !e.shiftKey) {
+      e.preventDefault();
       handleSend();
     }
   };
@@ -341,6 +383,26 @@ const ChatbotWidget: React.FC = () => {
               <CloseIcon />
             </IconButton>
           </Box>
+          {sources.length > 0 && (
+            <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+              <TextField
+                id="chat-source" label="Chat source" select fullWidth size="small"
+                value={source ?? ''}
+                onChange={event => {
+                  const next = event.target.value;
+                  setSource(isFinancialSource(next) ? next : undefined);
+                  setRetry(null);
+                  setError(null);
+                }}
+                disabled={loading || isListening}
+                slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+                helperText={source && 'Read only · Each question runs a paid search. Use public information only.'}
+              >
+                <option value="">Loan assistant</option>
+                {sources.map(item => <option key={item} value={item}>{financialLabels[item]}</option>)}
+              </TextField>
+            </Box>
+          )}
           <Box
             sx={{
               flex: 1,
@@ -354,13 +416,15 @@ const ChatbotWidget: React.FC = () => {
           >
             {chatHistory.length === 0 && (
               <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-                Try "Is Alex out of office?" and then "How many loans does he have?"
-                This chat remembers the last 10 exchanges.
+                {source === 'historical_manual' ? 'Search the archived 2017 VA manual, sections 2.05 and 2.06.'
+                  : source ? 'Search Regulation X sections 1024.30, 1024.31 and 1024.40. Answers quote the 2023 edition.'
+                  : 'Ask about loans or availability. This chat remembers the last 10 exchanges.'}
               </Typography>
             )}
             {chatHistory.map((msg, idx) => (
               <Box
                 key={idx}
+                ref={msg.financial && idx === chatHistory.length - 1 ? latestExtract : undefined}
                 sx={{
                   display: 'flex',
                   justifyContent: msg.sender === 'user' ? 'flex-end' : 'flex-start',
@@ -374,24 +438,25 @@ const ChatbotWidget: React.FC = () => {
                     px: 2,
                     py: 1,
                     borderRadius: 2,
-                    maxWidth: msg.citations ? '100%' : '80%',
+                    maxWidth: msg.citations || msg.financial ? '100%' : '80%',
                     minWidth: 0,
                     fontSize: 15,
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-word',
                     overflowWrap: 'break-word',
-                    fontFamily: msg.sender === 'bot' && !msg.citations ? 'monospace' : 'inherit',
+                    fontFamily: msg.sender === 'bot' && !msg.citations && !msg.financial ? 'monospace' : 'inherit',
                   }}
                 >
                   {msg.sender === 'bot' ? <pre style={{ margin: 0, font: 'inherit', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{msg.text}</pre> : msg.text}
                   {msg.citations && <PolicySources citations={msg.citations} />}
+                  {msg.financial && <FinancialSources evidence={msg.financial} />}
                 </Box>
               </Box>
             ))}
             <div ref={chatEndRef} />
           </Box>
           <Divider />
-          {options && (
+          {options && !source && (
             <Box sx={{ px: 1.5, pt: 1.5 }}>
               <TextField
                 id="chat-search-strategy"
@@ -413,6 +478,8 @@ const ChatbotWidget: React.FC = () => {
           )}
           <Box sx={{ display: 'flex', alignItems: 'center', p: 1.5, gap: 1 }}>
             <TextField
+              multiline={!!source}
+              maxRows={source ? 4 : undefined}
               value={inputText}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
