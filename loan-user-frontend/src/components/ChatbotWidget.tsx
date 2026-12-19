@@ -73,7 +73,7 @@ interface Submission {
 
 const CHAT_KEY = 'loan-chat-v1';
 
-function initialChat(): { id: string; messages: ChatMessage[] } {
+function initialChat(): { id: string; messages: ChatMessage[]; source?: FinancialSource } {
   try {
     const chat = JSON.parse(sessionStorage.getItem(CHAT_KEY) ?? 'null');
     if (typeof chat?.id === 'string' && Date.now() - chat.savedAt < 3600000 && Array.isArray(chat.messages)) {
@@ -86,7 +86,7 @@ function initialChat(): { id: string; messages: ChatMessage[] } {
           financial: msg.sender === 'bot' ? readFinancial(msg.financial) : undefined,
         });
       }
-      return { id: chat.id, messages };
+      return { id: chat.id, messages, source: isFinancialSource(chat.source) ? chat.source : undefined };
     }
   } catch {
     // Ignore malformed or unavailable tab storage.
@@ -103,7 +103,9 @@ const ChatbotWidget: React.FC = () => {
   const [retry, setRetry] = useState<Submission | null>(null);
   const [options, setOptions] = useState<SearchOptions>();
   const [sources, setSources] = useState<FinancialSource[]>([]);
-  const [source, setSource] = useState<FinancialSource>();
+  const [source, setSource] = useState<FinancialSource | undefined>(initial.source);
+  const sourceUnavailable = source !== undefined && !sources.includes(source);
+  const drafts = useRef<Partial<Record<FinancialSource | 'loan', string>>>({});
   const [choice, setChoice] = useState<SearchStrategy>();
   const strategy = !source && options ? (choice ?? options.default) : undefined;
   const sending = useRef(false);
@@ -116,23 +118,25 @@ const ChatbotWidget: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
 
   useEffect(() => {
-    if (!open || sources.length) return;
+    if (!open) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 5000);
     fetch(API_URL + '/financial/sources', { signal: controller.signal })
       .then(response => response.ok ? response.json() : [])
       .then(value => {
-        if (!controller.signal.aborted && Array.isArray(value) && value.every(isFinancialSource)) {
-          setSources([...new Set(value)]);
+        if (!controller.signal.aborted) {
+          setSources(Array.isArray(value) && value.every(isFinancialSource) ? [...new Set(value)] : []);
         }
       })
-      .catch(() => { /* Older services still support ordinary chat. */ })
+      .catch(() => {
+        if (!controller.signal.aborted) setSources([]);
+      })
       .finally(() => window.clearTimeout(timer));
     return () => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [open, sources.length]);
+  }, [open]);
 
   useEffect(() => {
     if (!open || options) return;
@@ -202,17 +206,18 @@ const ChatbotWidget: React.FC = () => {
   useEffect(() => {
     try {
       sessionStorage.setItem(CHAT_KEY, JSON.stringify({
-        id: sessionId, messages: chatHistory.slice(-20), savedAt: Date.now(),
+        id: sessionId, source, messages: chatHistory.slice(-20), savedAt: Date.now(),
       }));
     } catch {
       // The conversation can still run in memory if the browser blocks storage.
     }
-  }, [sessionId, chatHistory]);
+  }, [sessionId, chatHistory, source]);
 
   const handleNewChat = async () => {
     setRetry(null);
     setChoice(undefined);
     setSource(undefined);
+    drafts.current = {};
     setSessionId(crypto.randomUUID());
     setChatHistory([]);
     setInputText('');
@@ -232,7 +237,7 @@ const ChatbotWidget: React.FC = () => {
   };
 
   const handleSend = async (previous?: Submission) => {
-    if (sending.current || (!previous && !inputText.trim())) return;
+    if (sending.current || sourceUnavailable || (!previous && !inputText.trim())) return;
     if (previous && Date.now() - previous.created >= 3600000) {
       setRetry(null);
       setError('Retry expired. Check current records before making a new request.');
@@ -276,7 +281,7 @@ const ChatbotWidget: React.FC = () => {
         return;
       }
       if (!response.ok) throw new Error('API error');
-      const reply = chatReply(await response.json());
+      const reply = chatReply(await response.json(), submission.source);
       setChatHistory((prev) => [
         ...prev,
         previous && !submission.source
@@ -383,22 +388,30 @@ const ChatbotWidget: React.FC = () => {
               <CloseIcon />
             </IconButton>
           </Box>
-          {sources.length > 0 && (
+          {(sources.length > 0 || source) && (
             <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
               <TextField
                 id="chat-source" label="Chat source" select fullWidth size="small"
                 value={source ?? ''}
                 onChange={event => {
-                  const next = event.target.value;
-                  setSource(isFinancialSource(next) ? next : undefined);
+                  const value = event.target.value;
+                  const next = isFinancialSource(value) ? value : undefined;
+                  // Never carry an unsent draft between loan actions and public searches.
+                  drafts.current[source ?? 'loan'] = inputText;
+                  setInputText(drafts.current[next ?? 'loan'] ?? '');
+                  setSource(next);
                   setRetry(null);
                   setError(null);
                 }}
                 disabled={loading || isListening}
                 slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
-                helperText={source && 'Read only · Each question runs a paid search. Use public information only.'}
+                error={sourceUnavailable}
+                helperText={sourceUnavailable
+                  ? 'This source is unavailable. Choose another source or reopen chat to check again.'
+                  : source && 'Read only · Each question runs a paid search. Use public information only.'}
               >
                 <option value="">Loan assistant</option>
+                {sourceUnavailable && <option disabled value={source}>{financialLabels[source]}</option>}
                 {sources.map(item => <option key={item} value={item}>{financialLabels[item]}</option>)}
               </TextField>
             </Box>
@@ -532,13 +545,13 @@ const ChatbotWidget: React.FC = () => {
               color="primary"
               aria-label="Send message"
               onClick={() => handleSend()}
-              disabled={loading || !inputText.trim()}
+              disabled={loading || sourceUnavailable || !inputText.trim()}
             >
               {loading ? <CircularProgress size={22} /> : <SendIcon />}
             </IconButton>
           </Box>
           {retry && (
-            <Button size="small" onClick={() => handleSend(retry)} disabled={loading || isListening}>
+            <Button size="small" onClick={() => handleSend(retry)} disabled={loading || isListening || sourceUnavailable}>
               Retry last message
             </Button>
           )}

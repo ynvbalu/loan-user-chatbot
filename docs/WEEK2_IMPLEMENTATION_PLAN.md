@@ -2,6 +2,8 @@
 
 ## W2.10.5.1C · Read-only financial chat
 
+**PR #57 review.** Reproduce a retry after a provider timeout, a reload with a previously selected source, a response with mismatched source metadata, and paragraphs 9 and 14 returned together. Require one lookup per accepted request ID, an explicit source switch if a saved source becomes unavailable, consistent citations, and document order for numeric clauses.
+
 **Implemented locally on macOS.** Expose a source choice in the existing widget when Mistral financial search is enabled. Pass the current question alone to the verified financial index, validate selected evidence with v4 and the contact and dependency checks, and quote the source with its edition and location. Label archived VA extracts. No answer when support is incomplete. Keep the default loan agent and policy selector independent.
 
 Verify both API formats, source-aware replay, isolation from approvals and memory, unavailable sources, and the actual widget including reset, retries, and safe links. Check the CFPB and VA questions in the live UI separately from offline tests.

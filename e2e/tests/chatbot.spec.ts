@@ -568,7 +568,7 @@ const sourcePicker = (page: Page) => page.getByRole('combobox', { name: 'Chat so
 const financeReply = {
   status: 'SUCCESS', tool_used: 'search_financial_documents', message: 'Public extract',
   data: { source: 'regulation', retrieved: 5, historical: false, citations: [{
-    title: 'Continuity of contact', edition: '2023-04-19', anchor: 'b-2', page: null,
+    document_id: 'CFPB-1024.40', title: 'Continuity of contact', edition: '2023-04-19', anchor: 'b-2', page: null,
     quote: 'Example extract <b>inert</b>',
     url: 'https://www.consumerfinance.gov/rules-policy/regulations/1024/40/#b-2',
   }] },
@@ -602,6 +602,7 @@ test('financial chat isolates the source, displays safe extracts and resets with
   await page.reload();
   await page.getByRole('button', { name: 'Open chatbot' }).click();
   await expect(panel).toBeVisible();
+  await expect(picker).toHaveValue('regulation', { timeout: 2000 });
   await page.getByRole('button', { name: 'New Chat' }).click();
   await expect(panel).toHaveCount(0);
   await expect(picker).toHaveValue('');
@@ -632,7 +633,7 @@ test('long VA extracts open at the archive warning and keep the PDF page', async
   await page.setViewportSize({ width: 390, height: 740 });
   await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
   const url = 'https://web.archive.org/web/20220707225024id_/https://www.benefits.va.gov/WARMS/docs/admin26/m26_03/Manual_26_3.pdf#page=19';
-  const ref = { title: 'Manual 26-3', anchor: '2.06', page: 19, edition: '2017-06-09',
+  const ref = { document_id: 'VA-26-3', title: 'Manual 26-3', anchor: '2.06', page: 19, edition: '2017-06-09',
     quote: 'A long historical extract. '.repeat(60), url };
   await page.route('**/api/v1/process/structured', route => route.fulfill({ json: {
     ...financeReply, data: { source: 'historical_manual', historical: true, retrieved: 5, citations: [ref] },
@@ -649,4 +650,56 @@ test('long VA extracts open at the archive warning and keep the PDF page', async
   await expect(warning).toBeInViewport({ ratio: 0.95 });
   await page.getByRole('button', { name: 'New Chat' }).click();
   await expect(picker).toHaveValue('');
+});
+
+test('an unavailable financial source after reload cannot silently switch to the loan assistant', async ({ page }) => {
+  let available = true;
+  let submissions = 0;
+  await page.route(scopeUrl, route => route.fulfill({ json: available ? financialScopes : [] }));
+  await page.route('**/api/v1/process/structured', route => {
+    submissions++;
+    return route.fulfill({ json: financeReply });
+  });
+  await openChat(page, '/metrics');
+  const picker = sourcePicker(page);
+  await picker.selectOption('regulation');
+  await ask(page, 'Which records?', /Regulation X/);
+  available = false;
+  await page.reload();
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await expect(picker).toHaveValue('regulation', { timeout: 2000 });
+  await expect(page.getByText(/source is unavailable/i)).toBeVisible();
+  const input = page.getByPlaceholder(/Type your message/);
+  await input.fill('What else?');
+  await input.press('Enter');
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();
+  await picker.selectOption('');
+  await expect(input).toHaveValue('');
+  expect(submissions).toBe(1);
+});
+
+test('financial replies must match the selected authority, section and edition', async ({ page }) => {
+  await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
+  const data = financeReply.data;
+  const ref = data.citations[0];
+  const comment = { ...ref, anchor: '40-a-Interp-1', url: ref.url.replace('b-2', '40-a-Interp-1') };
+  let response = data;
+  await page.route('**/api/v1/process/structured', route => route.fulfill({ json: { ...financeReply, data: response } }));
+  await openChat(page, '/metrics');
+  await sourcePicker(page).selectOption('regulation');
+  for (const invalid of [
+    { ...data, source: 'official_interpretation', citations: [comment] },
+    { ...data, historical: true },
+    { ...data, citations: [comment] },
+    { ...data, citations: [{ ...ref, document_id: 'CFPB-1024.31' }] },
+    { ...data, citations: [ref, { ...ref, edition: '2021-01-01' }] },
+  ]) {
+    response = invalid;
+    await ask(page, 'Which records?', /Could not verify the financial citations/);
+    await expect(page.getByLabel('Chat history').getByRole('link')).toHaveCount(0);
+  }
+  await sourcePicker(page).selectOption('official_interpretation');
+  response = { ...data, source: 'official_interpretation', citations: [comment] };
+  await ask(page, 'What does the commentary say?', /Official interpretations/);
+  await expect(page.getByRole('link', { name: /40-a-Interp-1/ })).toHaveAttribute('href', comment.url);
 });

@@ -10,6 +10,10 @@ The existing `POST /api/v1/process` and `/api/v1/process/structured` accept an o
 
 Document turns consume pending approvals and bypass Spring and the loan agent. Financial questions and extracts stay out of future agent prompts. Select **Loan assistant** to resume ordinary chat. **New Chat** clears the session and restores the default mode.
 
+Reloading the tab restores its financial source. If that source is unavailable, choose another source explicitly before sending. The widget keeps unsent drafts separate while switching sources in the same page. It checks the response against the selected source, document ID, location and edition consistency before showing citations.
+
+If an accepted document lookup times out, the server caches the timeout under its request ID. Reusing that ID recovers the result while the cache entry survives. A new submission starts another billable search. A timeout while waiting to acquire the session lock does not reserve the ID.
+
 ## Financial evidence evaluation
 
 Both financial evaluation commands apply [evidence safeguards](../docs/WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards). In paired output, `decision` includes local checks before MiniLM and `reviewed_decision` includes the final recheck. Singular and plural requests require the right contact type for each named recipient in selected text. A reception number alone cannot support a lookup for both reception and the service desk. Fax lines, account IDs and numeric emails cannot supply a missing telephone number.

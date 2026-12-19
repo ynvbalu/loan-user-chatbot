@@ -1,6 +1,7 @@
 """Both real chat endpoints, with offline retrieval and classification transports."""
 import os
 import unittest
+from threading import Event
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -83,6 +84,50 @@ class FinancialChatTests(unittest.TestCase):
             self.assertEqual(self.send(request_id=key, financial_source=other).status_code, 409)
         self.search.assert_called_once_with("Which records?", issuer="CFPB", authority="regulation", live=True)
         self.model.invoke.assert_called_once()
+
+    def test_document_timeout_keeps_the_request_id_and_newer_approval(self):
+        key = str(uuid4())
+        self.search.side_effect = TimeoutError
+        first = self.send(request_id=key).json()
+        self.assertEqual(first["status"], "TIMEOUT")
+        session = memory.conversation(self.session)
+        proposal = session.pending = memory.Transfer("one", "two")
+        self.assertEqual(self.send(request_id=key, plain=True).text, first["message"])
+        self.assertEqual(self.search.call_count, 1)
+        self.assertIs(session.pending, proposal)
+        for other in ("historical_manual", None):
+            self.assertEqual(self.send(request_id=key, financial_source=other).status_code, 409)
+        self.search.side_effect = None
+        self.assertEqual(self.send(request_id=str(uuid4())).json()["status"], "SUCCESS")
+        self.assertIsNone(session.pending)
+
+    def test_deadline_while_worker_is_running_cannot_repeat_search(self):
+        key = str(uuid4())
+        started, release = Event(), Event()
+
+        def wait_for_release(*args, **kwargs):
+            started.set()
+            release.wait(3)
+            raise TimeoutError
+
+        self.search.side_effect = wait_for_release
+        try:
+            with patch.object(routes, "TURN_TIMEOUT_SECONDS", 0.15):
+                self.assertEqual(self.send(request_id=key).json()["status"], "TIMEOUT")
+            self.assertTrue(started.is_set())
+            self.search.side_effect = None
+            replay = self.send(request_id=key).json()
+            self.assertEqual(replay["status"], "TIMEOUT")
+            self.assertEqual(replay["metadata"]["tool_calls"], 0)
+            self.search.assert_called_once()
+        finally:
+            release.set()
+
+    def test_cfpb_numeric_paragraphs_in_document_order(self):
+        self.search.return_value = {"candidates": [hit(anchor="a-14"), hit(anchor="a-9")]}
+        self.model.invoke.return_value = AIMessage(content='{"parts":[["E1","E2"]]}')
+        refs = self.send().json()["data"]["citations"]
+        self.assertEqual([ref["anchor"] for ref in refs], ["a-9", "a-14"])
 
     def test_history_and_approval_isolation_even_for_yes(self):
         session = memory.conversation(self.session)

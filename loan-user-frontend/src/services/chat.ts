@@ -1,4 +1,4 @@
-import { financialLabels, readFinancial, type FinancialEvidence } from './financial';
+import { financialLabels, readFinancial, type FinancialEvidence, type FinancialSource } from './financial';
 
 export interface PolicyCitation {
   reference: number;
@@ -68,14 +68,16 @@ export function readCitations(value: unknown): PolicyCitation[] | undefined {
   return citations;
 }
 
-export function chatReply(payload: unknown): ChatMessage {
+export function chatReply(payload: unknown, source?: FinancialSource): ChatMessage {
   if (!isRecord(payload) || typeof payload.message !== 'string' || !payload.message.trim()) {
     throw new Error('Missing chatbot message');
   }
   const text = payload.message.trim();
-  if (payload.tool_used === 'search_financial_documents' && payload.status === 'SUCCESS') {
+  if (payload.status === 'SUCCESS' && (source || payload.tool_used === 'search_financial_documents')) {
     const financial = readFinancial(payload.data);
-    if (!financial) return { sender: 'bot', text: 'Could not verify the financial citations.' };
+    if (payload.tool_used !== 'search_financial_documents' || !financial || financial.source !== source) {
+      return { sender: 'bot', text: 'Could not verify the financial citations.' };
+    }
     const label = financialLabels[financial.source] + ' · ' + financial.citations[0].edition + ' edition';
     return { sender: 'bot', text: label, financial };
   }

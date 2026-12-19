@@ -12,9 +12,10 @@ from src.config import settings
 from src.rag.strategy import SearchStrategy
 from src.config.settings import LLM_MODEL, LLM_PROVIDER, PROMPT_VERSION, TURN_TIMEOUT_SECONDS
 from src.core import backend_client as backend, financial_chat
-from src.core.models import FinancialSource
+from src.core.models import (
+    ChatResponse, ChatStatus, FinancialSource, PolicySearchOptions, RequestMetrics, StructuredChatResponse, UserInput,
+)
 from src.rag.mistral_embeddings import MAX_INPUT_BYTES
-from src.core.models import ChatResponse, ChatStatus, PolicySearchOptions, RequestMetrics, StructuredChatResponse, UserInput
 from src.core.token_usage import measure_tool, track_usage
 from src.core.context import ContextLimitExceeded
 from src.core.memory import (
@@ -156,6 +157,12 @@ def _notice(fingerprint: bytes, message: str, status: ChatStatus) -> Reply:
     return Reply(fingerprint, message, ChatResponse(message=message, status=status))
 
 
+def _timeout(fingerprint: bytes, scope: FinancialSource | None) -> Reply:
+    message = ("Document search timed out. Send a new question to search again."
+               if scope else "The request timed out. Please try again.")
+    return _notice(fingerprint, message, "TIMEOUT")
+
+
 async def _process(user_input: UserInput) -> Reply:
     text = user_input.text.strip()
     if not text:
@@ -189,7 +196,7 @@ async def _process(user_input: UserInput) -> Reply:
     except TimeoutError:
         if limit.write_started:
             return _notice(fingerprint, UNCERTAIN, "UNCERTAIN")
-        return _notice(fingerprint, "The request timed out. Please try again.", "TIMEOUT")
+        return _timeout(fingerprint, scope)
     finally:
         # A cancelled coroutine cannot stop a synchronous worker already running.
         limit.closed = True
@@ -213,11 +220,15 @@ async def _process_turn(user_input: UserInput, text: str, chat: Conversation, fi
         operation_id = uuid5(NAMESPACE_URL, f"loan-chat/{user_input.session_id}/{key}")
         try:
             reply = await _answer(user_input, text, chat, operation_id, fingerprint)
-        except (Exception, asyncio.CancelledError):
+        except (Exception, asyncio.CancelledError) as exc:
             # An interrupted write may still commit on the worker thread.
             limit = backend.deadline.get()
             if limit and limit.write_started:
                 chat.record(key, _notice(fingerprint, UNCERTAIN, "UNCERTAIN"))
+            elif user_input.financial_source and isinstance(exc, (TimeoutError, asyncio.CancelledError)):
+                # A billable worker may outlive this request. Reserve the accepted
+                # ID before releasing the lock, never while waiting for the lock.
+                chat.record(key, _timeout(fingerprint, user_input.financial_source))
             raise
         chat.record(key, reply)
         return reply

@@ -1,6 +1,7 @@
 """Terminal, extractive search over reviewed public documents. No business tools."""
 
 import logging
+import re
 from typing import get_args
 
 from src.config import settings
@@ -35,7 +36,9 @@ def _citation(hit: dict, scope: FinancialSource) -> FinancialCitation:
 
 def _location(hit: dict) -> tuple:
     ref = hit["citation"]
-    return ref["source_id"], ref.get("page", 0), ref["anchor"], ref.get("start", 0)
+    # Compare numbered paragraphs numerically and preserve parent-before-child order.
+    anchor = tuple(int(part) if part.isdigit() else part for part in re.split(r"(\d+)", ref["anchor"]))
+    return ref["source_id"], ref.get("page", 0), anchor, ref.get("start", 0)
 
 
 def _extract(question: str, scope: FinancialSource) -> ChatResponse:

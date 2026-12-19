@@ -11,6 +11,7 @@ export function isFinancialSource(value: unknown): value is FinancialSource {
 }
 
 interface Extract {
+  document_id: string;
   title: string;
   edition: string;
   anchor: string;
@@ -21,6 +22,7 @@ interface Extract {
 
 export interface FinancialEvidence {
   source: FinancialSource;
+  historical: boolean;
   retrieved: number;
   citations: Extract[];
 }
@@ -30,23 +32,31 @@ const archive = 'https://web.archive.org/web/20220707225024id_/https://www.benef
 
 export function readFinancial(value: unknown): FinancialEvidence | undefined {
   if (!value || typeof value !== 'object') return;
-  const { source, retrieved, citations } = value as Record<string, unknown>;
-  if (!isFinancialSource(source) || !Array.isArray(citations) || !citations.length ||
+  const { source, historical, retrieved, citations } = value as Record<string, unknown>;
+  if (!isFinancialSource(source) || historical !== (source === 'historical_manual') ||
+      !Array.isArray(citations) || !citations.length ||
       typeof retrieved !== 'number' || !Number.isInteger(retrieved) ||
       retrieved < citations.length || retrieved > 5) return;
   const result: Extract[] = [];
   for (const row of citations) {
     if (!row || typeof row !== 'object') return;
-    const { title, edition, anchor, page, quote, url } = row;
+    const { document_id, title, edition, anchor, page, quote, url } = row;
     if (typeof title !== 'string' || !title.trim() || typeof edition !== 'string' ||
         !/^\d{4}-\d{2}-\d{2}$/.test(edition) || typeof anchor !== 'string' ||
         !/^[a-zA-Z0-9.-]+$/.test(anchor) || typeof quote !== 'string' || !quote.trim() ||
         quote.length > 4096 || typeof url !== 'string') return;
-    if (source === 'historical_manual') {
-      if (!Number.isSafeInteger(page) || page < 1 || url !== archive + '#page=' + page) return;
-    } else if (page !== null || !/^https:\/\/www\.consumerfinance\.gov\/rules-policy\/regulations\/1024\/(30|31|40)\/#[a-zA-Z0-9-]+$/.test(url)
-        || !url.endsWith('#' + anchor)) return;
-    result.push({ title, edition, anchor, page, quote, url });
+    if (result.length && result[0].edition !== edition) return;
+    if (historical) {
+      if (document_id !== 'VA-26-3' || !Number.isSafeInteger(page) || page < 1 ||
+          url !== archive + '#page=' + page) return;
+    } else {
+      const section = typeof document_id === 'string' && /^CFPB-1024\.(30|31|40)$/.exec(document_id);
+      if (!section || page !== null || !/^[a-zA-Z0-9-]+$/.test(anchor) ||
+          anchor.includes('-Interp-') !== (source === 'official_interpretation') ||
+          (source === 'official_interpretation' && !anchor.startsWith(section[1] + '-')) ||
+          url !== 'https://www.consumerfinance.gov/rules-policy/regulations/1024/' + section[1] + '/#' + anchor) return;
+    }
+    result.push({ document_id, title, edition, anchor, page, quote, url });
   }
-  return { source, retrieved, citations: result };
+  return { source, historical, retrieved, citations: result };
 }

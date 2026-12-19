@@ -4,7 +4,7 @@ Status as of 2026-12-19. **Adopted** describes current practice or an agreed dir
 
 ## D50 · Search public financial references in chat
 
-2026-12-19 · Adopted for local use. Enable document search separately from training policies. Bind the selected authority to the request ID, bypass the agent and consume pending approvals. Share the evaluator's evidence check without loading its examples or scoring keys. Return passages from the reviewed editions with their locations. Keep the optional MiniLM comparison in evaluation.
+2026-12-19 · Adopted for local use. Enable document search separately from training policies. Bind the selected authority to the request ID, bypass the agent and consume pending approvals. Share the evaluator's evidence check without loading its examples or scoring keys. Return passages from the reviewed editions with their locations. Keep the optional MiniLM comparison in evaluation. Preserve document mode across reloads. A timed-out lookup can still incur a charge, so bind its outcome to the accepted request ID while the conversation cache survives.
 
 ## D49 · Share the browser suite across Mac and Windows
 

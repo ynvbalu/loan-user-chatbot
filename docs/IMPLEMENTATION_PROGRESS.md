@@ -1,5 +1,11 @@
 # Implementation progress
 
+## 2026-12-19 · PR #57 review fixes
+
+Before the fixes, three API regressions and three focused Chrome scenarios failed. An expired document lookup could run twice or consume a newer approval. Reloading restored the conversation in loan mode. The widget accepted a different CFPB authority, and numeric paragraphs could display out of order. The service now records interrupted searches under the session lock and sorts numbered clauses numerically. Chat restores the saved source, blocks submission if unavailable, separates unsent drafts and checks citation metadata against the submitted source.
+
+**Verification on macOS.** All 502 Python tests and 36 Chrome scenarios passed under each simulated provider. All nine Spring tests, frontend lint, TypeScript and Vite build passed. Vite reported a bundle size warning. All 14 contact probes and the three offline financial previews passed. All 73 reviewed passages passed a local round trip through the API citation formatter, frontend validator and saved-message reader. No new paid calls or live loan tests during review. The earlier two live searches are recorded below. Windows remains unverified.
+
 ## 2026-12-19 · W2.10.5.1C financial search in the existing chatbot
 
 The [source selector](../loan-user-agentic-python-service/README.md#financial-document-chat) uses the existing FastAPI chat formats and React widget. The standalone evaluation and chat share the same v4 classifier, lead-in recovery and contact checks. Source changes with the same request ID are rejected. Document turns consume pending approvals and bypass business tools and history. The UI validates source links and labels archived VA material.

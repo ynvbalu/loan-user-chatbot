@@ -1,6 +1,6 @@
 # Cohort roadmap
 
-**Financial document chat · W2.10.5.1C.** The shared chatbot supports opt-in, source-specific searches. Require verified citations, an archive warning, and abstention without loan reads or writes. Check the [plan](WEEK2_IMPLEMENTATION_PLAN.md#w21051c--read-only-financial-chat) against the API and browser.
+**Financial document chat · W2.10.5.1C.** The shared chatbot supports opt-in, source-specific searches. Require verified citations, an archive warning, and abstention without loan reads or writes. Check the [plan](WEEK2_IMPLEMENTATION_PLAN.md#w21051c--read-only-financial-chat) against the API and browser. Exercise timeout replay, restoring a source after refresh, conflicting source labels and numeric paragraph order.
 
 **W2.10.3 rewrite v2.** Keep v1 for comparison. Put the question after the catalog and distinguish missing topics from missing evidence. Check all 14 decisions before ranking. Require clarification only for F04, keep for F05, and a relevant expansion for at least one short workload probe. Compare top-five section ranks with rewriting off. Keep routing, filters and defaults unchanged. [V2 results](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) passed the clarification check but missed the target heading twice.
 

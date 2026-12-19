@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-19 · What should happen after a document search is interrupted?
+
+Restoring the messages alone can silently switch the conversation back to loan operations. Keep the source selection visible and pause submissions when the source is unavailable. Cache an interrupted search result because the worker may still be running. Let a new submission start a fresh search.
+
 ## 2026-12-19 · How should chat distinguish public guidance from operations?
 
 Automatic intent detection could route a question about a transfer into a loan operation. An explicit source choice in the shared widget keeps the boundary visible. Extracts let users verify scope and wording. Generating individualized answers would require additional evaluation.
