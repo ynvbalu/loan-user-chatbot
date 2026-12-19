@@ -2,6 +2,10 @@
 
 Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D49 · Share the browser suite across Mac and Windows
+
+2026-12-19 · Adopted. The Windows keyboard sequence left the dropdown unchanged on macOS. Use native type-ahead in Chrome on Mac and keep the existing Windows keys. Select the service virtual environment and Maven command by platform. Both paths use the same assertions, synthetic data and isolated ports. The Windows startup scripts remain Windows-only.
+
 ## D48 · Isolate historical benchmarks
 
 2026-12-19 · Adopted. Keep the original policy experiment logic available for inspection. Block imports and in-place execution before the scripts change settings or write reports. Ignore local experiment data in the archive. This preserves the historical comparison without adding another supported evaluator.

@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-19 · Can the browser checks run unchanged across operating systems?
+
+A copied Mac suite would drift from the Windows assertions. [D49](DECISION_LOG.md#d49--share-the-browser-suite-across-mac-and-windows) keeps one suite and varies only command paths, browser defaults and native select keys. Recheck the keys when changing the dropdown or browser.
+
 ## 2026-12-19 · How should we preserve one-off benchmarks?
 
 The historical scripts change global settings and expect private files beside the source. [D48](DECISION_LOG.md#d48--isolate-historical-benchmarks) preserves their logic behind an archive guard. Any future reproduction needs a separate review of inputs, model access and output handling.

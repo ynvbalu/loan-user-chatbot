@@ -96,6 +96,8 @@ The [chat service](loan-user-agentic-python-service/README.md#duplicate-requests
 
 ## Running the project
 
+Moving from Windows to macOS? Follow the [MacBook restore and startup guide](MACBOOK_SETUP.md).
+
 The [Python chatbot](loan-user-agentic-python-service/README.md) exposes the LangChain agent through FastAPI. The [React dashboard](loan-user-frontend/README.md) provides the chat window, and the [Spring Boot API](loan-user-backend-service/README.md) stores users and loans in H2.
 
 [Chatbot health](http://localhost:8000/health) / [Dashboard](http://localhost:3001/) / [Backend user count](http://localhost:8080/api/users/count)

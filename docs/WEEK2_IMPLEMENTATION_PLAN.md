@@ -81,6 +81,8 @@ For **“Can Alex's loans go to Linda under the policy?”**, select policy sear
 
 ## Implementation sequence
 
+**Mac setup review.** Verify the current checkout, ignored restore destinations and both financial datasets. Select the platform's virtual environment, Maven command and browser for scripted tests. Retain isolated ports, disposable data and identical dropdown assertions on both platforms.
+
 **W2.10.6 · Archive review.** Preserve the four benchmark scripts without run inputs, outputs or credentials. Block imports and execution in the tracked archive before settings, provider clients or report writers run. Check source integrity and the offline test suite.
 
 **W2.10.5.1C · PR #53 review.** Resolve each recipient in a shared list and in separate clauses. Test both valid and missing contacts. Prevent a numeric email address, fax line or account ID from satisfying a phone request. Verify the original 14 review cases, positive controls and removal of one recipient by local review.

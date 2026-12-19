@@ -38,12 +38,27 @@ class ProviderTest(unittest.TestCase):
             self.assertEqual(count("東京"), 6)
             tokenizer.assert_not_called()
 
-    def test_launcher_uses_only_the_selected_key(self):
+    def load_launcher(self):
         path = Path(__file__).resolve().parents[2] / "launch.py"
         spec = importlib.util.spec_from_file_location("launch", path)
         launcher = importlib.util.module_from_spec(spec)
         with patch("sys.path", list(sys.path)):
             spec.loader.exec_module(launcher)
+        return launcher
+
+    def test_backend_command_uses_platform_maven_and_loopback(self):
+        launcher = self.load_launcher()
+        for platform, executable in (("darwin", "mvn"), ("win32", "mvn.cmd")):
+            with self.subTest(platform=platform), patch.object(sys, "platform", platform), \
+                    patch.object(launcher.shutil, "which", return_value=executable) as which:
+                folder, args = launcher.command("Backend", {"JAVA_HOME": "jdk-21"})
+                which.assert_called_once_with(executable)
+                self.assertEqual(folder, launcher.BACK)
+                self.assertEqual(args, [executable, "spring-boot:run",
+                                        "-Dspring-boot.run.arguments=--server.address=127.0.0.1"])
+
+    def test_launcher_uses_only_the_selected_key(self):
+        launcher = self.load_launcher()
         with (
             patch.dict(os.environ, {"OPENAI_API_KEY": "openai-test"}, clear=True),
             patch("dotenv.dotenv_values", return_value={"LLM_PROVIDER": "mistral"}),

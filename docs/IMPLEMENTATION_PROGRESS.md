@@ -1,5 +1,11 @@
 # Implementation progress
 
+## 2026-12-19 · MacBook restore and browser verification
+
+Updated the [Mac guide](../MACBOOK_SETUP.md) for the merged checks. All 14 zsh blocks parsed. A synthetic archive restored with restricted permissions and refused an existing destination, a symbolic link and missing ignore rules. The restore test simulated the Git command. Separately verified that this checkout ignores all three paths. The policy preview found 157 eligible passages. The independent and holdout financial previews verified 16 and 23 locations.
+
+The original Windows keyboard sequence had failed one Mac scenario. The checked-in [browser suite](TESTING.md) now passes 31/31 in Chrome under each simulated provider on macOS without a temporary test copy. All 492 Python tests passed per provider, including the platform command check and 62 financial tests. Nine Spring tests, frontend lint and build passed during integration. Vite reported a bundle size warning. No fresh machine installation, real credential restore, Windows run, optional MiniLM download or live provider call. Verify the Windows path on its native platform.
+
 ## 2026-12-19 · Policy benchmark archive review
 
 The [December 15 archive](../loan-user-agentic-python-service/archive/policy-benchmark-20261215/README.md) preserves four scripts. Verified their original logic against `e70c9d1` and checked exclusion of nine example input and output names. All eight import and execution checks stopped at the guard. The 491 Python tests passed on macOS under each simulated provider. The financial previews and 14 guard examples passed. No historical experiment, provider request, Windows or UI run for this archive-only change. Private inputs and generated reports remain outside the repository.

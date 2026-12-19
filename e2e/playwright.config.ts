@@ -11,10 +11,14 @@ const host = 'http://127.0.0.1';
 const baseURL = host + ':13001';
 const backend = host + ':18080';
 const chatbot = host + ':18000';
+const mac = process.platform === 'darwin';
+const python = mac
+  ? '../loan-user-agentic-python-service/.venv/bin/python'
+  : '..\\loan-user-agentic-python-service\\.venv\\Scripts\\python.exe';
 
 function service(name: string, url: string) {
   return {
-    command: '..\\loan-user-agentic-python-service\\.venv\\Scripts\\python.exe -B serve.py ' + name,
+    command: python + ' -B serve.py ' + name,
     url,
     reuseExistingServer: false,
     timeout: 180_000,
@@ -36,7 +40,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL,
-    channel: process.env.E2E_BROWSER || 'msedge',
+    channel: process.env.E2E_BROWSER || (mac ? 'chrome' : 'msedge'),
     trace: live ? 'off' : 'retain-on-failure',
     screenshot: live ? 'off' : 'only-on-failure',
   },
