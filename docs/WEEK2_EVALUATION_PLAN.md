@@ -854,6 +854,14 @@ The negative-case acceptance criterion failed. Before chat integration, check wh
 
 ## Financial evidence safeguards
 
+### Contact regression checks
+
+Force a selection using synthetic passages, including the two probes from `bf997a0`. Test singular and plural phone and email requests. A service desk request must reject a reception number even when the desk is mentioned elsewhere. Require an explicit link between each requested recipient and its value in selected body text. Repeat the checks after local review, and preserve unqualified lookups and availability questions. Score these separately from the historical live runs.
+
+The [offline tests](../loan-user-agentic-python-service/tests/test_financial_guards.py) pair I11–I14 with matching and unrelated contacts. Read each recipient's contact list separately. A new recipient or sentence ends the list. Require at least one matching value per requested type for each named party. Dropping one party's evidence during review must cause abstention. A phone lookup must reject fax and account labels and numeric email addresses. These checks cannot establish that a directory is complete or resolve aliases. See [D47](DECISION_LOG.md#d47--require-contact-values-under-the-requested-recipient).
+
+### Original checks
+
 2026-12-17 · W2.10.5.1C · [Decision D45](DECISION_LOG.md#d45--check-financial-evidence-before-and-after-local-review)
 
 Use the same 15 questions, unchanged citation key, v4 prompt and five verified candidates. Apply both checks after validating the model's labels and again after MiniLM removes passages.
@@ -896,7 +904,7 @@ One live run on 2026-12-17 used [I01–I15](../loan-user-agentic-python-service/
 
 All 16 required locations were retrieved. MiniLM scored four cases and changed zero selections. The two arms shared 383 embedding tokens and 21,518 input and 171 output chat tokens. This sample alone cannot establish a consistent ranking advantage. Retain the previous results and use this set for regression from now on.
 
-**Separate guard tests failed 2/2.** When forced to accept a candidate for a plural phone number request, the guard allowed text with no number. When asked for the service desk, it allowed a number belonging only to reception. Both should abstain. These are documented expected failures in [the offline tests](../loan-user-agentic-python-service/tests/test_financial_guards.py). Live abstentions do not show which component rejected the request. Resolve both gaps before financial chat and include positive controls with correctly attributed values.
+**Separate guard tests failed 2/2.** When forced to accept a candidate for a plural phone number request, the guard allowed text with no number. When asked for the service desk, it allowed a number belonging only to reception. PR #53 turned these examples into passing [offline tests](../loan-user-agentic-python-service/tests/test_financial_guards.py) and added positive controls. The recorded live results above predate that fix.
 
 ## Reassignment recommendation checks
 

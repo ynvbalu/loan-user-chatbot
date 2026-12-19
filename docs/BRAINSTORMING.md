@@ -1,5 +1,15 @@
 # Brainstorming and open questions
 
+## 2026-12-19 · How should we preserve one-off benchmarks?
+
+The historical scripts change global settings and expect private files beside the source. [D48](DECISION_LOG.md#d48--isolate-historical-benchmarks) preserves their logic behind an archive guard. Any future reproduction needs a separate review of inputs, model access and output handling.
+
+## 2026-12-19 · Which contact belongs to the requested recipient?
+
+Searching for a name and a number anywhere in one passage can confuse adjacent directory entries. [D47](DECISION_LOG.md#d47--require-contact-values-under-the-requested-recipient) uses a direct label and stops at an intervening recipient. How often do valid sources use aliases or put a name after its contact details?
+
+PR #53 exposed a second ambiguity. Falling back to any number when a named lookup uses unfamiliar wording can give the wrong party's contact. Prefer abstention in that case. Can a future source-specific directory resolve aliases without weakening attribution?
+
 ## 2026-12-17 · Can a correct abstention mask a weak guard?
 
 Yes. The model may decline before the guard runs. [D46](DECISION_LOG.md#d46--separate-financial-selection-quality-from-guard-behavior) pairs live questions with controlled offline errors. How should the evaluator verify which person or office a value belongs to when several appear in one excerpt?

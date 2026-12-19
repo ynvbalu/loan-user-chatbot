@@ -20,11 +20,32 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(sum(bool(c.required) for c in cases), 10)
         with patch.object(comparison, "search_snapshot", return_value=({}, {})), \
                 patch.object(comparison.validation, "preflight") as check, \
+                patch.object(comparison.minilm, "load_scorer") as scorer, \
                 patch.object(comparison.chat, "client") as client:
             report = comparison.run(independent=True)
+            self.assertEqual(report["dataset"], "independent")
             self.assertEqual(report["required_locations"], 16)
             check.assert_called_once_with({}, cases)
             client.assert_not_called()
+            scorer.assert_not_called()
+
+    def test_selected_dataset_drives_every_comparison(self):
+        from src.config import settings
+
+        for independent, cases in ((True, comparison.INDEPENDENT), (False, comparison.HOLDOUT)):
+            with self.subTest(independent=independent), \
+                    patch.object(settings, "LLM_PROVIDER", comparison.Provider.MISTRAL), \
+                    patch.object(comparison, "search_snapshot", return_value=({}, {})), \
+                    patch.object(comparison.validation, "preflight"), \
+                    patch.object(comparison.minilm, "load_scorer"), \
+                    patch.object(comparison.chat, "client", return_value=(Mock(), Mock())), \
+                    patch.object(comparison, "compare", side_effect=lambda case, *_: case.id) as compare, \
+                    patch.object(comparison, "summarize") as summarize:
+                emitted = []
+                comparison.run(live=True, independent=independent, emit=emitted.append)
+                self.assertEqual(emitted, [case.id for case in cases])
+                self.assertEqual([call.args[0] for call in compare.call_args_list], list(cases))
+                summarize.assert_called_once_with(emitted)
 
     def test_holdout_is_distinct_and_preview_skips_providers(self):
         questions = {c.question.casefold() for c in comparison.HOLDOUT}
@@ -34,7 +55,9 @@ class ComparisonTests(unittest.TestCase):
         with patch.object(comparison, "search_snapshot", return_value=({}, {})), \
                 patch.object(comparison.validation, "preflight") as check, \
                 patch.object(comparison.chat, "client") as client:
-            self.assertEqual(comparison.run()["required_locations"], 23)
+            report = comparison.run()
+            self.assertEqual(report["dataset"], "holdout")
+            self.assertEqual(report["required_locations"], 23)
             check.assert_called_once_with({}, comparison.HOLDOUT)
             client.assert_not_called()
 

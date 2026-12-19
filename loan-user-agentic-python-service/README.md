@@ -1,8 +1,10 @@
 # Loan chatbot service
 
-Run `.\.venv\Scripts\python.exe -B -m evaluation.compare_financial --independent` for the [independent financial preview](../docs/WEEK2_EVALUATION_PLAN.md#independent-financial-validation). It verifies 15 cases and 16 expected locations locally. Omitting `--independent` keeps the historical set. Adding `--live` requires separate approval. The two synthetic guard probes run offline in `test_financial_guards.py` and are excluded from the live score.
+Both financial evaluation commands apply [evidence safeguards](../docs/WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards). In paired output, `decision` includes local checks before MiniLM and `reviewed_decision` includes the final recheck. Singular and plural requests require the right contact type for each named recipient in selected text. A reception number alone cannot support a lookup for both reception and the service desk. Fax lines, account IDs and numeric emails cannot supply a missing telephone number.
 
-Both financial evaluation commands apply [evidence safeguards](../docs/WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards). In paired output, `decision` includes local checks before MiniLM and `reviewed_decision` includes the final recheck. Run `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_financial_guards.py` for synthetic examples.
+From this directory, run the offline guard tests with `.venv/bin/python -B -m unittest discover -s tests -p test_financial_guards.py` on macOS or `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_financial_guards.py` on Windows.
+
+Run `.venv/bin/python -B -m evaluation.compare_financial --independent` on macOS or `.\.venv\Scripts\python.exe -B -m evaluation.compare_financial --independent` on Windows for the [independent financial preview](../docs/WEEK2_EVALUATION_PLAN.md#independent-financial-validation). It verifies 15 cases and 16 expected locations locally. Omitting `--independent` keeps the historical set. Adding `--live` requires separate approval. The two synthetic guard probes run offline in `test_financial_guards.py` and are excluded from the live score.
 
 Preview the [15-question financial comparison](../docs/WEEK2_EVALUATION_PLAN.md#independent-financial-comparison) with `.\.venv\Scripts\python.exe -B -m evaluation.compare_financial`. It checks the local citation key offline. Live comparisons require separate approval and the cached MiniLM runtime.
 

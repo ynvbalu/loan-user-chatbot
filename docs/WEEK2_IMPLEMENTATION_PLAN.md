@@ -81,6 +81,12 @@ For **“Can Alex's loans go to Linda under the policy?”**, select policy sear
 
 ## Implementation sequence
 
+**W2.10.6 · Archive review.** Preserve the four benchmark scripts without run inputs, outputs or credentials. Block imports and execution in the tracked archive before settings, provider clients or report writers run. Check source integrity and the offline test suite.
+
+**W2.10.5.1C · PR #53 review.** Resolve each recipient in a shared list and in separate clauses. Test both valid and missing contacts. Prevent a numeric email address, fax line or account ID from satisfying a phone request. Verify the original 14 review cases, positive controls and removal of one recipient by local review.
+
+**W2.10.5.1C · Contact evidence follow-up (2026-12-19).** [Offline checks passed on macOS](IMPLEMENTATION_PROGRESS.md#2026-12-19--w21051c-contact-evidence-fixes). Force selection of missing phone numbers, missing email addresses and a different recipient's contact. Require abstention even when an unrelated contact appears alongside the target. Verify matching contacts, mixed requests and loss of evidence after review. Keep the existing prompts, retrieval, reference answers and chat behavior unchanged.
+
 Each row is independently reviewable. Python paths are relative to `loan-user-agentic-python-service/`. Names below are proposed locations. Keep the current startup path usable without an index, new hosted account or extra provider key.
 
 | Step | Files or components | Acceptance evidence |
@@ -126,7 +132,7 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.10.5.1C · Citation precision | [Local replay](WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) | V4 reached 13/15. Local replay removed both unrelated citations and preserved all 23 required locations. Check paraphrases and complementary evidence independently before chat. |
 | W2.10.5.1C · Live verification | [Paired results](WEEK2_EVALUATION_PLAN.md#live-clause-recovery-verification) | All 23 expected locations retrieved. Require the governing definition with dependent transfer categories (H03) and abstain when evidence lacks the requested contact detail (H11). Retain the H05 and H09 improvements. |
 | W2.10.5.1C · Evidence safeguards | [Acceptance checks](WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards) | Use source structure to restore unique governing clauses and reject missing or ambiguous dependencies. Require requested contact values in cited text. Preserve complete definitions, scope boundaries, existing abstentions and the five-passage limit. Verified offline and live. The guarded baseline passed 13/15 and MiniLM review passed 15/15. Next, check unseen wording independently. |
-| W2.10.5.1C · Independent validation | [Frozen comparison](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) | Test ten answerable cases and five unsupported requests with unchanged guards. Measure complete top five, exact selection, abstentions, lost citations and latency. Verify both review issues in isolation. Both arms passed 15/15. Next, address the two offline failures for plural requests and contact attribution before financial chat. |
+| W2.10.5.1C · Independent validation | [Frozen comparison](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) | Test ten answerable cases and five unsupported requests with unchanged guards. Measure complete top five, exact selection, abstentions, lost citations and latency. Verify both review issues in isolation. Both arms passed 15/15. Verify that the independent flag selects only I01–I15, the default still selects H01–H15 and the two PR #53 probes pass as normal tests. |
 | W2.10.5.2 · Planned | [View retrieval details](#w21052-view-retrieval-details) | Compare ranks before and after reranking and identify the passages cited in each reply. |
 | W2.10.5.3 · Planned | [Validate evidence and clarify ambiguity](#w21053-validate-evidence-and-clarify-ambiguity) | Distinguish a supported answer, missing user detail and missing policy evidence. |
 | W2.10.5.4 · Planned | [Preserve policy tables](#w21054-preserve-policy-tables) | Verify limits, units and exceptions through extraction, chunking and evidence selection. |

@@ -1,4 +1,11 @@
 from pathlib import Path
+
+# Keep this historical script inert in the tracked archive.
+if __name__ != "__main__":
+    raise ImportError("Archived benchmark scripts cannot be imported.")
+if not __debug__ or Path(__file__).resolve().parent.parts[-2:] != ("var", "policy-benchmark-20261215"):
+    raise SystemExit("Archived benchmark. See the archive README before use.")
+
 from hashlib import sha256
 from time import perf_counter
 import json,logging,sys,re,warnings
