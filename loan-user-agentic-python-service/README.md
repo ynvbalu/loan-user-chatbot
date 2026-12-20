@@ -1,10 +1,28 @@
 # Loan chatbot service
 
+## Financial comparison
+
+See the [Week 2 report](../docs/WEEK2_FINANCIAL_EVALUATION_REPORT.md) and [60 scored rows](../docs/WEEK2_FINANCIAL_RESULTS.csv). Run from this service directory with the service virtual environment active. The preview needs the reviewed financial snapshot, saved chunks and cached o200k_base tokenizer. It uses no network or credentials.
+
+```sh
+python -B -m evaluation.financial_experiment
+```
+
+For a paid run, use the [pinned MiniLM assets and optional CPU packages](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#evaluate-reranking-on-windows), set `LLM_PROVIDER=mistral` and configure `MISTRAL_API_KEY` locally. On macOS with the service environment active, the following runs the experiment with optional packages in a temporary uv environment.
+
+```sh
+uv run --no-project --active --with onnxruntime==1.23.2 --with tokenizers==0.22.1 python -B -m evaluation.financial_experiment --live
+```
+
+`--prepare` creates only the two local indexes and also incurs embedding costs. `--live` includes preparation if needed, 15 shared question embeddings and 60 separate answer checks. Results, query vectors and the two embedding checkpoints stay under ignored `var/financial-comparison/`. The evaluator never updates Qdrant. It resumes completed batches and rows with a matching protocol. After an interruption check usage before resuming, as a request may have been billed before its checkpoint was written. The current answers and shared query vectors are in `run-v8/` under that directory. To start another paid measurement, archive just that subdirectory first. The two verified index checkpoints can be reused.
+
+Recompute scores from the completed checkpoints offline with `python -B -m evaluation.financial_report`. This writes `scores.csv` and `summary.json` in the current `run-v8/` subdirectory. The CSV omits raw replies. Each live call uses a JSON schema restricted to that request’s eligible passage labels. E1 through E5 refer to the five sent passages in order. For a unique recurring assignment or linked contingency, passages outside the matched event stay visible as context. The CSV and verifier record which citations were eligible. The validator rejects malformed replies, requires explicit missing evidence groups, and prevents public sources from identifying current staff. The separate experiment folders preserve previous versions. The tagged cases and independent questions in the earlier comparisons remain separate.
+
 ## Financial document chat
 
 Use the existing chatbot with `LLM_PROVIDER=mistral` and `FINANCIAL_CHAT_ENABLED=true` in this service's ignored `.env`. Restart FastAPI. The default is off. The reviewed local financial snapshot, cached tokenizer, `MISTRAL_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY` and matching financial collection are required. Training policy flags and MiniLM are independent.
 
-Open the chatbot and choose **Chat source**. Select CFPB Regulation X, CFPB official interpretations or the archived VA manual. Ask a complete public question such as “Which records does § 1024.40(b)(2) cover?” Avoid personal and account data. Live searches can incur embedding and chat charges. Each turn uses just the question, verifies the ranked hits against the local snapshot and runs the v4 evidence check. Only selected excerpts and their locations are displayed. Incomplete evidence leads to abstention. The indexed editions are dated 2023-04-19 and 2017-06-09 respectively. Links to CFPB pages may show newer text. The VA manual is historical.
+Open the chatbot and choose **Chat source**. Select CFPB Regulation X, CFPB official interpretations or the archived VA manual. Ask a complete public question such as “Which records does § 1024.40(b)(2) cover?” Avoid personal and account data. Live searches can incur embedding and chat charges. Each turn uses just the question, verifies the ranked hits against the local snapshot and uses the [v6 evidence check](src/prompts/rag/v6/financial_check.txt) by default. Only a verified pair of consecutive procedure steps in separate passages uses the [v5 procedure check](src/prompts/rag/v5/financial_check.txt). Only selected excerpts and their locations are displayed. Incomplete evidence leads to abstention. The indexed editions are dated 2023-04-19 and 2017-06-09 respectively. Links to CFPB pages may show newer text. The VA manual is historical.
 
 The existing `POST /api/v1/process` and `/api/v1/process/structured` accept an optional `financial_source` of `regulation`, `official_interpretation` or `historical_manual`. See `GET /api/v1/financial/sources` for enabled choices. Omit `search_strategy` on financial turns and keep the question within 2,048 UTF-8 bytes. Source changes require a fresh request ID. Structured replies include citations, retrieval count and reported query embedding tokens. AI Metrics counts the search and evidence check, with costs for chat tokens only.
 
@@ -24,7 +42,7 @@ Run `.venv/bin/python -B -m evaluation.compare_financial --independent` on macOS
 
 Preview the [15-question financial comparison](../docs/WEEK2_EVALUATION_PLAN.md#independent-financial-comparison) with `.\.venv\Scripts\python.exe -B -m evaluation.compare_financial`. It checks the local citation key offline. Live comparisons require separate approval and the cached MiniLM runtime.
 
-The current [clause recovery and v4 evidence checks](../docs/WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) use the same 15 questions as regressions. Search returns the original dense rank and final rank for up to five verified passages. The optional local evaluation checks list entries and redundant standalone passages. Existing vectors remain compatible.
+The [financial comparison](../docs/WEEK2_FINANCIAL_EVALUATION_REPORT.md) and the historical [v4 checks](../docs/WEEK2_EVALUATION_PLAN.md#financial-clause-recovery) use the same 15 questions as regressions. Search returns the original dense rank and final rank for up to five verified passages. The optional local evaluation checks list entries and redundant standalone passages. Existing vectors remain compatible.
 
 For VA and CFPB sources, follow the [financial index guide](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#index-financial-references-on-windows) and [standalone financial search examples](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#search-financial-references-on-windows). The separate collection is isolated from training policies and loan operations.
 

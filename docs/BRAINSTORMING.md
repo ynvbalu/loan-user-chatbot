@@ -1,5 +1,17 @@
 # Brainstorming and open questions
 
+## 2026-12-19 · Financial evidence selection after retrieval
+
+All seven remaining errors had complete retrieval. More candidates cannot resolve a malformed selection. Limit provider output to the available passage labels, keep independent validation, and use the actual question wording to distinguish alternatives and procedural stages. Ambiguous matches must preserve the model's uncertainty.
+
+## 2026-12-19 · Why did a relevant passage disappear?
+
+Ranking alone can overlook an explicit paragraph or separate two adjacent procedure steps. Increasing the passage budget would also change the benchmark. Prefer retrieving the relevant structural context within five slots, then check that the selected evidence contains the requested reference and conditional action.
+
+## 2026-12-19 · Comparing financial passages
+
+Fixed windows can cover two VA facts under one new start offset. Scoring starting offsets would penalize a correct answer. Use source intervals and score the union of selected quotes. Local cosine ranking avoids creating or replacing remote collections. A broader evaluation would need more long, boundary-sensitive questions.
+
 ## 2026-12-19 · What should happen after a document search is interrupted?
 
 Restoring the messages alone can silently switch the conversation back to loan operations. Keep the source selection visible and pause submissions when the source is unavailable. Cache an interrupted search result because the worker may still be running. Let a new submission start a fresh search.

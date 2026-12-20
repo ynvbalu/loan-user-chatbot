@@ -9,10 +9,10 @@ from src.config.provider import Provider
 from src.core.models import ChatResponse, FinancialCitation, FinancialData, FinancialSource
 from src.core.token_usage import measure_tool
 from src.rag import chat, financial_evidence, financial_search
-from src.rag.financial_evidence import VERSION as PROMPT_VERSION
 
 logger = logging.getLogger(__name__)
 TOOL = "search_financial_documents"
+PROMPT_VERSION = f"{financial_evidence.VERSION}-steps-{financial_evidence.PROCEDURE_VERSION}"
 
 
 def sources() -> tuple[FinancialSource, ...]:
@@ -42,13 +42,18 @@ def _location(hit: dict) -> tuple:
 
 
 def _extract(question: str, scope: FinancialSource) -> ChatResponse:
-    historical = scope == "historical_manual"
     model, budget = chat.client()
     with measure_tool():
-        report = financial_search.run(question, issuer="VA" if historical else "CFPB",
+        report = financial_search.run(question, issuer="VA" if scope == "historical_manual" else "CFPB",
                                       authority=scope, live=True)
     hits = report["candidates"]
     decision, chosen = financial_evidence.classify(question, hits, model, budget)
+    return format_selection(scope, hits, decision, chosen, report.get("prompt_tokens"))
+
+
+def format_selection(scope, hits, decision, chosen, embedding_tokens) -> ChatResponse:
+    """Render the same verified extracts for service requests and offline scoring."""
+    historical = scope == "historical_manual"
     if decision in ("abstain", "empty_scope"):
         return ChatResponse(tool_used=TOOL, status="MESSAGE", message=(
             "The selected documents do not support every part of this question. "
@@ -58,7 +63,7 @@ def _extract(question: str, scope: FinancialSource) -> ChatResponse:
         raise ValueError("Unverified selection")
     ordered = sorted((hits[i] for i in chosen), key=_location)
     data = FinancialData(source=scope, historical=historical, retrieved=len(hits),
-                         embedding_tokens=report.get("prompt_tokens"),
+                         embedding_tokens=embedding_tokens,
                          citations=[_citation(hit, scope) for hit in ordered])
     label = {"regulation": "CFPB Regulation X", "official_interpretation": "CFPB official interpretations",
              "historical_manual": "Archived VA manual · Historical reference only"}[scope]

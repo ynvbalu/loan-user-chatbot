@@ -1,5 +1,23 @@
 # Week 2 implementation plan
 
+## W2.10.5.1C · Financial comparison
+
+**Completed on macOS.** The [latest live comparison](WEEK2_FINANCIAL_EVALUATION_REPORT.md) passed 60/60 with all seven prior failures resolved. Further evaluation should use unseen questions. Windows verification remains open.
+
+**Manual event selection.** Test that reordered candidates retain their original labels, ambiguous matches do not narrow the choices, background cannot be cited and an empty group still vetoes support. Run the resulting end-to-end evaluator once across all four modes.
+
+**Run 6 follow-up.** Reject live staffing lookups from static manuals and trim unrequested cross-references outside a named exemption list. Verify all five observed misses on saved selections, then measure the revised validator in a separate, complete live run.
+
+**Selection reliability.** Recheck the [seven earlier failures](WEEK2_FINANCIAL_PREVIOUS.md#seven-remaining-failures) without changing corpus, question wording, retrieval or scoring. Test response constraints, alternative-specific evidence, single-event assignment queries and ambiguous cases. Record one fresh 60-row run and every transition.
+
+**Procedure follow-up.** When both numbered instructions are retrieved, expose their order to the selector. Check the link stays within the validated evidence, a missing part still blocks an answer and all 60 scores are recorded with the final prompt.
+
+**Follow-up.** Preserve the [first run](WEEK2_FINANCIAL_EVALUATION_BASELINE.md). Check exact paragraph recovery for H02, definition references for H05 and consecutive procedure steps for H06. Verify unsupported and mixed requests still fail closed. Rerun the 60 comparisons with fresh live queries and decisions and compare all paired outcomes before recommending a change.
+
+**Initial run on macOS.** The [first 60 scenarios](WEEK2_FINANCIAL_EVALUATION_BASELINE.md) used live Mistral calls. H02, H05 and H06 prompted the first round of retrieval and evidence improvements. The historical H03 and H11 blockers below were resolved before PR #57.
+
+Build a standalone Python evaluator using the reviewed public sources. Verify complete text coverage, stable evidence spans, shared candidate pools, ranking before v4 selection, abstention checks and offline tests. Record all 60 outcomes, token estimates and timings. Keep the existing chat index and defaults intact. The [protocol](WEEK2_EVALUATION_PLAN.md#financial-chunking-and-reranking) is separate from W2.10.6.
+
 ## W2.10.5.1C · Read-only financial chat
 
 **PR #57 review.** Reproduce a retry after a provider timeout, a reload with a previously selected source, a response with mismatched source metadata, and paragraphs 9 and 14 returned together. Require one lookup per accepted request ID, an explicit source switch if a saved source becomes unavailable, consistent citations, and document order for numeric clauses.

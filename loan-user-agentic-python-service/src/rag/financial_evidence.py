@@ -7,10 +7,31 @@ from src.core.prompt_loader import load_financial_check
 from src.core.turn_deadline import remaining
 from src.rag import chat
 from src.rag.financial import CATALOG
-from src.rag.financial_clauses import parent_links
+from src.rag.financial_clauses import alternatives, assignment_event, parent_links, procedure_pair
 from src.rag.financial_guards import guard
 
-VERSION = "v4"
+VERSION = "v6"
+PROCEDURE_VERSION = "v5"
+FOCUS_NOTE = ("\nOnly the listed labels can support the answer. Other passages marked context_only "
+              "show surrounding text. Verify every requested fact in the eligible passages. "
+              "Return an empty group for any fact they do not establish.")
+
+
+def selection_format(labels):
+    """Constrain the provider to the current shortlist. Still validate every reply locally."""
+    group = {"type": "array", "items": {"type": "string", "enum": list(labels)}}
+    schema = {"type": "object", "additionalProperties": False, "required": ["parts"],
+              "properties": {"parts": {"type": "array", "minItems": 1, "items": group}}}
+    return {"type": "json_schema", "json_schema": {"name": "financial_evidence",
+                                                    "strict": True, "schema": schema}}
+
+
+def eligible_labels(hits, direct, steps):
+    """Keep the original labels when a manual event has a unique source match."""
+    focus = set(steps)
+    if direct is not None:
+        focus.add(direct)
+    return [f"E{i + 1}" for i in range(len(hits)) if not focus or i in focus]
 
 
 def _unique(pairs):
@@ -53,30 +74,49 @@ def classify(question, hits, model, budget):
         return "empty_scope", []
     for child, parent in parent_links(hits).items():
         evidence[f"E{child + 1}"]["lead_in"] = f"E{parent + 1}"
+    for i, number in alternatives(question, hits).items():
+        evidence[f"E{i + 1}"]["alternative"] = number
+    direct = assignment_event(question, hits)
+    if direct is not None:
+        evidence[f"E{direct + 1}"]["event_match"] = True
+    steps = procedure_pair(question, hits)
+    choices = eligible_labels(hits, direct, steps)
+    for label in evidence.keys() - set(choices):
+        evidence[label]["context_only"] = True
+    if len(steps) == 2:
+        first, following = (f"E{i + 1}" for i in steps)
+        evidence[first]["next_step"] = following
+        evidence[following]["previous_step"] = first
     # The catalog supplies names for numeric references without adding evidence.
     sources = {row["source_id"] for row in evidence.values()}
     editions = {(s.issuer, s.edition) for s in CATALOG if s.identifier in sources}
     directory = {s.identifier: s.title for s in CATALOG if (s.issuer, s.edition) in editions}
     data = {"question": question, "section_directory": directory, "passages": evidence}
+    version = PROCEDURE_VERSION if len(steps) == 2 else VERSION
+    instructions = load_financial_check(version).format(choices=", ".join(choices))
+    if len(choices) < len(evidence):
+        instructions += FOCUS_NOTE
     messages = [
-        SystemMessage(content=load_financial_check(VERSION).format(choices=", ".join(evidence))),
+        SystemMessage(content=instructions),
         HumanMessage(content=json.dumps(data, ensure_ascii=False)),
     ]
     from src.core.context import ContextLimitExceeded
 
+    response_format = selection_format(choices)
     try:
-        budget.remaining_tokens(messages)
+        budget.remaining_tokens(messages, tool_tokens=len(json.dumps(response_format).encode()))
     except ContextLimitExceeded:
         return "context_limit", []
     remaining()
     try:
-        reply = model.invoke(messages, response_format={"type": "json_object"})
+        reply = model.invoke(messages, response_format=response_format)
     except Exception:
         raise chat.AnswerError("Evidence check failed") from None
     remaining()
     if not chat.valid_completion(reply) or not isinstance(reply.content, str):
         return "invalid_completion", []
-    decision, selected = _selection(reply.content, evidence)
+    decision, selected = _selection(reply.content, choices)
     if decision == "supported":
-        return guard(question, hits, selected)
+        positions = {label: i for i, label in enumerate(evidence)}
+        return guard(question, hits, [positions[choices[i]] for i in selected])
     return decision, selected

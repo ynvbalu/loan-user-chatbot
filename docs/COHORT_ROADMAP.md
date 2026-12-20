@@ -1,5 +1,19 @@
 # Cohort roadmap
 
+**Financial comparison completed on macOS.** The [final 60 checks](WEEK2_FINANCIAL_EVALUATION_REPORT.md) passed across all four configurations. Keep current ranking defaults pending tests on unseen questions.
+
+**Manual citations.** Preserve all five retrieved texts. For a uniquely identified assignment event or instruction pair, limit selectable labels to the matched evidence and verify that incomplete questions can still be declined.
+
+**Source limits and citation precision.** Require abstention on current staffing requests, even when cited material discusses staff roles. Verify that general references cannot displace a specific definition or add irrelevant evidence.
+
+**Financial answer validation.** Check all seven prior failures under the shared selector and rerun each of the 60 live combinations once. Preserve the original checkpoints. Verify no silent conversion of malformed responses into supported answers or abstentions.
+
+**Linked procedures.** Verify the final financial selector with ordered step references, missing-part vetoes, and new paired measurements. Preserve every intermediate score separately.
+
+**Financial retrieval follow-up.** Test general citation and procedure handling in the shared search path. Measure H02, H05, H06 and regressions against the [first run](WEEK2_FINANCIAL_EVALUATION_BASELINE.md) with unchanged labels, sources, chunk budgets and top five.
+
+**Week 2 financial comparison.** Evaluate four combinations of fixed or semantic chunks and dense retrieval with or without pre-selection MiniLM. Require 60 distinct H01–H15 results, preserved edition boundaries, a scored report and no changes to the deployed index. See the [protocol](WEEK2_EVALUATION_PLAN.md#financial-chunking-and-reranking).
+
 **Financial document chat · W2.10.5.1C.** The shared chatbot supports opt-in, source-specific searches. Require verified citations, an archive warning, and abstention without loan reads or writes. Check the [plan](WEEK2_IMPLEMENTATION_PLAN.md#w21051c--read-only-financial-chat) against the API and browser. Exercise timeout replay, restoring a source after refresh, conflicting source labels and numeric paragraph order.
 
 **W2.10.3 rewrite v2.** Keep v1 for comparison. Put the question after the catalog and distinguish missing topics from missing evidence. Check all 14 decisions before ranking. Require clarification only for F04, keep for F05, and a relevant expansion for at least one short workload probe. Compare top-five section ranks with rewriting off. Keep routing, filters and defaults unchanged. [V2 results](WEEK2_EVALUATION_PLAN.md#rewrite-v2-decision-and-ranking-comparison) passed the clarification check but missed the target heading twice.

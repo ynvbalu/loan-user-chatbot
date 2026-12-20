@@ -2,7 +2,8 @@
 
 import re
 
-from src.rag.financial_clauses import parent_links
+from src.rag.financial_clauses import (alternatives, asks_for_contingency, assignment_event,
+                                        parent_links, procedure_pair)
 
 # Ask for a value explicitly. Telephone availability is a separate fact.
 _PHONE_LABEL = r"(?:phone|telephone|contact|callback|hotline|mobile|cell)"
@@ -139,13 +140,88 @@ def _has_values(kinds, recipient, texts):
     return False
 
 
+_DEFINITION_LOCATION = re.compile(r"\bwhere\b[^?.!]*\bdefined\b", re.I)
+_REFERENCE = re.compile(r"\bdefined (?:in|under|by|at) (?:\d+ CFR |§\s*|section )\d", re.I)
+_STAFF_LOOKUP = re.compile(r"\b(?:who|which (?:employee|officer|staff member|person|technician|manager))\b")
+_ROSTER = re.compile(r"\b(?:on[ -](?:duty|call|shift)|covering|staffing|scheduled|rostered|working)\b")
+_LIVE = re.compile(r"\b(?:now|today|tonight|currently|at present|this (?:morning|afternoon|evening|shift))\b")
+
+
+def _requests_live_staff(question):
+    """An assignment policy cannot establish the identity of staff on the current shift."""
+    text = _normalize(question)
+    return _STAFF_LOOKUP.search(text) and _ROSTER.search(text) and _LIVE.search(text)
+
+
+def _reference_selection(question, hits, chosen, links):
+    """A definition of an incidental noun cannot establish a requested cross-reference."""
+    if not _DEFINITION_LOCATION.search(question):
+        return chosen
+    question = _normalize(question)
+    subjects = {}
+    for i, hit in enumerate(hits):
+        if hit["citation"]["authority"] != "regulation":
+            continue
+        text = _normalize(hit["text"])
+        match = _REFERENCE.search(text)
+        if match:
+            before = re.sub(r"\s+(?:as(?: that term is)?|is)$", "", text[:match.start()].strip())
+            subjects[i] = " ".join(before.split()[-2:])
+    references = {i for i, subject in subjects.items() if subject
+                  and re.search(r"\b" + re.escape(subject) + r"\b", question)}
+    if not references:
+        return chosen
+    if not references <= chosen:
+        return set()
+    parents = {links[i] for i in references if i in links}
+    scopes = {(hits[i]["citation"]["source_id"], hits[i]["citation"]["edition"]) for i in parents}
+    broad = re.search(r"\b(?:all|each|every|both|other|general|otherwise|scope|compare)\b", question)
+    for i in chosen - references - parents:
+        definition = re.match(r"^([\w -]+) means\b", _normalize(hits[i]["text"]))
+        if definition and definition[1] not in question and not broad:
+            chosen.remove(i)
+        elif i in subjects and not broad:
+            # Siblings and standalone scope paragraphs can reference a different
+            # term. Keep other sections, operative parents and requested terms.
+            ref = hits[i]["citation"]
+            same_section = (ref["source_id"], ref["edition"]) in scopes
+            mentioned = any(word in question for word in subjects[i].split() if len(word) >= 4)
+            if not mentioned and (links.get(i) in parents or (same_section and i not in links)):
+                chosen.remove(i)
+    return chosen
+
+
+def _single_assignment(question, hits, chosen):
+    direct = assignment_event(question, hits)
+    if direct is None:
+        return chosen
+    ref = hits[direct]["citation"]
+    if any(any(hits[i]["citation"].get(k) != ref.get(k) for k in ("source_id", "edition", "anchor"))
+           for i in chosen):
+        return chosen
+    return chosen & {direct}
+
+
 def guard(question, hits, selected):
     """Close dependencies inside the verified shortlist and veto absent values."""
-    if not selected:
+    if not selected or _requests_live_staff(question):
         return "abstain", []
     links = parent_links(hits)
-    pending = list(selected)
-    chosen = set(selected)
+    chosen = _reference_selection(question, hits, set(selected), links)
+    chosen = _single_assignment(question, hits, chosen)
+    matched = alternatives(question, hits)
+    if matched:
+        if not matched.keys() <= chosen:
+            return "abstain", []
+        parent = links[next(iter(matched))]
+        chosen -= {i for i in chosen if links.get(i) == parent and i not in matched and i not in links.values()}
+    if not chosen:
+        return "abstain", []
+    if asks_for_contingency(question) and all(h["citation"]["authority"] == "historical_manual" for h in hits):
+        pair = procedure_pair(question, hits)
+        if not pair or not set(pair) <= chosen:
+            return "abstain", []
+    pending = list(chosen)
     while pending:
         i = pending.pop()
         if not hits[i]["citation"].get("requires_lead_in"):
