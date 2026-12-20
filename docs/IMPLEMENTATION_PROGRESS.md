@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-19 · W2.10.5.3 Validate evidence and clarify ambiguity
+
+The [policy tool](../loan-user-agentic-python-service/README.md#validate-evidence-and-clarify-ambiguity) asks for a missing role, date or transfer scope. An immediate role-only reply can complete a simple workload question in the same session. Direct limits require a governing rule and applicable conditions within the prompt budget. Conflicts and undocumented rates produce an explanation. Draft checks cover malformed responses, unsupported quantities, common reversals and claims of completed actions.
+
+**Development findings.** Keyword retrieval ranked the right rule first but the initial answer was withheld. Sending only the governing passages after checking the full selection resolved this example. Separate tests reproduced exact fragments dropping a negation or part of a number. The validator now rejects those drafts, including a condition clipped at a line break.
+
+**Scripted checks on macOS.** All 552 Python tests passed in each combination of simulated Mistral or OpenAI and retrieval details on or off. All 41 Chrome scenarios passed with each simulated provider. All nine Spring tests, lint, TypeScript and the production build passed. Vite still warns about bundles over 500 kB. All four financial previews passed and the saved run 8 scores reproduced the 60-row CSV byte for byte.
+
+**Live and remaining checks.** The [ten-message walkthrough](WEEK2_EVALUATION_PLAN.md#2026-12-19-evidence-and-clarification) used the existing frontend and live Mistral calls. The final hybrid example cited the second and third passages. Policy advice created no write. Scripted tests covered conflicting evidence and approval handling. Windows was unavailable. Other phrasings and qualifiers outside the retrieved passages remain risks. The larger strategy comparison and table ingestion work remain separate.
+
 ## 2026-12-19 · PR #59 retrieval details review
 
 Enabling the panel across the full suite exposed nine failures in simulated lookups without complete ranking data. An additional regression reproduced a partial ranking that suppressed a valid answer. The service now discards incomplete details and preserves the answer on first delivery and replay. Direct quotes still show as cited without a model send. Two new Chrome cases exposed incorrect policy dates and citation reuse. The widget checks the policy date after reload and matches each financial excerpt to a distinct citation, even when the location repeats.

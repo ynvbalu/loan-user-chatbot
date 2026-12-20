@@ -59,6 +59,7 @@ class Turn:
     previous_read_tool: str | None = None
     followup_username: str | None = None
     search_strategy: SearchStrategy = SearchStrategy.SEMANTIC
+    needs_workload_role: bool = False
 
     def mentions(self, username: str, *, previous: bool = False) -> bool:
         text = self.previous_question if previous else self.text
@@ -128,6 +129,7 @@ class Conversation:
     history: InMemoryChatMessageHistory = field(default_factory=InMemoryChatMessageHistory)
     business: BusinessContext = field(default_factory=BusinessContext)
     last_read_tool: str | None = None
+    needs_workload_role: bool = False
     pending: Transfer | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     last_used: float = field(default_factory=monotonic)

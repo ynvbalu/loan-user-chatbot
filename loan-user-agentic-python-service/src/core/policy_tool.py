@@ -2,6 +2,7 @@
 
 import logging
 import re
+from datetime import date
 from urllib.parse import quote
 
 from langchain_core.tools import BaseTool
@@ -9,11 +10,12 @@ from langchain_core.tools import BaseTool
 from src.config import settings
 from src.config.settings import BASE_API_URL
 from src.core import backend_client as backend
-from src.core.memory import INDIRECT_REFERENCES, current_turn
+from src.core.memory import INDIRECT_REFERENCES, Turn, current_turn
 from src.core.models import PolicyCitation, PolicyData
 from src.core.skills import Skill, select_skills
 from src.core.token_usage import measure_tool
 from src.core.tools import _loan_count, _result
+from src.rag.evidence import RATE_REQUEST, asks_ceiling, roles
 from src.rag.strategy import StrategyUnavailable
 
 logger = logging.getLogger(__name__)
@@ -71,7 +73,43 @@ def _participants(text: str, *, dynamic: bool = False) -> tuple[str | None, str 
 
 def fixed_policy_request(text: str) -> bool:
     """Preserve explicit document references and existing named advisory checks."""
-    return bool(_DOCUMENT.search(text) or _participants(text)[0])
+    return bool(_DOCUMENT.search(text) or _participants(text)[0] or asks_ceiling(text)
+                or _UNSPECIFIED_LIMIT.fullmatch(text)
+                or RATE_REQUEST.search(text)
+                or re.search(r"\bmy (?:maximum )?approval (?:limit|amount)\b", text, re.I))
+
+
+_AS_OF = re.compile(r"\bas of (\d{4}-\d{2}-\d{2})\b", re.I)
+_UNSPECIFIED_LIMIT = re.compile(r"what(?: is|['’]s) (?:the|my) limit[?.!]?", re.I)
+
+
+def _clarify(text: str, turn: Turn) -> str | None:
+    """Ask for the first missing decision input without guessing a value."""
+    question = " ".join(text.casefold().split())
+    if _UNSPECIFIED_LIMIT.fullmatch(question):
+        return "Do you mean the workload limit or the approval limit?"
+    if re.fullmatch(r"(?:which|what) (?:rules|policies) apply(?: now)?[?.!]?", question):
+        return "Which policy topic or document do you mean?"
+    if re.search(r"\b(?:as of|back then|at that time|on that date|before the (?:change|revision))\b", question):
+        dates = _AS_OF.findall(question)
+        if len(dates) != 1:
+            return "Which policy date should I check (YYYY-MM-DD)?"
+        try:
+            date.fromisoformat(dates[0])
+        except ValueError:
+            return "Which valid policy date should I check (YYYY-MM-DD)?"
+    if asks_ceiling(question) and not roles(question) and not re.search(
+            r"\b(?:all roles|each role|by role|compare|different roles)\b", question):
+        turn.needs_workload_role = bool(re.fullmatch(
+            r"(?:what(?: is|'s) )?(?:the |my )?(?:maximum |max )?work[ -]?load(?: limit| ceiling)?[?.!]?",
+            question))
+        return "Which role should I use for the workload limit?"
+    if re.search(r"\bmy (?:maximum )?approval (?:amount|limit)\b", question) and not roles(question):
+        return "Which review role should I use for the approval limit?"
+    if re.fullmatch(r"(?:what (?:is|are) the |which )?(?:loan )?(?:transfer|reassignment) "
+                    r"(?:rules|policy|requirements)(?: apply)?[?.!]?", question):
+        return "Are you asking about moving all loans in chat or selected loans through the manual API?"
+    return None
 
 
 def is_policy_request(text: str, policy: tuple[Skill, ...]) -> bool:
@@ -134,8 +172,8 @@ class SearchLoanPolicies(BaseTool):
         turn = current_turn.get()
         if not settings.RAG_ENABLED or not turn or turn.text != input_str:
             return _result(self.name, "REJECTED", "Please ask a policy question directly.")
-        if re.fullmatch(r"(?:which|what) (?:rules|policies) apply(?: now)?[?.!]?", input_str, re.I):
-            return _result(self.name, "NEEDS_INPUT", "Which policy topic or document do you mean?")
+        if not copied and (clarification := _clarify(input_str, turn)):
+            return _result(self.name, "NEEDS_INPUT", clarification)
         dynamic = source is not None or destination is not None
         participants = _participants(input_str, dynamic=dynamic)
         if dynamic:
@@ -155,17 +193,32 @@ class SearchLoanPolicies(BaseTool):
                 report = lookup(input_str, strategy=turn.search_strategy)
             else:
                 from src.rag import retriever
+                dated = _AS_OF.search(" ".join(question.split()))
                 report = retriever.run(question, live=True, prompt_version=settings.RAG_ANSWER_VERSION,
                                        strategy=turn.search_strategy,
+                                       **({"as_of": dated[1]} if dated else {}),
                                        rewrite_query=settings.RAG_QUERY_REWRITE and source is None)
             if report["status"] == "answered":
                 message, data = _format_answer(report)
                 status = "SUCCESS"
             elif report.get("reason") == "ambiguous_question":
-                message = "Could you specify which policy or situation you mean?"
+                message = "Could you specify which policy topic you mean?"
+                if re.search(r"\b(?:transfer|assignment|handoff)\b", question, re.I):
+                    message = "Are you asking about all loans in chat or selected loans through the manual API?"
+                elif re.search(r"\b(?:previous|earlier|version|revision)\b", question, re.I):
+                    message = "Which policy date should I check (YYYY-MM-DD)?"
                 status = "NEEDS_INPUT"
             else:
-                message = "I couldn't verify a complete answer from the available training policies."
+                if report.get("reason") == "conflicting_evidence":
+                    message = "The retrieved policy rules conflict. I couldn't verify a single applicable value."
+                elif RATE_REQUEST.search(question):
+                    message = "I couldn't verify the requested interest rate in the available training policies."
+                elif report.get("failure_detail") == "missing_limit":
+                    message = "I couldn't verify the workload limit for that role in the retrieved rules."
+                elif report.get("failure_detail") in ("missing_condition", "incomplete_conditions"):
+                    message = "I couldn't verify all the conditions that apply to this workload limit."
+                else:
+                    message = "I couldn't verify a complete answer from the available training policies."
                 status = "NEEDS_INPUT"
         except StrategyUnavailable:
             status = "ERROR"

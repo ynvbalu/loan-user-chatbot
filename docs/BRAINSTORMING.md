@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-19 · Why did keyword search miss a supported limit?
+
+The governing row was already first. Boosting its rank could not help. Sending all five passages also put several worked examples in the answer prompt. For direct workload limits, inspect the five for conflicting values first and send the applicable rule with its conditions. The keyword retest succeeded. Measure false refusals on unseen questions before generalizing this approach to other policy topics. Future work should also check conditions that span chunks or appear in a separate policy.
+
 ## 2026-12-19 · Where did the answer come from?
 
 A list of citations hides useful evidence when the assistant abstains. Running retrieval again on expansion could change the order or cost another call. Capture the original top five and show ranking, prompt inclusion and citation separately. The workload example illustrates why the highest-ranked passage can remain uncited. Follow up on the keyword miss in the evidence review before changing ranking defaults.

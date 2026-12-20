@@ -2,6 +2,12 @@
 
 Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D56 · Validate the governing rule before presenting a workload limit
+
+2026-12-19 · Adopted. For a direct question about one role, inspect the scoped passages for a maximum field or an explicit rule. Keep the original passage labels, exclude worked examples and require space for each recognized qualifying condition. Decline on conflicting values, an unsupported draft or incomplete evidence. Render the checked limit and quote the conditions from the local sources. This keeps the existing call budget and makes the distinction between ranking and citation visible.
+
+Ask for a missing decision input before searching when possible. A simple workload clarification keeps a single flag for one turn in that session. Only an explicit supported role can complete that question. No extracted text, proposed action or approval carries over from the policy answer. The checks are deliberately limited to known forms and can miss novel wording.
+
 ## D55 · Keep retrieval details with the original reply
 
 2026-12-19 · Adopted. A second search could return different evidence and incur new charges. Record the scoped ranking, actual model inputs and accepted citations during the original turn. Bind a bounded, validated summary to the structured reply and reuse it on replay. Keep this opt-in because even uncited excerpts are visible in the tab. Preserve the plain-text contract and omit the panel on replies without a search.

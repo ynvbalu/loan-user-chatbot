@@ -16,7 +16,9 @@ from . import query_rewrite, search
 from .chat import AnswerError, client as _client, valid_completion
 from .chunking import ChunkingError
 from .citations import abstain, locate, numbered_lines, resolve, routing_lookup
-from .evidence import choices, prepare as prepare_evidence
+from .evidence import (RATE_REQUEST, asks_ceiling, choices, documented_rates, missing_condition,
+                       prepare as prepare_evidence, roles,
+                       workload_conditions, workload_rules)
 from .ingestion import IngestionError
 from .metadata_filters import Filters, add_arguments, from_args
 from .mistral_embeddings import EmbeddingError
@@ -68,6 +70,18 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     location = locate(question, available)
     if location:
         return location
+    rules = workload_rules(question, available)
+    if len({rule.value for rule in rules}) > 1:
+        return abstain("conflicting_evidence")
+    if asks_ceiling(question) and len(roles(question)) == 1 and not rules:
+        return abstain("missing_support", detail="missing_limit")
+    conditions = workload_conditions(question, available, rules[0]) if rules else []
+    if rules and missing_condition(question, conditions):
+        return abstain("missing_support", detail="missing_condition")
+    governing = {rules[0].source, *(key for key, _ in conditions)} if rules else set()
+    rates = documented_rates(question, available) if RATE_REQUEST.search(question) else None
+    if rates is not None and len(rates) != 1:
+        return abstain("conflicting_evidence" if rates else "missing_rate")
     clarified, direct_quote = routing_lookup(question, available)
     # The trusted policy date is already in the system message. Ask the direct
     # question in the same tense as the selected edition, without changing retrieval.
@@ -79,7 +93,11 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     contexts = {} if version == "v5" else None
     selections = {} if version == "v6" else None
     instructions = SystemMessage(content=load_rag_prompt(version).format(as_of=as_of))
+    # After checking all candidates for conflicting limits, send only the
+    # governing passages for this role. Keep their original rank labels.
     for label, hit in available.items():
+        if governing and label not in governing:
+            continue
         row = {"source": label, **{key: hit[key] for key in (
             "document_id", "title", "version", "effective_from", "effective_until",
             "section", "heading",
@@ -97,8 +115,10 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
         try:
             budget.remaining_tokens(candidate)
         except ContextLimitExceeded:
-            # Preserve whole passages and never accept citations to omitted text.
-            break
+            # A shorter subsequent passage can still fit without splitting one.
+            if label in governing:
+                return abstain("context_limit")
+            continue
         messages = candidate
         evidence[label] = hit
         if selections is not None:
@@ -131,7 +151,13 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     if not valid_completion(reply):
         result = abstain("invalid_response")
     else:
-        result = resolve(reply.content, evidence, use_lines=use_lines, contexts=contexts, selections=selections)
+        result = resolve(reply.content, evidence, use_lines=use_lines, contexts=contexts, selections=selections,
+                         rule=rules[0] if rules else None, conditions=conditions)
+        if result["status"] == "answered" and rates:
+            rate, = rates
+            if set(re.findall(r"\d+(?:\.\d+)?%", result["answer"])) != {rate} or not any(
+                    c["source"] in rates[rate] and rate in c["quote"] for c in result["citations"]):
+                result = abstain("missing_rate")
         # Only the legacy prompts use empty claims for the verified contact fallback.
         if direct_quote and result.get("failure_detail") == "empty_claims" and len(evidence) == len(available):
             result = direct_quote

@@ -16,7 +16,7 @@ with patch.dict(os.environ, {"OPENAI_API_KEY": "offline", "MISTRAL_API_KEY": "of
     from src.api import routes
     from src.config import settings
     from src.core import agent, backend_client as backend, memory, policy_tool
-    from src.core.context import PromptBudget
+    from src.core.context import ContextLimitExceeded, PromptBudget
     from src.main import create_app
     from src.rag import citations, minilm, phrases, retriever
     from src.rag.strategy import SearchStrategy
@@ -138,13 +138,12 @@ class PolicyChatTests(unittest.TestCase):
 
     @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
     def test_reranked_details_track_ids_across_truncation_and_budget(self):
-        from src.core.context import ContextLimitExceeded
         from src.rag import hybrid_search
         self.use_local_scope()
         hits = [dict(self.hit, rank=i, chunk_id=str(i) * 64, section=str(i),
                      text=RULE + " " + "z" * 500) for i in range(1, 7)]
         budget = Mock()
-        budget.remaining_tokens.side_effect = [10, 5, ContextLimitExceeded()]
+        budget.remaining_tokens.side_effect = [10, 5] + [ContextLimitExceeded()] * 3
         self.chat.return_value = (self.model, budget)
         with patch.object(hybrid_search, "fuse", return_value=hits), patch.object(
                 minilm, "load_scorer", return_value=Mock(return_value=[3, 4, 5, 6, 1, 2])):
@@ -158,6 +157,7 @@ class PolicyChatTests(unittest.TestCase):
         self.assertEqual([r["cited"] for r in rows], [True, False, False, False, False])
         self.assertEqual(len(rows[0]["excerpt"]), 220)
         self.assertEqual(rows[0]["section"], "4")
+        self.assertEqual(budget.remaining_tokens.call_count, 5)
 
     @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
     def test_incomplete_ranking_cannot_change_a_valid_answer_or_replay(self):
@@ -502,6 +502,170 @@ class PolicyChatTests(unittest.TestCase):
         result = self.send("Where is the eligibility rule in LOAN-POL-001?")
         self.assertEqual(result["data"]["citations"][0]["quote"], "Eligibility")
         self.model.invoke.assert_not_called()
+
+    def workload_fixture(self):
+        def passage(number, heading, text):
+            return dict(self.hit, chunk_id=str(number) * 64, document_id="LOAD-010",
+                        title="Workload limits", heading=heading, section=str(number),
+                        page=None, path="limits.md", text=text)
+
+        sample = passage(1, "Worked example", "A senior loan officer already has 27 active loans.")
+        rule = passage(2, "Capacity by role", "Role | Maximum active | Example\n---|---|---\n"
+                       "Loan officer | 14 loans | 10 loans\nSenior loan officer | 32 loans | 27 loans")
+        condition = passage(3, "Applying the limit",
+                            "If the projected count exceeds the limit, pause and request another assignee.")
+        self.search.return_value["results"] = [sample, rule, condition]
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"claims": [{
+            "source": "E2", "quote": "Senior loan officer | 32 loans | 27 loans",
+            "statement": "A senior loan officer can hold 32 active loans.",
+        }]}))
+        return sample, rule, condition
+
+    def test_later_rule_and_condition_outweigh_example_and_replay_without_approval(self):
+        sample, rule, condition = self.workload_fixture()
+        chat = memory.conversation(self.session)
+        chat.pending = memory.Transfer("alex", "linda")
+        key = str(uuid4())
+        text = "What is the maximum workload for a senior loan officer and what if they exceed the limit?"
+        reply = self.send(text, request_id=key)
+        self.assertEqual(reply["status"], "SUCCESS")
+        self.assertIn("32 active loans. [1]", reply["message"])
+        self.assertIn(condition["text"] + " [2]", reply["message"])
+        self.assertNotIn("27", reply["message"])
+        self.assertEqual([c["chunk_id"] for c in reply["data"]["citations"]],
+                         [rule["chunk_id"], condition["chunk_id"]])
+        payload = json.loads(self.model.invoke.call_args.args[0][-1].content)
+        self.assertEqual([p["source"] for p in payload["evidence"]], ["E2", "E3"])
+        self.assertEqual(self.send(text, request_id=key)["message"], reply["message"])
+        self.assertEqual(self.send("yes")["status"], "NEEDS_INPUT")
+        self.assertIsNone(chat.pending)
+        self.search.assert_called_once()
+        self.model.invoke.assert_called_once()
+        self.business.assert_not_called()
+        self.http.get.assert_not_called()
+
+    def test_later_exception_must_fit_alongside_the_rule(self):
+        _, rule, condition = self.workload_fixture()
+        condition.update(heading="Temporary exception",
+                         text="During a declared outage, the workload limit is reduced to 24 active loans.")
+        text = "What is the workload limit for a senior loan officer and is there an exception?"
+        reply = self.send(text)
+        self.assertIn(condition["text"] + " [2]", reply["message"])
+        self.assertEqual([c["chunk_id"] for c in reply["data"]["citations"]],
+                         [rule["chunk_id"], condition["chunk_id"]])
+        budget = Mock()
+        budget.remaining_tokens.side_effect = [10, ContextLimitExceeded()]
+        self.chat.return_value = (self.model, budget)
+        reply = self.send(text)
+        self.assertEqual(reply["status"], "NEEDS_INPUT")
+        self.assertIsNone(reply["data"])
+        self.model.invoke.assert_called_once()
+
+    def test_shorter_passage_after_an_oversized_candidate_keeps_its_original_label(self):
+        self.search.return_value["results"] = [dict(self.hit, chunk_id="b" * 64, text="z" * 20000), self.hit]
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"claims": [
+            {"source": "E2", "statement": RULE, "quote": RULE},
+        ]}))
+        reply = self.send()
+        self.assertEqual(reply["status"], "SUCCESS")
+        self.assertEqual(reply["data"]["citations"][0]["chunk_id"], self.hit["chunk_id"])
+        payload = json.loads(self.model.invoke.call_args.args[0][-1].content)
+        self.assertEqual([p["source"] for p in payload["evidence"]], ["E2"])
+
+    def test_an_attached_condition_cannot_report_a_completed_handoff(self):
+        _, _, condition = self.workload_fixture()
+        condition["text"] = "If the projected count exceeds the limit, the transfer has been completed."
+        reply = self.send("What is the maximum workload for a senior loan officer?")
+        self.assertEqual(reply["status"], "NEEDS_INPUT")
+        self.assertNotIn("completed", reply["message"])
+        self.assertIsNone(reply["data"])
+        self.assertIsNone(memory.conversation(self.session).pending)
+
+    def test_wrong_role_example_conflict_and_missing_qualifier_are_withheld(self):
+        sample, rule, condition = self.workload_fixture()
+        text = "What is the maximum workload for a senior loan officer?"
+        for label, quote, value in (("E1", sample["text"], 27),
+                                    ("E2", "Loan officer | 14 loans | 10 loans", 14),
+                                    ("E2", "Senior loan officer | 32 loans | 27 loans", 27)):
+            self.model.invoke.return_value = AIMessage(content=json.dumps({"claims": [{
+                "source": label, "quote": quote, "statement": f"The limit is {value} loans.",
+            }]}))
+            reply = self.send(text)
+            self.assertEqual(reply["status"], "NEEDS_INPUT")
+            self.assertIsNone(reply["data"])
+        self.model.reset_mock()
+        self.search.return_value["results"] = [rule, dict(rule, chunk_id="d" * 64,
+                                                         text=rule["text"].replace("32", "34"))]
+        reply = self.send(text)
+        self.assertIn("conflict", reply["message"])
+        self.assertIsNone(reply["data"])
+        self.search.return_value["results"] = [rule]
+        self.assertIn("conditions", self.send(text + " What if I exceed it?")["message"])
+        self.model.invoke.assert_not_called()
+        self.http.get.assert_not_called()
+
+    def test_role_clarification_is_local_one_turn_and_session_bound(self):
+        self.workload_fixture()
+        other = uuid4()
+        self.addCleanup(self.client.delete, "/api/v1/sessions/" + str(other))
+        key = str(uuid4())
+        query = "What is the workload limit?"
+        reply = self.send(query, request_id=key)
+        self.assertEqual(reply["status"], "NEEDS_INPUT")
+        self.assertEqual(reply["message"].count("?"), 1)
+        self.assertIn("role", reply["message"])
+        self.assertTrue(memory.conversation(self.session).needs_workload_role)
+        self.assertFalse(memory.conversation(other).needs_workload_role)
+        self.search.assert_not_called()
+        self.model.invoke.assert_not_called()
+        answer = self.send("Senior loan officer")
+        self.assertIn("32 active loans", answer["message"])
+        self.assertEqual(self.search.call_args.args[0], "What is the maximum workload for a senior loan officer?")
+        self.send(query, request_id=key)
+        self.assertFalse(memory.conversation(self.session).needs_workload_role)
+        self.send(query)
+        self.assertEqual(self.send("yes")["status"], "NEEDS_INPUT")
+        self.assertFalse(memory.conversation(self.session).needs_workload_role)
+        self.search.assert_called_once()
+        self.http.get.assert_not_called()
+        self.assertIsNone(memory.conversation(self.session).pending)
+
+    def test_ambiguous_date_role_and_scope_ask_one_question_before_search(self):
+        for text, topic in (("What is my maximum approval amount?", "role"),
+                            ("What's the limit?", "approval limit"),
+                            ("What is the workload limit for a junior loan officer?", "role"),
+                            ("Which transfer rules apply?", "selected loans"),
+                            ("What policy applied back then?", "date"),
+                            ("What was the policy as of 2026-02-30?", "date")):
+            with self.subTest(text=text):
+                reply = self.send(text)
+                self.assertEqual(reply["status"], "NEEDS_INPUT")
+                self.assertIn(topic, reply["message"])
+                self.assertEqual(reply["message"].count("?"), 1)
+                self.assertIsNone(reply["data"])
+        self.search.assert_not_called()
+        self.model.invoke.assert_not_called()
+        self.http.get.assert_not_called()
+        self.send("What was the transfer policy as of 2026-11-30?")
+        self.assertEqual(self.search.call_args.kwargs["as_of"], "2026-11-30")
+
+    def test_rate_requires_direct_evidence_and_never_uses_a_term_or_example(self):
+        query = "What interest rate does the company offer on a 30-year mortgage?"
+        for text in ("A 30-year mortgage requires a signed application.",
+                     "The interest rate on a 15-year mortgage is 4%.",
+                     "For example, use a 30-year mortgage rate of 4% for training."):
+            self.hit["text"] = text
+            reply = self.send(query)
+            self.assertEqual(reply["status"], "NEEDS_INPUT")
+            self.assertIn("interest rate", reply["message"])
+            self.assertNotIn("4%", reply["message"])
+            self.assertIsNone(reply["data"])
+        self.search.return_value["results"] = [
+            dict(self.hit, chunk_id=str(i) * 64, text=f"The interest rate on a 30-year mortgage is {i}%.")
+            for i in (4, 5)]
+        self.assertIn("conflict", self.send(query)["message"])
+        self.model.invoke.assert_not_called()
+        self.http.get.assert_not_called()
 
     def test_expired_search_stops_before_answer_generation(self):
         def expired(*args, **kwargs):

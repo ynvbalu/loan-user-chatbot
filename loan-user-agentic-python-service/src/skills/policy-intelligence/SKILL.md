@@ -44,6 +44,12 @@ triggers:
   - review due
   - home loan file
   - loan officer
+  - workload limit
+  - workload ceiling
+  - maximum workload
+  - work load limit
+  - maximum active loans
+  - mortgage rate
   - demo screenshot
   - customer information
   - interest rate

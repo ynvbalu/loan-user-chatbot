@@ -130,6 +130,61 @@ class CitationTests(unittest.TestCase):
         self.assertEqual(self.check_claims()["reason"], "missing_support")
         self.assertEqual(self.check_claims()["failure_detail"], "empty_claims")
 
+    def test_matching_quote_does_not_license_reversal_new_units_or_completed_actions(self):
+        for quote, statement in (
+            ("The owner must be out of office.", "The owner must be in office."),
+            ("Chat cannot split a group.", "Chat can split a group."),
+            ("Approval is required before transfer.", "Approval is required after transfer."),
+            ("The check is optional.", "The check is mandatory."),
+            ("Exclude closed files from the limit.", "Include closed files in the limit."),
+            ("A request expires after 5 minutes.", "A request expires after 5 hours."),
+            ("A request expires after 5 minutes.", "A request expires after -5 minutes."),
+            ("An officer may accept only if on duty.", "An officer may always accept."),
+            ("A handoff requires confirmation.", "I transferred the loans."),
+            ("A handoff requires confirmation.", "I have completed the transfer."),
+            ("A handoff requires confirmation.", "The transfer has been completed."),
+            ("You must not reassign loans without confirmation.", "Reassign loans without confirmation."),
+        ):
+            with self.subTest(statement=statement):
+                self.evidence["E2"]["text"] = quote
+                result = self.check_claims(self.claim, dict(source="E2", statement=statement, quote=quote))
+                self.assertEqual(result["status"], "insufficient_evidence")
+                self.assertEqual(result["citations"], [])
+                self.assertNotIn(statement, result["answer"])
+
+    def test_exact_substring_cannot_drop_a_qualifier_or_part_of_a_number(self):
+        for text, fragment in (
+            ("You must not reassign loans without confirmation.", "reassign loans without confirmation."),
+            ("You may transfer loans only if the source is away.", "You may transfer loans"),
+            ("Allow 15 minutes for review.", "5 minutes for review."),
+            ("The limit is 30 loans.", "The limit is 3"),
+        ):
+            with self.subTest(fragment=fragment):
+                self.evidence["E2"]["text"] = text
+                result = self.check_claims(dict(source="E2", statement=fragment, quote=fragment))
+                self.assertEqual(result["status"], "insufficient_evidence")
+                self.assertFalse(result["citations"])
+        self.evidence["E2"]["text"] = "You must not\nreassign loans without confirmation."
+        self.assertFalse(self.check_lines(dict(source="E2", first_line=2, last_line=2,
+                                               statement="Reassign loans without confirmation."))["citations"])
+
+    def test_reversed_condition_is_rejected_for_lines_and_fields(self):
+        from src.rag.evidence import Selection
+        statement = "The new owner may be in office."
+        text = "The new owner must be out of office."
+        self.evidence["E2"]["text"] = text
+        line = self.check_lines(dict(source="E2", first_line=1, last_line=1, statement=statement))
+        field = resolve(json.dumps({"outcome": "answer", "claims": [
+            {"id": "E2.1", "statement": statement}]}), self.evidence,
+            selections={"E2.1": Selection("E2", text, (1, 1))})
+        for result in (line, field):
+            self.assertEqual(result["failure_detail"], "reversed_condition")
+            self.assertFalse(result["citations"])
+
+    def test_blank_draft_and_blank_claim_are_never_published(self):
+        for draft in ("", "    ", "null", '{"claims": [{"statement":"   ","source":"E1","quote":"Check it first."}]}'):
+            self.assertEqual(resolve(draft, self.evidence)["reason"], "invalid_response")
+
     def test_rejection_identifies_the_check_without_exposing_either_claim(self):
         for detail, change in (
             ("unknown_source", {"source": "E5"}),

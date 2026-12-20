@@ -260,6 +260,9 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
     # Replays return before this point. Every new turn consumes the lookup topic,
     # including early returns for policy answers, failed requests and approvals.
     previous_read_tool, chat.last_read_tool = chat.last_read_tool, None
+    # Consume this one-turn hint even on an intervening command or source change.
+    # Store no policy text, retrieved excerpts, participant names or generated instructions.
+    needs_role, chat.needs_workload_role = chat.needs_workload_role, False
     # This must precede confirmation parsing, even for a literal "yes". Never
     # include business history in a search or save extracts in future prompts.
     if user_input.financial_source:
@@ -288,6 +291,10 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
                   "say 'Assign all loans from SOURCE to DESTINATION' using the two usernames.")
         outcome = ChatResponse(message=answer, status="NEEDS_INPUT")
     else:
+        if needs_role and settings.RAG_ENABLED and re.fullmatch(
+                r"(?:a |an )?(?:senior (?:loan )?officer|loan officer|operations lead)[.!?]?", text, re.I):
+            role = re.sub(r"^(?:a|an) ", "", text.lower().rstrip(".!?"))
+            text = f"What is the maximum workload for a {role}?"
         history = list(chat.history.messages)
         turn = Turn(text, business=chat.business, operation_id=operation_id,
                     search_strategy=user_input.search_strategy or SearchStrategy.SEMANTIC,
@@ -320,6 +327,7 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
             current_turn.reset(token)
         answer = extract_answer(result)
         if turn.outcome and turn.outcome.tool_used == "search_loan_policies":
+            chat.needs_workload_role = turn.needs_workload_role
             # Cache the reply for idempotency, but keep untrusted policy content
             # out of subsequent business prompts, references and write approvals.
             return Reply(fingerprint, turn.outcome.message, turn.outcome)

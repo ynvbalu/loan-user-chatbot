@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .evidence import Selection
+from .evidence import Ceiling, Selection, roles
 
 
 class _Sentence(BaseModel):
@@ -92,6 +92,80 @@ _INLINE_REFERENCE = re.compile(
     r"\b(?:page|section|version|v)\s*\d|§", re.IGNORECASE
 )
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*%?")
+_QUANTITY = re.compile(
+    r"(?<![\w.])(\d+(?:[.,]\d+)*)\s+(?:(active|business|calendar)\s+)?"
+    r"(second|minute|hour|day|week|month|year|loan|file|assignment)s?\b", re.I,
+)
+_NEGATIVE = re.compile(
+    r"\b(?:not|never|cannot|no|without|prohibited|forbidden|disallowed|excluded|ineligible)\b|n['’]t\b"
+)
+_OPPOSITES = (
+    (r"out of (?:the )?office|away|absent", r"in (?:the )?office|on duty|present"),
+    (r"before|prior to", r"after|following"),
+    (r"required|mandatory|must", r"optional|voluntary"),
+    (r"includ(?:e[ds]?|ing)|counts? toward", r"exclud(?:e[ds]?|ing)|ignored"),
+    (r"at most|maximum|up to", r"at least|minimum|more than"),
+    (r"less than|under|below", r"greater than|above|exceeds?"),
+)
+_ACTION = re.compile(
+    r"\b(?:i|we|the (?:bot|assistant))(?:['’]ve)? (?:have |already |successfully )*"
+    r"(?:transferred|moved|approved|assigned|reassigned|executed|checked|verified|completed|performed)\b|"
+    r"\b(?:transfer|handoff|reassignment|loans?|ownership) (?:has |have |was |were |is |been |successfully )*"
+    r"(?:complete|completed|approved|executed|transferred|reassigned|moved|successful|succeeded|occurred|done|"
+    r"took place|went through)\b", re.I,
+)
+_QUALIFIER = re.compile(r"\b(?:only (?:if|when)|unless|except|provided that|as long as)\b", re.I)
+
+
+def _cuts_context(quote: str, passage: str) -> bool:
+    """An exact fragment can still trim a negation, exception or digit."""
+    before, _, after = _normalized(passage).partition(_normalized(quote))
+    if (quote[0].isdigit() and re.search(r"(?:\d[.,]?|[−-])$", before)
+            or quote[-1].isdigit() and re.match(r"(?:[.,]?\d|%)", after)):
+        return True
+    prefix = re.split(r"(?<=[.!?])\s+", before)[-1].casefold()
+    suffix = "" if quote.endswith((".", "!", "?")) else re.split(r"(?<=[.!?])\s+", after)[0]
+    return bool(_NEGATIVE.search(prefix) or _QUALIFIER.search(prefix) or _QUALIFIER.search(suffix))
+
+
+def _claim_error(statement: str, support: str) -> str | None:
+    """Veto common reversals even when all the numbers and the quote are genuine."""
+    if _ACTION.search(statement):
+        return "action_claim"
+    claim = statement.casefold().replace("no more than", "at most")
+    text = _normalized(support).casefold().replace("no more than", "at most")
+    negative_number = r"(?:^|[\s(])[−-](\d+(?:[.,]\d+)*%?)"
+    if not set(re.findall(negative_number, claim)) <= set(re.findall(negative_number, text)):
+        return "unsupported_number"
+    for number, modifier, unit in _QUANTITY.findall(claim):
+        uses = [(m, u) for n, m, u in _QUANTITY.findall(text) if n == number]
+        if uses and not any(u == unit and (not m or not modifier or m == modifier) for m, u in uses):
+            return "unsupported_unit"
+    # Match the closest sentence rather than borrowing a negation elsewhere in a paragraph.
+    words = set(re.findall(r"\w+", claim))
+    clauses = re.split(r"(?<=[.!?])\s+", text)
+    clause = max(clauses, key=lambda s: len(words.intersection(re.findall(r"\w+", s))))
+    if bool(_NEGATIVE.search(claim)) != bool(_NEGATIVE.search(clause)):
+        return "reversed_condition"
+    if "without" in claim and "without" in clause:
+        if bool(_NEGATIVE.search(claim.replace("without", ""))) != bool(
+                _NEGATIVE.search(clause.replace("without", ""))):
+            return "reversed_condition"
+    if (re.search(r"\b(?:must|requires?|only if|mandatory)\b", clause)
+            and re.search(r"\b(?:need not|can skip|may skip|not required|unnecessary|even if)\b", claim)):
+        return "reversed_condition"
+    for left, right in _OPPOSITES:
+        a, b = (rf"\b(?:{side})\b" for side in (left, right))
+        if ((re.search(a, clause) and re.search(b, claim) and not re.search(b, clause))
+                or (re.search(b, clause) and re.search(a, claim) and not re.search(a, clause))):
+            return "reversed_condition"
+    if _QUALIFIER.search(clause) and re.search(
+            r"\b(?:can|may|allow\w*|permit\w*|always|eligible)\b", claim) and not re.search(
+            r"\b(?:only if|unless|except|requires?|must|when|provided)\b", claim):
+        return "missing_condition"
+    return None
+
+
 _LOCATION = re.compile(
     r"where (?:is|can i find) (?:the )?(.+?) in ([a-z]+(?:-[a-z]+)*-\d+)\??", re.IGNORECASE
 )
@@ -115,6 +189,35 @@ def passage_quote(passage: dict, source: str, quote: str) -> dict:
         "answer": f'{passage["heading"]} [1]\n{quote}',
         "citations": [_citation(passage, source, 1, quote)],
     }
+
+
+def _verify_ceiling(claims: list, citations: list[dict], evidence: dict, rule: Ceiling,
+                    conditions: list[tuple[str, str]]) -> dict:
+    """A valid draft must actually cite the applicable rule. Never repair a bad draft."""
+    pairs = [(_normalized(claim.statement), ref) for claim, ref in zip(claims, citations, strict=True)]
+    if not any(ref["source"] == rule.source and rule.value in _NUMBER.findall(ref["quote"])
+               and rule.role in roles(ref["quote"]) and rule.value in _NUMBER.findall(claim)
+               for claim, ref in pairs):
+        return abstain("missing_support", detail="uncited_limit")
+    # Render the verified value from its own row. Do not use neighboring figures,
+    # example assignments or a generated paraphrase of a qualifying condition.
+    for claim, ref in pairs:
+        if ref["source"] == rule.source and _NUMBER.search(claim) and (
+                set(_NUMBER.findall(claim)) != {rule.value} or roles(claim) - {rule.role}):
+            return abstain("invalid_citation", detail="wrong_limit")
+    quotes = [(rule.source, rule.quote), *conditions]
+    if any(_ACTION.search(_normalized(quote)) or _INLINE_REFERENCE.search(_normalized(quote))
+           for _, quote in conditions):
+        return abstain("invalid_citation", detail="unsafe_condition")
+    if len(quotes) > 5 or any(key not in evidence or not 12 <= len(quote) <= 900 or
+                              quote not in evidence[key]["text"] for key, quote in quotes):
+        return abstain("missing_support", detail="incomplete_conditions")
+    article = "an" if rule.role.startswith("o") else "a"
+    lines = [f"The maximum workload for {article} {rule.role} is {rule.value} active loans. [1]"]
+    lines.extend(f"{_normalized(quote)} [{i}]" for i, (_, quote) in enumerate(conditions, 2))
+    return {"status": "answered", "method": "generated", "answer": "\n".join(lines), "citations": [
+        _citation(evidence[key], key, i, quote) for i, (key, quote) in enumerate(quotes, 1)
+    ]}
 
 
 def locate(question: str, evidence: dict[str, dict]) -> dict | None:
@@ -184,7 +287,8 @@ def routing_lookup(question: str, evidence: dict[str, dict]) -> tuple[str, dict 
 
 def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False,
             contexts: dict[str, dict[int, tuple[int, int]]] | None = None,
-            selections: dict[str, Selection] | None = None) -> dict:
+            selections: dict[str, Selection] | None = None, rule: Ceiling | None = None,
+            conditions: list[tuple[str, str]] | None = None) -> dict:
     """Reject the entire answer if even one claim lacks verifiable provenance."""
     if not isinstance(content, str) or len(content) > 16000:
         return abstain("invalid_response")
@@ -242,8 +346,15 @@ def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False,
                 return abstain("invalid_citation", detail="quote_mismatch")
         if quote is None or len(quote) > 900 or len(_normalized(quote)) < 12:
             return abstain("invalid_citation", detail="invalid_line_range")
+        if not isinstance(claim, SelectedClaim) and _cuts_context(support, passage["text"]):
+            return abstain("invalid_citation", detail="incomplete_quote")
         if not set(_NUMBER.findall(statement)) <= set(_NUMBER.findall(support)):
             return abstain("invalid_citation", detail="unsupported_number")
+        error = _claim_error(statement, support)
+        if error:
+            return abstain("invalid_citation", detail=error)
         sentences.append(f"{statement} [{index}]")
         citations.append(_citation(passage, source, index, quote))
+    if rule:
+        return _verify_ceiling(draft.claims, citations, evidence, rule, conditions or [])
     return {"status": "answered", "method": "generated", "answer": " ".join(sentences), "citations": citations}
