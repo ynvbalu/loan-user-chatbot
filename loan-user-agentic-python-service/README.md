@@ -171,6 +171,19 @@ Try “Workload for a senior loan officer?” and expand **Policy sources**. If 
 
 The [evidence preparation code](src/rag/evidence.py) groups paragraphs, list items and recognized table rows before the model call. The [v5 prompt](src/prompts/rag/v5/answer.txt) asks the model to use one block per claim. Unrecognized layouts stay in the original text. There is no separate ingestion step for v5. See [supported formats](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#prepare-structured-evidence) and the [offline comparison](../docs/WEEK2_EVALUATION_PLAN.md#w2102-structured-evidence-checks).
 
+## Validate evidence and clarify ambiguity
+
+**W2.10.5.3** runs in the existing **Loan assistant** when `RAG_ENABLED=true`. Use the [training library and search settings](#view-retrieval-details) below. The default answer prompt remains v2. No new index or feature flag is required. Live searches and answers may use provider credits.
+
+1. Ask “What is the workload limit?” The chatbot asks for the role before searching. Reply “Senior loan officer” immediately in the same chat. A recognized role completes this simple lookup. New Chat or an intervening turn clears the hint.
+2. Choose **Hybrid Search**. Ask “What is the maximum workload for a senior loan officer and what happens if the projected count exceeds the limit?” Check the two sources under the answer. In the training library, LOAD-010 section 1 gives the limit and section 2 explains what to do if the count exceeds it. Expand the optional retrieval panel to compare rank, model input and citations.
+3. Try “Which transfer rules apply?” or “Which policy applied back then?” Include the scope or date in the full follow-up, for example “What was the chat transfer policy as of 2026-11-30?” Use a date within the library's coverage.
+4. Ask “What interest rate does the company offer on a 30-year mortgage?” The training library has no verified rate. The chatbot should explain the gap without presenting a percentage.
+
+**PR #60 checks.** A current count and a policy ceiling answer different questions. “How many active loans does a senior loan officer currently have?” needs a username. Ask the full current-count question with that username to check Spring. A role-only policy follow-up tolerates extra spaces. Rates require a direct statement in the cited text. A fee, a down payment or an APR cannot establish a requested interest rate.
+
+For direct workload limits the validator checks the requested role, maximum field or explicit rule and recognizable conditions in the same document. It rejects conflicting limits and requires evidence for requested qualifiers. A model draft must still pass the source, quotation, quantity and condition checks. Unsupported wording can lead to a refusal. The checks do not prove every paraphrase or search beyond the selected passages. Review the citations for important conditions. Policy advice cannot authorize a transfer. Any requested current checks use separate read-only calls to Spring.
+
 ## View retrieval details
 
 **W2.10.5.2 is off by default.** For a trusted local demo, add `RAG_RETRIEVAL_DETAILS_ENABLED=true` to the ignored service `.env` or the Python process environment. It applies independently to any enabled document source. Save pending work before restarting FastAPI. A restart clears server sessions and approvals. Ask a fresh question in the chatbot. Older replies have no measurements to display.

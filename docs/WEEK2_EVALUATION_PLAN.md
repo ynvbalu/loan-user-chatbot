@@ -944,6 +944,22 @@ Evaluate [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) with a separate set of syntheti
 
 Require zero ineligible recommendations, fabricated facts, unauthorized disclosures, new proposals and write calls on advice turns. Check expected eligible sets and exclusions as well, so withholding every answer cannot pass. Report correct comparisons, avoidable refusals, citation support, latency and call counts. Verify the UI with synthetic data and confirm that unchanged ownership is visible after advice.
 
+## 2026-12-19 evidence and clarification
+
+**W2.10.5.3.** A live Chrome walkthrough on macOS used the existing widget, Mistral, the training PDFs and the two public sources. Three of ten submissions asked for the missing role, date or transfer scope locally. These turns made no retrieval or model requests. The other seven each selected five passages. The table counts passages sent to the answer model and passages cited in the reply.
+
+| Question and search | Candidates | Sent | Cited | Observed result |
+| --- | ---: | ---: | ---: | --- |
+| Role-only follow-up, hybrid with MiniLM | 27 | 1 | 1 | Training limit of 30 active loans. The worked example ranked first and the rule second. |
+| Direct limit, keyword | 20 | 1 | 1 | Cited LOAD-010 §1 on page 2. |
+| Limit and excess, keyword | 20 | 2 | 2 | Also cited §2 on page 3 for the required pause and escalation to the operations lead. |
+| Undocumented mortgage rate, semantic | 5 | 0 | 0 | Declined before generation. |
+| CFPB records, semantic | 50 | 5 | 3 | Cited § 1024.40(b)(2) and both child paragraphs. |
+| Archived VA closure, semantic | 12 | 5 | 2 | Cited both steps in § 2.06 on page 19. |
+| Limit and excess, hybrid | 28 | 2 | 2 | Cited the rule at rank two and the condition at rank three after the final fragment checks. |
+
+The first development run reproduced the earlier keyword miss with all five passages in the prompt. The retest used the original ranking and restricted the prompt to governing evidence after checking for conflicts. One successful retest does not establish a general accuracy improvement. The final tab retained all seven panels on reload without another submission. No business writes. Conflicting rules, unsafe drafts and context exhaustion used offline fixtures. The separate 120-case evaluation is still pending.
+
 ## 2026-12-19 live chatbot demonstration
 
 **W2.10.5.2.** The [existing widget](../loan-user-agentic-python-service/README.md#view-retrieval-details) submitted seven questions in one Chrome tab on macOS with live Mistral calls. This is a check of per-reply evidence display. Each timing is a single observation, separate from the planned 120-case comparison and the earlier 60 financial experiments.

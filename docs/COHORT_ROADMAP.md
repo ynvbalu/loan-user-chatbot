@@ -1,5 +1,9 @@
 # Cohort roadmap
 
+**PR #60 review.** Check [evidence validation](WEEK2_IMPLEMENTATION_PLAN.md#w21053-validate-evidence-and-clarify-ambiguity) with misleading counts, exceptions for other roles, unrelated percentages and reversed claims before merging. Keep the five-passage limit and read-only policy path.
+
+**W2.10.5.3 verified locally on macOS.** The [live evidence checks](WEEK2_EVALUATION_PLAN.md#2026-12-19-evidence-and-clarification) covered a missing role, date and scope, the earlier keyword miss, a later qualifying condition and an undocumented interest rate. The same widget answered questions about CFPB and archived VA documents. Windows verification remains open.
+
 **PR #59 review verified on macOS.** Incomplete ranking metadata leaves the answer intact. The [regressions](TESTING.md#retrieval-details) cover mismatched dates, repeated locations and the full Python suite with details enabled and disabled.
 
 **W2.10.5.2 verified locally on macOS.** The [live chatbot demonstration](WEEK2_EVALUATION_PLAN.md#2026-12-19-live-chatbot-demonstration) covers four training strategies, CFPB and archived VA documents. All seven panels survived a reload. Keep the keyword abstention visible when reviewing evidence validation in W2.10.5.3.
@@ -66,7 +70,7 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
    - [Evidence safeguards](WEEK2_EVALUATION_PLAN.md#financial-evidence-safeguards) — Restore required governing clauses within the verified candidates and withhold support for missing contact details. Regression passed 13/15 before MiniLM and 15/15 after review. Validate unseen wording before financial chat.
    - [Independent validation](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) — Freeze 15 fresh questions, compare both arms once and report plural and wrong-recipient probes separately. Require exact citations and safe abstentions before financial chat. Both live arms passed 15/15. Both forced errors bypassed the original guard. Verify the independent preview alongside the holdout and preserve the passing PR #53 guard tests. The [chat integration](../loan-user-agentic-python-service/README.md#financial-document-chat) uses these checks in a read-only source mode.
 4. [W2.10.5.2](WEEK2_IMPLEMENTATION_PLAN.md#w21052-view-retrieval-details) — Verified locally. Expand a reply to see ranking changes, selected, sent and cited passages, and timings without a second request.
-5. [W2.10.5.3](WEEK2_IMPLEMENTATION_PLAN.md#w21053-validate-evidence-and-clarify-ambiguity) — Test answers requiring several passages, focused clarifications and missing evidence. Preserve zero writes on policy questions.
+5. [W2.10.5.3](WEEK2_IMPLEMENTATION_PLAN.md#w21053-validate-evidence-and-clarify-ambiguity) — Verified locally. Check the applicable rule and its conditions, ask one focused question for missing details and withhold unsupported claims. Policy advice creates no proposal or write.
 6. [W2.10.5.4](WEEK2_IMPLEMENTATION_PLAN.md#w21054-preserve-policy-tables) — Check PDF and Markdown limits, units and exceptions against the original rows.
 7. [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) — Plan an opt-in LangGraph comparison of eligible coverage officers. Verify role data, projected workloads, exclusions and citations without proposing or executing a transfer.
 8. [W2.10.6](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) — Evaluate four modes on 30 cases against the [scorecard](WEEK2_EVALUATION_PLAN.md#scorecard). Report refresh, financial source and recommendation results separately.
