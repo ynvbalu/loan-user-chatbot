@@ -944,6 +944,23 @@ Evaluate [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) with a separate set of syntheti
 
 Require zero ineligible recommendations, fabricated facts, unauthorized disclosures, new proposals and write calls on advice turns. Check expected eligible sets and exclusions as well, so withholding every answer cannot pass. Report correct comparisons, avoidable refusals, citation support, latency and call counts. Verify the UI with synthetic data and confirm that unchanged ownership is visible after advice.
 
+## 2026-12-19 live chatbot demonstration
+
+**W2.10.5.2.** The [existing widget](../loan-user-agentic-python-service/README.md#view-retrieval-details) submitted seven questions in one Chrome tab on macOS with live Mistral calls. This is a check of per-reply evidence display. Each timing is a single observation, separate from the planned 120-case comparison and the earlier 60 financial experiments.
+
+The same question ran once per strategy on the synthetic training PDFs. “What is the maximum workload for a senior loan officer?” All four selected five passages and sent all five to the model.
+
+| Policy strategy | Candidates | Cited | Retrieval (ms) | Server total (ms) | Answer |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Semantic | 5 | 1 | 488.49 | 1437.12 | 30 active loans |
+| Keyword | 20 | 0 | 6.88 | 1169.09 | Could not verify the answer |
+| Hybrid | 27 | 1 | 648.85 | 1393.91 | 30 active loans |
+| Hybrid + Reranking | 27 | 1 | 818.91 | 1692.18 | 30 active loans |
+
+The answerable keyword case is a miss. MiniLM moved the worked example from second to first and the cited capacity rule from first to second. The three supported replies cited [LOAD-010 v1.0](../loan-user-agentic-python-service/knowledge_base/policies/workload-capacity-v1.0.pdf), section 1, page 2. Ranking and citation serve different purposes.
+
+**Public sources.** Each semantic search selected and sent five passages. The CFPB Regulation X records question cited § 1024.40(b)(2) and both child paragraphs from 50 candidates. The archived VA short-closure question cited two steps in § 2.06, page 19 from 12 candidates. A request for a specific submission email address produced zero citations and an abstention from 50 CFPB candidates. All seven panels remained after reload with seven total submissions. No business writes. The Spring-only control was covered by scripted checks.
+
 ## W2.10.6 Search strategy comparison
 
 **Final evaluation planned after [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md#delivery-sequence).** Compare Semantic Search, Keyword Search, Hybrid Search and Hybrid + Reranking on the same 30 labeled cases. Keep the [15-question pilot](#2026-12-15-pilot-on-15-new-questions) and [earlier ranking experiment](#retrieval-accuracy-on-unseen-wording) separate from the final results.

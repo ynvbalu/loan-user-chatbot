@@ -8,6 +8,8 @@ Week 1 runs locally on Windows with sample loans. Start with the [setup instruct
 
 The [financial document search](loan-user-agentic-python-service/README.md#financial-document-chat) is a separate, opt-in source choice inside the same chatbot. With Mistral configured and the reviewed index available, enable `FINANCIAL_CHAT_ENABLED=true` in the service's local `.env`, restart FastAPI and select a CFPB or archived VA source from **Chat source**. This mode quotes indexed passages and cannot access loan operations.
 
+Enable [View retrieval details](loan-user-agentic-python-service/README.md#view-retrieval-details) to inspect the original ranking, model inputs, citations and timings below a document reply. Expanding a saved reply makes no new request.
+
 | Question | Where to look |
 | --- | --- |
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |

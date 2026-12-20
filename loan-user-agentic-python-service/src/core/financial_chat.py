@@ -5,6 +5,7 @@ import re
 from typing import get_args
 
 from src.config.provider import Provider
+from src.core import retrieval_details
 from src.core.models import ChatResponse, FinancialCitation, FinancialData, FinancialSource
 from src.core.token_usage import measure_tool
 from src.rag import chat, financial_evidence, financial_search
@@ -50,6 +51,8 @@ def _extract(question: str, scope: FinancialSource) -> ChatResponse:
                                       authority=scope, live=True)
     hits = report["candidates"]
     decision, chosen = financial_evidence.classify(question, hits, model, budget)
+    if trace := retrieval_details.current.get():
+        trace.cited.update(hits[i]["citation"]["chunk_id"] for i in chosen)
     return format_selection(scope, hits, decision, chosen, report.get("prompt_tokens"))
 
 

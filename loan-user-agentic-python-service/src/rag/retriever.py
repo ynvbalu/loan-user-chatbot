@@ -9,6 +9,7 @@ from datetime import date, timedelta
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from src.core import retrieval_details
 from src.core.prompt_loader import PromptConfigError, load_rag_prompt
 
 from . import query_rewrite, search
@@ -125,6 +126,8 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     except Exception:
         raise AnswerError("Chat request failed. Check provider usage before retrying") from None
 
+    if trace := retrieval_details.current.get():
+        trace.sent.update(hit["chunk_id"] for hit in evidence.values())
     if not valid_completion(reply):
         result = abstain("invalid_response")
     else:

@@ -2,6 +2,10 @@
 
 Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D55 · Keep retrieval details with the original reply
+
+2026-12-19 · Adopted. A second search could return different evidence and incur new charges. Record the scoped ranking, actual model inputs and accepted citations during the original turn. Bind a bounded, validated summary to the structured reply and reuse it on replay. Keep this opt-in because even uncited excerpts are visible in the tab. Preserve the plain-text contract and omit the panel on replies without a search.
+
 ## D54 · Verify each financial evidence group after filtering
 
 2026-12-19 · Adopted. A filter that removes an incidental list item can remove the only evidence for a separate requested fact. Retain the model's group boundaries through validation. Decline if filtering leaves any fact without its evidence, including when only the shared lead-in remains. Start new live evaluations in a separate folder so old decisions cannot be mixed with the revised checks.

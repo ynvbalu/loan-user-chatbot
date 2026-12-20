@@ -85,7 +85,7 @@ Both POST formats keep the existing session and request IDs. `/api/v1/process` r
 
 ### Policy search strategies
 
-**W2.10.5 is available through the chat API.** A request can select one strategy for document lookups, including copied headings and the policy portion of an eligibility check. Spring reads, transfers and approvals follow the existing paths. The optional [chatbot dropdown](#chatbot-search-dropdown) uses this same API. Retrieval details remain planned separately.
+**W2.10.5 is available through the chat API.** A request can select one strategy for document lookups, including copied headings and the policy portion of an eligibility check. Spring reads, transfers and approvals follow the existing paths. The optional [chatbot dropdown](#chatbot-search-dropdown) and [retrieval details](#view-retrieval-details) use this same API.
 
 | `search_strategy` | What runs |
 | --- | --- |
@@ -170,6 +170,31 @@ In the [12-question Mistral comparison](../docs/WEEK2_EVALUATION_PLAN.md#live-v5
 Try “Workload for a senior loan officer?” and expand **Policy sources**. If the model selects the senior row, its quote should include the heading “Maximum active” and the value “30 loans”. The 24 active files in the example are a separate value. The quote can include intervening rows because the application displays a continuous passage. Numbers in those neighboring rows cannot validate the selected row.
 
 The [evidence preparation code](src/rag/evidence.py) groups paragraphs, list items and recognized table rows before the model call. The [v5 prompt](src/prompts/rag/v5/answer.txt) asks the model to use one block per claim. Unrecognized layouts stay in the original text. There is no separate ingestion step for v5. See [supported formats](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#prepare-structured-evidence) and the [offline comparison](../docs/WEEK2_EVALUATION_PLAN.md#w2102-structured-evidence-checks).
+
+## View retrieval details
+
+**W2.10.5.2 is off by default.** For a trusted local demo, add `RAG_RETRIEVAL_DETAILS_ENABLED=true` to the ignored service `.env` or the Python process environment. It applies independently to any enabled document source. Save pending work before restarting FastAPI. A restart clears server sessions and approvals. Ask a fresh question in the chatbot. Older replies have no measurements to display.
+
+To reproduce the [seven live examples](../docs/WEEK2_EVALUATION_PLAN.md#2026-12-19-live-chatbot-demonstration), first prepare the [training library and optional CPU MiniLM assets](#policy-search-strategies) and [reviewed financial index](#financial-document-chat), including the Mistral and Qdrant credentials. Use these settings together for both libraries.
+
+```dotenv
+LLM_PROVIDER=mistral
+RAG_ENABLED=true
+RAG_SEARCH_STRATEGIES=semantic,keyword,hybrid,hybrid_reranked
+RAG_SEARCH_SELECTOR_ENABLED=true
+FINANCIAL_CHAT_ENABLED=true
+RAG_RETRIEVAL_DETAILS_ENABLED=true
+```
+
+1. Choose **Loan assistant** and ask “What is the maximum workload for a senior loan officer?” Compare the four **Search strategy** choices on the synthetic training PDFs. Each submission can incur charges. Only **Hybrid + Reranking** shows the combined rank before MiniLM and the final rank.
+2. Choose **CFPB · Regulation X** and ask “Which records must assigned personnel retrieve promptly under section 1024.40(b)(2)?” Try the archived VA manual with a question about a five-day office closure. These sources use semantic search with source-specific context selection. Treat the VA edition as historical.
+3. Expand **View retrieval details** under any of these replies. The structured response includes optional `retrieval` data tied to that turn. Opening the panel and restoring the tab reuse it. Replaying a cached request preserves its original timings. Plain-text responses stay unchanged. Replies that skip search have no panel.
+
+**Reading the counts.** Candidates are unique passages in the pool before final selection. Semantic policy search retrieves up to five, keyword up to 20, hybrid combines up to 20 per method and financial search verifies up to 64 within the chosen source. Selected lists up to five. Sent counts passages included in the model request. Cited counts passages supporting the displayed answer. A passage can be left out for space, sent but uncited, or quoted directly without a model call. A refusal can have five selected and zero cited.
+
+**Timing and scope.** Retrieval starts after scope preparation and any query rewrite. It includes applicable embedding, search, filtering, fusion and reranking. Keyword search uses local BM25 alone for ranking. Server total starts before the session lock and includes answer construction. Browser delivery is excluded. The panel shows the effective date or source edition and an abbreviated revision of the verified corpus.
+
+**Local data.** The panel can expose up to 220 characters per authorized passage, including uncited text. Treat excerpts as reference material. Keep the demo limited to public documents and public training material. The tab retains the details with the reply until cleared. Use **New Chat** to clear the conversation. Keep the feature disabled on shared deployments.
 
 ## Chatbot search dropdown
 
