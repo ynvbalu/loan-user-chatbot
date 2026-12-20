@@ -101,11 +101,92 @@ class PolicyChatTests(unittest.TestCase):
         self.search.side_effect = self.run_search
         key = self.hit["chunk_id"]
         point = SimpleNamespace(payload={"chunk_id": key})
-        scope = retriever.search.SearchScope("2026-12-13", "test", 1, {"one": point}, {key: self.hit})
+        scope = retriever.search.SearchScope("2026-12-13", "test", 1, {"one": point}, {key: self.hit},
+                                            manifest_revision="c" * 64)
         self.enterContext(patch.object(retriever.search, "prepare_scope", return_value=scope))
         return self.enterContext(patch.object(
             retriever.search, "dense_rankings", return_value=({"search": [dict(self.hit, rank=1)]}, 12)
         ))
+
+    @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
+    def test_details_stay_with_the_original_request_in_each_mode(self):
+        dense = self.use_local_scope()
+        with patch.object(minilm, "load_scorer", return_value=Mock(return_value=[1.0])):
+            for mode in SearchStrategy:
+                key = str(uuid4())
+                reply = self.send(search_strategy=mode, request_id=key)
+                details = reply["retrieval"]
+                self.assertEqual((details["strategy"], details["scope"]), (mode, "policy"))
+                self.assertEqual(details["revision"], "c" * 64)
+                self.assertEqual(details["vector_store"], None if mode == "keyword" else "Qdrant")
+                self.assertEqual(details["embedding_model"], None if mode == "keyword" else "test")
+                self.assertGreaterEqual(details["total_ms"], details["retrieval_ms"])
+                self.assertEqual(details["candidates"], 1)
+                first = details["passages"][0]
+                self.assertEqual(first["previous_rank"], 1 if mode == "hybrid_reranked" else None)
+                self.assertTrue(first["sent"] and first["cited"])
+                self.assertNotIn("private-path", json.dumps(details))
+                self.assertNotIn("chunk_id", json.dumps(details))
+                replay = self.send(search_strategy=mode, request_id=key)
+                self.assertEqual(details, replay["retrieval"])
+                self.assertEqual(replay["metadata"]["tool_calls"], 0)
+        self.assertEqual(dense.call_count, 3)
+        self.assertEqual(self.model.invoke.call_count, 4)
+        self.assertNotIn("retrieval", self.send("Which rules apply?"))
+        with patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", False):
+            self.assertNotIn("retrieval", self.send(search_strategy=mode, request_id=key))
+
+    @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
+    def test_reranked_details_track_ids_across_truncation_and_budget(self):
+        from src.core.context import ContextLimitExceeded
+        from src.rag import hybrid_search
+        self.use_local_scope()
+        hits = [dict(self.hit, rank=i, chunk_id=str(i) * 64, section=str(i),
+                     text=RULE + " " + "z" * 500) for i in range(1, 7)]
+        budget = Mock()
+        budget.remaining_tokens.side_effect = [10, 5, ContextLimitExceeded()]
+        self.chat.return_value = (self.model, budget)
+        with patch.object(hybrid_search, "fuse", return_value=hits), patch.object(
+                minilm, "load_scorer", return_value=Mock(return_value=[3, 4, 5, 6, 1, 2])):
+            result = self.send(search_strategy="hybrid_reranked")
+        details = result["retrieval"]
+        self.assertEqual(details["candidates"], 6)
+        rows = details["passages"]
+        self.assertEqual([r["previous_rank"] for r in rows], [4, 3, 2, 1, 6])
+        self.assertEqual([r["rank"] for r in rows], [1, 2, 3, 4, 5])
+        self.assertEqual([r["sent"] for r in rows], [True, True, False, False, False])
+        self.assertEqual([r["cited"] for r in rows], [True, False, False, False, False])
+        self.assertEqual(len(rows[0]["excerpt"]), 220)
+        self.assertEqual(rows[0]["section"], "4")
+
+    @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
+    def test_incomplete_ranking_cannot_change_a_valid_answer_or_replay(self):
+        dense = self.use_local_scope()
+        # A weak hit is excluded before generation and may lack display metadata.
+        sparse = {"score": 0.01, "chunk_id": "b" * 64, "rank": 2}
+        dense.return_value = ({"search": [self.hit, sparse]}, 12)
+        key = str(uuid4())
+        result = self.send(request_id=key)
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertIn(RULE, result["message"])
+        self.assertNotIn("retrieval", result)
+        replay = self.send(request_id=key)
+        self.assertEqual(replay["message"], result["message"])
+        self.assertNotIn("retrieval", replay)
+        self.model.invoke.assert_called_once()
+        dense.assert_called_once()
+
+    @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
+    def test_weak_matches_are_selected_but_not_sent_or_cited(self):
+        dense = self.use_local_scope()
+        dense.return_value = ({"search": [dict(self.hit, rank=1, score=0.01)]}, 8)
+        result = self.send()
+        self.assertEqual(result["status"], "NEEDS_INPUT")
+        row = result["retrieval"]["passages"][0]
+        self.assertFalse(row["sent"] or row["cited"])
+        self.model.invoke.assert_not_called()
+        with patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", False):
+            self.assertNotIn("retrieval", self.send())
 
     def test_search_selector_requires_both_flags_and_only_exposes_configured_strategies(self):
         url = "/api/v1/policy/search-strategies"
@@ -458,6 +539,7 @@ class PolicyChatTests(unittest.TestCase):
             with self.subTest(command=text):
                 self.assertFalse(policy_tool.is_policy_request(text, policy))
 
+    @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
     def test_copied_heading_and_table_label_return_matching_verified_passages(self):
         # Use the reviewed library for routing and synthetic scoped hits for retrieval.
         workload = dict(self.hit, document_id="LOAD-010", version="1.0", section="5", page=4,
@@ -492,10 +574,15 @@ class PolicyChatTests(unittest.TestCase):
                     self.assertIn(ref["quote"], hit["text"])
                     self.assertEqual(ref["page"], hit["page"])
                     self.assertEqual(ref["chunk_id"], hit["chunk_id"])
+                    self.assertNotIn("retrieval", result)
             self.assertEqual(rank.call_count, 2)
+            scope.manifest_revision = "c" * 64
             keyword = self.send("Half day correction?", search_strategy="keyword")
             self.assertEqual(keyword["status"], "SUCCESS")
             self.assertIn("Count the day.", keyword["message"])
+            row, = keyword["retrieval"]["passages"]
+            self.assertTrue(row["cited"])
+            self.assertFalse(row["sent"])
             self.assertEqual(rank.call_count, 2)
         self.chat.assert_not_called()
         self.business.assert_not_called()

@@ -14,7 +14,8 @@ from .chunking import ChunkingError
 from .embeddings import embedding_key
 from .financial import CATALOG, HOME
 from .financial_clauses import DEPTH, mark_dependencies, select
-from .financial_index import CITATION, FINANCIAL, search_snapshot
+from .financial_index import CITATION, FINANCIAL, REVIEWED, search_snapshot
+from .strategy import SearchStrategy
 from .ingestion import IngestionError
 from .mistral_embeddings import MAX_INPUT_BYTES, PINNED_MODEL, EmbeddingError, embed_batch
 from .qdrant import connect
@@ -65,7 +66,11 @@ def run(question: str, *, issuer: str, source_id=None, edition=None, authority=N
     if not live or not allowed:
         return report
 
+    from time import monotonic
+    from src.core import retrieval_details
+
     remaining()
+    started = monotonic()
     with connect(spec=FINANCIAL, transport=qdrant_transport) as store:
         if store.spec != FINANCIAL or check_collection(store).points != len(points):
             raise VectorStoreError("Unexpected financial collection or size. Verify the index")
@@ -74,9 +79,14 @@ def run(question: str, *, issuer: str, source_id=None, edition=None, authority=N
             remaining()
             batch = embed_batch(client, key, [question.strip()], model=PINNED_MODEL)
         ranked = verified_rank(store, batch.vectors[0], allowed, chunks, DEPTH, render=_passage)
+        count = len(ranked)
         ranked = select(question, ranked)
         mark_dependencies(ranked, chunks.values())
     remaining()
+    if ranked and (trace := retrieval_details.current.get()):
+        trace.record(scope=authority, strategy=SearchStrategy.SEMANTIC, revision=REVIEWED,
+                     as_of=ranked[0]["citation"]["edition"], model=PINNED_MODEL,
+                     candidates=count, hits=ranked, since=started)
     return dict(report, status="candidates", candidates=ranked, prompt_tokens=batch.prompt_tokens)
 
 

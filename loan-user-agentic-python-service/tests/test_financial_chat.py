@@ -69,11 +69,13 @@ class FinancialChatTests(unittest.TestCase):
         self.search.assert_not_called()
         self.model.invoke.assert_not_called()
 
+    @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
     def test_scoped_replay_and_plain_text(self):
         key = str(uuid4())
         reply = self.send(request_id=key).json()
         self.assertEqual(reply["tool_used"], "search_financial_documents")
         self.assertEqual(reply["status"], "SUCCESS")
+        self.assertNotIn("retrieval", reply)
         self.assertEqual(reply["metadata"]["tool_calls"], 1)
         self.assertEqual(reply["data"]["embedding_tokens"], 8)
         self.assertIn("consumerfinance.gov/rules-policy/regulations/1024/40/#b-2", reply["message"])

@@ -1,4 +1,6 @@
 import { financialLabels, readFinancial, type FinancialEvidence, type FinancialSource } from './financial';
+import { isStrategy, readRetrieval, strategyLabels, type Retrieval, type SearchStrategy } from './retrieval';
+export { strategyLabels, type SearchStrategy } from './retrieval';
 
 export interface PolicyCitation {
   reference: number;
@@ -14,29 +16,18 @@ export interface ChatMessage {
   sender: 'user' | 'bot';
   text: string;
   citations?: PolicyCitation[];
+  policyAsOf?: string;
   financial?: FinancialEvidence;
+  retrieval?: Retrieval;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export const strategyLabels = {
-  semantic: 'Semantic Search',
-  keyword: 'Keyword Search',
-  hybrid: 'Hybrid Search',
-  hybrid_reranked: 'Hybrid + Reranking',
-} as const;
-
-export type SearchStrategy = keyof typeof strategyLabels;
-
 export interface SearchOptions {
   default: SearchStrategy;
   strategies: SearchStrategy[];
-}
-
-function isStrategy(value: unknown): value is SearchStrategy {
-  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(strategyLabels, value);
 }
 
 export function readSearchOptions(value: unknown): SearchOptions | undefined {
@@ -68,21 +59,28 @@ export function readCitations(value: unknown): PolicyCitation[] | undefined {
   return citations;
 }
 
-export function chatReply(payload: unknown, source?: FinancialSource): ChatMessage {
+export function chatReply(payload: unknown, source?: FinancialSource, strategy?: SearchStrategy): ChatMessage {
   if (!isRecord(payload) || typeof payload.message !== 'string' || !payload.message.trim()) {
     throw new Error('Missing chatbot message');
   }
   const text = payload.message.trim();
+  const withDetails = (reply: ChatMessage): ChatMessage => {
+    if (payload.tool_used !== (source ? 'search_financial_documents' : 'search_loan_policies') ||
+        (payload.status !== 'SUCCESS' && payload.status !== (source ? 'MESSAGE' : 'NEEDS_INPUT'))) return reply;
+    const details = readRetrieval(payload.retrieval, reply.citations, reply.financial, reply.policyAsOf);
+    if (!details || details.scope !== (source ?? 'policy') || details.strategy !== (strategy ?? 'semantic')) return reply;
+    return { ...reply, retrieval: details };
+  };
   if (payload.status === 'SUCCESS' && (source || payload.tool_used === 'search_financial_documents')) {
     const financial = readFinancial(payload.data);
     if (payload.tool_used !== 'search_financial_documents' || !financial || financial.source !== source) {
       return { sender: 'bot', text: 'Could not verify the financial citations.' };
     }
     const label = financialLabels[financial.source] + ' · ' + financial.citations[0].edition + ' edition';
-    return { sender: 'bot', text: label, financial };
+    return withDetails({ sender: 'bot', text: label, financial });
   }
   if (payload.tool_used !== 'search_loan_policies' || payload.status !== 'SUCCESS' || !isRecord(payload.data)) {
-    return { sender: 'bot', text };
+    return payload.status === 'SUCCESS' ? { sender: 'bot', text } : withDetails({ sender: 'bot', text });
   }
   const citations = readCitations(payload.data.citations);
   if (!citations) return { sender: 'bot', text };
@@ -95,5 +93,7 @@ export function chatReply(payload: unknown, source?: FinancialSource): ChatMessa
       ', section ' + ref.section + ', ' + ref.heading + page;
   }).join('\n');
   const compact = (text + '\n').replace('\n' + sources + '\n', '\n').trim();
-  return { sender: 'bot', text: compact, citations };
+  const policyAsOf = typeof payload.data.as_of === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.data.as_of)
+    ? payload.data.as_of : undefined;
+  return withDetails({ sender: 'bot', text: compact, citations, policyAsOf });
 }

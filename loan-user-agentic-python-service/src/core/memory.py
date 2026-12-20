@@ -11,7 +11,7 @@ from uuid import UUID
 from langchain_core.chat_history import InMemoryChatMessageHistory
 from langchain_core.messages import AIMessage, HumanMessage
 
-from src.core.models import AvailabilityData, ChatResponse, LoanCountData
+from src.core.models import AvailabilityData, ChatResponse, LoanCountData, RetrievalDetails
 from src.rag.strategy import SearchStrategy
 
 MAX_EXCHANGES = 10
@@ -120,6 +120,7 @@ class Reply:
     structured: ChatResponse | None = None
     replayed: bool = False
     created: float = field(default_factory=monotonic)
+    retrieval: RetrievalDetails | None = None
 
 
 @dataclass

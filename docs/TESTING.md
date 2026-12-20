@@ -40,6 +40,12 @@ The offline suite keeps policy search disabled on the test server. The selector 
 
 For a manual comparison with a configured training library, follow the [dropdown setup](../loan-user-agentic-python-service/README.md#chatbot-search-dropdown). Only send synthetic questions. Changing the dropdown alone must never submit a message.
 
+## Retrieval details
+
+Run the full Python suite again with `RAG_RETRIEVAL_DETAILS_ENABLED=true` in the test process. This catches dependencies on optional ranking fields in copied policy and financial replies. Use the same scripted providers with the flag off. No provider credits are needed.
+
+The browser suite covers keyboard and narrow-screen use, rank changes, request counts, saved dates, repeated locations, clipped Unicode text and incomplete evidence. To run just those checks on macOS, use `npm --prefix e2e test -- --grep "retrieval details|policy details must|financial ranking matches|financial results and abstentions"` from the repository root with `E2E_LIVE` unset.
+
 ## What runs
 
 | Component | Loopback port | Behavior |

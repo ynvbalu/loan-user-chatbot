@@ -7,9 +7,11 @@ import math
 import sys
 from dataclasses import dataclass
 from datetime import date
+from time import monotonic
 
 import httpx
 
+from src.core import retrieval_details
 from src.core.prompt_loader import PromptConfigError
 from src.core.turn_deadline import remaining
 
@@ -59,6 +61,7 @@ class SearchScope:
     points: dict[str, VectorPoint]
     chunks: dict[str, dict]
     revision: str | None = None
+    manifest_revision: str | None = None
 
 
 def prepare_scope(question: str, as_of: str | None) -> SearchScope:
@@ -78,7 +81,8 @@ def prepare_scope(question: str, as_of: str | None) -> SearchScope:
     allowed = {key: p for key, p in points.items() if _eligible(p.payload, when, reference)}
     ids = {p.payload["chunk_id"] for p in allowed.values()}
     local = {c["chunk_id"]: c for c in chunks if c["chunk_id"] in ids}
-    return SearchScope(when, bundle["returned_model"], len(points), allowed, local, revision)
+    return SearchScope(when, bundle["returned_model"], len(points), allowed, local, revision,
+                       revisions.digest(bundle["manifest"]))
 
 
 def passage(chunk: dict) -> dict:
@@ -137,12 +141,16 @@ def rank_groups(question: str, scope: SearchScope, groups: dict[str, dict[str, V
                 strategy: SearchStrategy, *, embedding_query: str | None = None,
                 **transports) -> tuple[dict, int | None]:
     """Use expanded wording only for the shared embedding, never for BM25 or MiniLM."""
+    started = monotonic()
     remaining()
     strategy = SearchStrategy(strategy)
     if embedding_query is None:
         embedding_query = question
     if strategy == SearchStrategy.SEMANTIC:
-        return dense_rankings(embedding_query, scope, groups, TOP_K, **transports)
+        rankings, tokens = dense_rankings(embedding_query, scope, groups, TOP_K, **transports)
+        if len(groups) == 1:
+            retrieval_details.policy_ranking(scope, strategy, next(iter(rankings.values())), started)
+        return rankings, tokens
 
     from . import hybrid_search, minilm
 
@@ -160,7 +168,10 @@ def rank_groups(question: str, scope: SearchScope, groups: dict[str, dict[str, V
             # A BM25 match can still qualify independently of its vector similarity.
             vectors = [row for row in dense[name] if row["score"] >= MIN_SCORE]
             hits = hybrid_search.fuse(vectors, hits)
+        previous = None
         if scorer is not None and hits:
+            if retrieval_details.current.get() and len(groups) == 1:
+                previous = {hit["chunk_id"]: rank for rank, hit in enumerate(hits, 1)}
             remaining()
             try:
                 hits = minilm.rerank(question, hits, scorer)
@@ -169,6 +180,8 @@ def rank_groups(question: str, scope: SearchScope, groups: dict[str, dict[str, V
             except Exception as exc:
                 raise StrategyUnavailable("Local reranking failed") from exc
         remaining()
+        if len(groups) == 1:
+            retrieval_details.policy_ranking(scope, strategy, hits, started, previous)
         rankings[name] = hits[:TOP_K]
     return rankings, tokens
 

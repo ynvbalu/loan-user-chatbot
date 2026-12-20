@@ -27,6 +27,8 @@ import {
 } from '../services/chat';
 import PolicySources from './PolicySources';
 import FinancialSources from './FinancialSources';
+import RetrievalDetails from './RetrievalDetails';
+import { readRetrieval } from '../services/retrieval';
 import { financialLabels, isFinancialSource, readFinancial, type FinancialSource } from '../services/financial';
 import { AppDispatch } from '../store';
 
@@ -80,11 +82,13 @@ function initialChat(): { id: string; messages: ChatMessage[]; source?: Financia
       const messages: ChatMessage[] = [];
       for (const msg of chat.messages.slice(-20)) {
         if (typeof msg?.text !== 'string' || (msg.sender !== 'user' && msg.sender !== 'bot')) continue;
-        messages.push({
-          sender: msg.sender, text: msg.text,
-          citations: msg.sender === 'bot' ? readCitations(msg.citations) : undefined,
-          financial: msg.sender === 'bot' ? readFinancial(msg.financial) : undefined,
-        });
+        const citations = msg.sender === 'bot' ? readCitations(msg.citations) : undefined;
+        const policyAsOf = citations && typeof msg.policyAsOf === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(msg.policyAsOf)
+          ? msg.policyAsOf : undefined;
+        const financial = msg.sender === 'bot' ? readFinancial(msg.financial) : undefined;
+        const retrieval = msg.sender === 'bot' && (!msg.citations || citations) && (!msg.financial || financial)
+          ? readRetrieval(msg.retrieval, citations, financial, policyAsOf) : undefined;
+        messages.push({ sender: msg.sender, text: msg.text, citations, policyAsOf, financial, retrieval });
       }
       return { id: chat.id, messages, source: isFinancialSource(chat.source) ? chat.source : undefined };
     }
@@ -281,7 +285,7 @@ const ChatbotWidget: React.FC = () => {
         return;
       }
       if (!response.ok) throw new Error('API error');
-      const reply = chatReply(await response.json(), submission.source);
+      const reply = chatReply(await response.json(), submission.source, submission.strategy);
       setChatHistory((prev) => [
         ...prev,
         previous && !submission.source
@@ -451,18 +455,21 @@ const ChatbotWidget: React.FC = () => {
                     px: 2,
                     py: 1,
                     borderRadius: 2,
-                    maxWidth: msg.citations || msg.financial ? '100%' : '80%',
+                    maxWidth: msg.citations || msg.financial || msg.retrieval ? '100%' : '80%',
+                    width: msg.retrieval ? '100%' : undefined,
                     minWidth: 0,
                     fontSize: 15,
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-word',
                     overflowWrap: 'break-word',
-                    fontFamily: msg.sender === 'bot' && !msg.citations && !msg.financial ? 'monospace' : 'inherit',
+                    fontFamily: msg.sender === 'bot' && !msg.citations && !msg.financial && !msg.retrieval
+                      ? 'monospace' : 'inherit',
                   }}
                 >
                   {msg.sender === 'bot' ? <pre style={{ margin: 0, font: 'inherit', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{msg.text}</pre> : msg.text}
                   {msg.citations && <PolicySources citations={msg.citations} />}
                   {msg.financial && <FinancialSources evidence={msg.financial} />}
+                  {msg.retrieval && <RetrievalDetails details={msg.retrieval} />}
                 </Box>
               </Box>
             ))}

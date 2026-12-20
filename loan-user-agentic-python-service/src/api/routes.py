@@ -11,7 +11,7 @@ from src.config.pricing import RATES
 from src.config import settings
 from src.rag.strategy import SearchStrategy
 from src.config.settings import LLM_MODEL, LLM_PROVIDER, PROMPT_VERSION, TURN_TIMEOUT_SECONDS
-from src.core import backend_client as backend, financial_chat
+from src.core import backend_client as backend, financial_chat, retrieval_details
 from src.core.models import (
     ChatResponse, ChatStatus, FinancialSource, PolicySearchOptions, RequestMetrics, StructuredChatResponse, UserInput,
 )
@@ -114,7 +114,8 @@ async def process_structured(user_input: UserInput, request: Request = None) -> 
     """Return the last tool outcome or conversational message, with usage for this request."""
     reply, usage = await _measured_request(user_input, request)
     outcome = reply.structured or ChatResponse(message=reply.answer, status="MESSAGE")
-    return StructuredChatResponse(**outcome.model_dump(), metadata=usage)
+    return StructuredChatResponse(**outcome.model_dump(), metadata=usage,
+                                  retrieval=reply.retrieval if settings.RAG_RETRIEVAL_DETAILS_ENABLED else None)
 
 
 async def _measured_request(user_input: UserInput, request: Request | None) -> tuple[Reply, RequestMetrics]:
@@ -204,11 +205,28 @@ async def _process(user_input: UserInput) -> Reply:
 
 
 async def _process_turn(user_input: UserInput, text: str, chat: Conversation, fingerprint: bytes) -> Reply:
+    started = monotonic()
+
+    async def answer(operation_id):
+        if not settings.RAG_RETRIEVAL_DETAILS_ENABLED:
+            return await _answer(user_input, text, chat, operation_id, fingerprint)
+        trace = retrieval_details.RetrievalTrace(started)
+        token = retrieval_details.current.set(trace)
+        try:
+            result = await _answer(user_input, text, chat, operation_id, fingerprint)
+            try:
+                return replace(result, retrieval=trace.finish(result.structured))
+            except ValueError:
+                logger.warning("Omitted inconsistent retrieval details")
+                return result
+        finally:
+            retrieval_details.current.reset(token)
+
     async with chat.serialized():
         backend.remaining()
         key = user_input.request_id
         if key is None:
-            return await _answer(user_input, text, chat, None, fingerprint)
+            return await answer(None)
 
         # Check under the session lock, before removing a pending approval.
         previous = chat.replay(key)
@@ -219,7 +237,7 @@ async def _process_turn(user_input: UserInput, text: str, chat: Conversation, fi
 
         operation_id = uuid5(NAMESPACE_URL, f"loan-chat/{user_input.session_id}/{key}")
         try:
-            reply = await _answer(user_input, text, chat, operation_id, fingerprint)
+            reply = await answer(operation_id)
         except (Exception, asyncio.CancelledError) as exc:
             # An interrupted write may still commit on the worker thread.
             limit = backend.deadline.get()

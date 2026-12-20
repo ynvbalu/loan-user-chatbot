@@ -3,6 +3,7 @@ import json
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from src.core import retrieval_details
 from src.core.prompt_loader import load_financial_check
 from src.core.turn_deadline import remaining
 from src.rag import chat
@@ -111,6 +112,8 @@ def classify(question, hits, model, budget):
     except Exception:
         raise chat.AnswerError("Evidence check failed") from None
     remaining()
+    if (trace := retrieval_details.current.get()) and trace.ranking:
+        trace.sent.update(h["citation"]["chunk_id"] for h in hits)
     if not chat.valid_completion(reply) or not isinstance(reply.content, str):
         return "invalid_completion", []
     decision, parts = _selection(reply.content, choices)

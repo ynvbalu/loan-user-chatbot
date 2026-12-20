@@ -1,5 +1,21 @@
 # Implementation progress
 
+## 2026-12-19 · PR #59 retrieval details review
+
+Enabling the panel across the full suite exposed nine failures in simulated lookups without complete ranking data. An additional regression reproduced a partial ranking that suppressed a valid answer. The service now discards incomplete details and preserves the answer on first delivery and replay. Direct quotes still show as cited without a model send. Two new Chrome cases exposed incorrect policy dates and citation reuse. The widget checks the policy date after reload and matches each financial excerpt to a distinct citation, even when the location repeats.
+
+**macOS checks.** All 540 Python tests passed in each of four configurations, with the flag on and off for both scripted providers. All 41 Chrome scenarios passed with each provider. All nine Spring tests, lint, TypeScript and production build passed. The Vite bundle warning above 500 kB remains.
+
+**Offline verification.** All four financial previews passed. The verifier reproduced the run 8 CSV exactly. A separate check passed 73 reviewed passages and all 60 saved decisions through the server formatter and frontend parser, retaining all 92 citations. No new paid calls or Windows checks. The earlier keyword miss remains a retrieval evaluation finding.
+
+## 2026-12-19 · W2.10.5.2 View retrieval details
+
+The [opt-in panel](../loan-user-agentic-python-service/README.md#view-retrieval-details) keeps each reply's strategy, source, revision, timings and up to five ranked excerpts. It distinguishes passages sent to the model from cited passages and shows both ranks when MiniLM runs. The structured API omits details by default. Plain text and business operations are unchanged. Enable the flag, restart FastAPI and ask a new document question to try it.
+
+**Scripted checks on macOS.** All 539 Python tests and 39 Chrome scenarios passed with each simulated provider, OpenAI and Mistral. All nine Spring tests, frontend lint, TypeScript and Vite build passed. Vite warned about bundles over 500 kB. Coverage includes a fourth-to-first move, omitted context, refusals, retries, malformed details, older replies, narrow screens and tab restoration. Windows was unavailable.
+
+**Live demo on macOS.** [Seven frontend submissions](WEEK2_EVALUATION_PLAN.md#2026-12-19-live-chatbot-demonstration) used the training PDFs, CFPB and archived VA sources. Three policy methods answered the workload question. Keyword search withheld a supported answer. The two supported public questions cited three and two passages respectively. The unsupported email question was declined. Expanding and restoring all seven panels required no additional chat submissions. No business writes. Keep uncited excerpts local and review the keyword miss separately.
+
 ## 2026-12-19 · PR #58 financial comparison review
 
 Five new regression tests reproduced twelve failing cases. An implicit present-shift question could receive a historical answer. Filtering could remove evidence for one requested fact or discard an explicitly requested third item. A heading could qualify an unfinished instruction. The report could accept a different answer, prompt, label set or passage order. The revised checks preserve each evidence group, distinguish follow-up requests, check complete text and rebuild the exact shortlist and reply. See the [verification guide](../loan-user-agentic-python-service/README.md#financial-comparison).

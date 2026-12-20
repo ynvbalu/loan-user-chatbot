@@ -279,6 +279,107 @@ const strategiesUrl = '**/api/v1/policy/search-strategies';
 const strategyOptions = { default: 'semantic', strategies: ['semantic', 'keyword', 'hybrid', 'hybrid_reranked'] };
 const strategyPicker = (page: Page) => page.getByRole('combobox', { name: 'Search strategy' });
 
+const ranking = {
+  scope: 'policy', strategy: 'hybrid_reranked', as_of: '2026-12-13', revision: 'a'.repeat(64),
+  embedding_model: 'mistral-embed', vector_store: 'Qdrant', candidates: 9, retrieval_ms: 245, total_ms: 1520,
+  passages: [
+    { rank: 1, previous_rank: 4, document_id: 'LOAN-POL-001', version: '2.0', section: '1', page: 2,
+      excerpt: 'The source must be out of office.', sent: true, cited: true },
+    { rank: 2, previous_rank: 1, document_id: 'CHAT-004', version: '1.0', section: '2', page: null,
+      excerpt: 'Confirmation expires.', sent: true, cited: true },
+    { rank: 3, previous_rank: 2, document_id: 'CHAT-004', version: '1.0', section: '3', page: null,
+      excerpt: '<img src=x onerror=alert(1)>', sent: true, cited: false },
+    { rank: 4, previous_rank: 7, document_id: 'CHAT-004', version: '1.0', section: '4', page: null,
+      excerpt: 'x'.repeat(220), sent: false, cited: false },
+  ],
+};
+
+test('retrieval details keep the original ranks, timing and citations without another search', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.route(strategiesUrl, route => route.fulfill({ json: strategyOptions }));
+  let requests = 0;
+  await page.route('**/api/v1/process/structured', route => {
+    requests++;
+    return route.fulfill({ json: { ...policyReply, retrieval: ranking } });
+  });
+  await openChat(page);
+  await strategyPicker(page).selectOption('hybrid_reranked');
+  await ask(page, 'What are the transfer rules?', /Check the owner/);
+  await strategyPicker(page).selectOption('keyword');
+  const summary = page.getByText('View retrieval details', { exact: true }).locator('..');
+  await summary.press('Enter');
+  const details = page.getByRole('region', { name: 'Retrieval details' });
+  await expect(details).toContainText('Hybrid + Reranking');
+  await expect(details).toContainText('245 ms');
+  await expect(details).toContainText('1.52 s');
+  await expect(details.locator('li').first()).toContainText('4 → 1');
+  await expect(details.getByText('Cited', { exact: true }).locator('xpath=ancestor::li')).toHaveCount(2);
+  await expect(details.locator('li').last()).toContainText('Not sent to model');
+  await expect(details.locator('img')).toHaveCount(0);
+  expect(await details.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+  await summary.click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await summary.click();
+  await expect(details).toContainText('Hybrid + Reranking');
+  expect(requests).toBe(1);
+  await page.getByRole('button', { name: 'New Chat' }).click();
+  await expect(summary).toHaveCount(0);
+});
+
+test('policy details must match the answer date and cannot reuse one citation for two rows', async ({ page }) => {
+  const details = { ...ranking, strategy: 'semantic', candidates: 2,
+    passages: ranking.passages.slice(0, 2).map(row => ({ ...row, previous_rank: null })) };
+  const duplicate = { ...details.passages[0], rank: 3, excerpt: 'A different passage from the same section.' };
+  const responses = [
+    { ...details, as_of: '2026-12-01' },
+    { ...details, candidates: 3, passages: [...details.passages, duplicate] },
+    details,
+  ];
+  let index = 0;
+  await page.route('**/api/v1/process/structured', route =>
+    route.fulfill({ json: { ...policyReply, retrieval: responses[index++] } }));
+  await openChat(page);
+  for (const i of responses.keys()) await ask(page, 'Policy ' + i, /Check the owner/);
+  const panels = page.getByText('View retrieval details', { exact: true });
+  await expect(panels).toHaveCount(1);
+  await page.evaluate(() => {
+    const saved = JSON.parse(sessionStorage.getItem('loan-chat-v1')!);
+    saved.messages.at(-1).retrieval.as_of = '2026-12-01';
+    sessionStorage.setItem('loan-chat-v1', JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await expect(page.getByText(/Check the owner first/)).toHaveCount(3);
+  await expect(panels).toHaveCount(0);
+  expect(index).toBe(3);
+});
+
+test('retrieval details reject mismatches and stay hidden on skipped and legacy replies', async ({ page }) => {
+  const empty = { ...ranking, strategy: 'semantic', passages: [], candidates: 0 };
+  const missing = { message: 'No matching passage.', status: 'NEEDS_INPUT', tool_used: 'search_loan_policies' };
+  const responses = [
+    { ...missing, retrieval: empty },
+    { ...missing, retrieval: { ...empty, total_ms: -1 } },
+    { ...missing, retrieval: { ...empty, strategy: 'hybrid' } },
+    { ...missing, retrieval: { ...empty, scope: 'regulation' } },
+    { ...missing, retrieval: { ...empty, candidates: 1, passages: [ranking.passages[2]] } },
+    { ...missing, tool_used: 'check_user_ooo', retrieval: empty },
+    { ...missing, status: 'MESSAGE', tool_used: null },
+    missing,
+  ];
+  let count = 0;
+  await page.route('**/api/v1/process/structured', route => route.fulfill({ json: responses[count++] }));
+  await openChat(page);
+  for (const [i] of responses.entries()) {
+    await ask(page, 'Lookup ' + i, /No matching passage/);
+    await expect(page.getByText('View retrieval details')).toHaveCount(1);
+  }
+  await page.getByText('View retrieval details').click();
+  await expect(page.getByText('No passages matched.')).toBeVisible();
+  expect(count).toBe(responses.length);
+});
+
 test('policy search uses the keyboard choice per submission and resets in a new chat', async ({ page, context }) => {
   await context.route(strategiesUrl, route => route.fulfill({ json: strategyOptions }));
   const sent: string[] = [];
@@ -573,6 +674,60 @@ const financeReply = {
     url: 'https://www.consumerfinance.gov/rules-policy/regulations/1024/40/#b-2',
   }] },
 };
+
+test('financial results and abstentions show their own read-only rankings', async ({ page }) => {
+  await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
+  const passage = { ...ranking.passages[0], previous_rank: null, document_id: 'CFPB-1024.40',
+    version: '2023-04-19', section: 'b-2', page: null, excerpt: financeReply.data.citations[0].quote };
+  const retrieval = { ...ranking, scope: 'regulation', strategy: 'semantic', as_of: passage.version,
+    candidates: 1, passages: [passage] };
+  let count = 0;
+  await page.route('**/api/v1/process/structured', route => route.fulfill({ json: ++count === 1
+    ? { ...financeReply, data: { ...financeReply.data, retrieved: 1 }, retrieval }
+    : { message: 'No evidence.', status: 'MESSAGE', tool_used: 'search_financial_documents',
+      retrieval: { ...retrieval, passages: [{ ...passage, cited: false }] } } }));
+  await openChat(page, '/metrics');
+  await sourcePicker(page).selectOption('regulation');
+  await ask(page, 'Which records?', /Regulation X/);
+  await ask(page, 'What address?', /No evidence/);
+  await sourcePicker(page).selectOption('historical_manual');
+  const toggles = page.getByText('View retrieval details', { exact: true });
+  await expect(toggles).toHaveCount(2);
+  await toggles.first().click();
+  await toggles.last().click();
+  const panels = page.getByRole('region', { name: 'Retrieval details' });
+  await expect(panels.first()).toContainText('CFPB · Regulation X');
+  await expect(panels.first().locator('li')).toContainText('Cited');
+  await expect(panels.last().locator('li')).toContainText('Not cited');
+  expect(count).toBe(2);
+});
+
+test('financial ranking matches each cited excerpt once, even at a shared location', async ({ page }) => {
+  const citation = financeReply.data.citations[0];
+  const quote = 'A second record.\n  ' + '📘'.repeat(230);
+  const other = { ...citation, quote };
+  const excerpt = Array.from(quote.replace(/\s+/g, ' ')).slice(0, 219).join('') + '…';
+  const row = { ...ranking.passages[0], previous_rank: null, document_id: citation.document_id,
+    version: citation.edition, section: citation.anchor, page: null, excerpt: citation.quote };
+  const second = { ...row, rank: 2, excerpt };
+  const rows = [[row, { ...row, rank: 2 }], [row, { ...second, excerpt: 'Unrelated text' }],
+    [row, { ...second, sent: false }], [{ ...second, rank: 1 }, { ...row, rank: 2 }]];
+  await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
+  let index = 0;
+  await page.route('**/api/v1/process/structured', route => route.fulfill({ json: {
+    ...financeReply, data: { ...financeReply.data, retrieved: 2, citations: [citation, other] },
+    retrieval: { ...ranking, scope: 'regulation', strategy: 'semantic', as_of: citation.edition,
+      candidates: 2, passages: rows[index++] },
+  } }));
+  await openChat(page, '/metrics');
+  await sourcePicker(page).selectOption('regulation');
+  for (const i of rows.keys()) await ask(page, 'Records ' + i, /Regulation X/);
+  const panels = page.getByText('View retrieval details', { exact: true });
+  await expect(panels).toHaveCount(1);
+  await panels.click();
+  await expect(page.getByRole('region', { name: 'Retrieval details' }).locator('li').first()).toContainText(excerpt);
+  expect(index).toBe(4);
+});
 
 test('financial chat isolates the source, displays safe extracts and resets with New Chat', async ({ page }) => {
   await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));

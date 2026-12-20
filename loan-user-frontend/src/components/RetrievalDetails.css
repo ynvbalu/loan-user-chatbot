@@ -1,0 +1,71 @@
+.retrieval {
+  margin-top: 10px;
+  scroll-margin-block: 8px;
+  color: #1a344c;
+  background: white;
+  border: 1px solid #c4d5e6;
+  border-radius: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.retrieval summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  color: #125b9a;
+  cursor: pointer;
+  font-weight: 600;
+  border-radius: inherit;
+}
+.retrieval summary::-webkit-details-marker { display: none; }
+.retrieval summary:hover { background: #f2f7fc; }
+.retrieval summary:focus-visible { outline: 2px solid #1976d2; }
+.retrieval-chevron { margin-left: auto; }
+.retrieval[open] .retrieval-chevron { transform: rotate(180deg); }
+.retrieval-overview {
+  padding: 12px 14px;
+  background: #f0f6fc;
+  color: #47637b;
+  border-block: 1px solid #d9e6f0;
+}
+.retrieval-overview strong { color: #12395b; font-size: 15px; }
+.retrieval dl { display: grid; grid-template-columns: repeat(4,1fr); margin: 12px 0; }
+.retrieval dl div { display: flex; flex-direction: column-reverse; align-items: center; }
+.retrieval dl div + div { border-left: 1px solid #c9dbe9; }
+.retrieval dt { font-size: 12px; }
+.retrieval dd { margin: 0; color: #12395b; font-size: 19px; font-weight: 650; }
+.retrieval-times, .retrieval-method, .retrieval-row {
+  display: flex;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.retrieval-times, .retrieval-method { justify-content: space-between; font-size: 12px; }
+.retrieval-times b { margin-left: 2px; color: #12395b; }
+.retrieval-method, .retrieval-location, .retrieval-order { color: #52677d; font-size: 12px; }
+.retrieval-method, .retrieval-order { padding: 10px 14px; }
+.retrieval-order { padding-top: 0; }
+.retrieval ol { list-style: none; padding: 0; margin: 0; }
+.retrieval li { padding: 12px 14px; border-top: 1px solid #e1e9f2; }
+.retrieval-rank, .retrieval-cited, .retrieval-unused {
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.retrieval-rank { background: #e4f0fd; color: #104f87; }
+.retrieval-rank span { font-weight: 400; }
+.retrieval-cited { margin-left: auto; background: #dcf5eb; color: #006445; }
+.retrieval-unused { margin-left: auto; background: #f0f3f6; color: #526477; }
+.retrieval-location { margin-top: 6px; }
+.retrieval p { margin: 5px 0 0; }
+@container (width < 315px) {
+  .retrieval dl { grid-template-columns: repeat(2,1fr); row-gap: 6px; }
+  .retrieval dl div:nth-child(3) { border-left: 0; }
+  .retrieval-row { gap: 5px; }
+}

@@ -4,7 +4,7 @@ import json
 import os
 import unittest
 from time import monotonic
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import httpx
 
@@ -66,6 +66,30 @@ class FinancialSearchTests(unittest.TestCase):
         transport = httpx.MockTransport(self.handle)
         return search.run("synthetic question", issuer=issuer, live=live,
                           mistral_transport=transport, qdrant_transport=transport, **kwargs)
+
+    def test_chat_details_use_verified_hits_and_actual_model_selection(self):
+        from langchain_core.messages import AIMessage
+        from src.core import financial_chat, retrieval_details
+        from src.rag import chat
+        trace = retrieval_details.RetrievalTrace(monotonic())
+        token = retrieval_details.current.set(trace)
+        self.addCleanup(retrieval_details.current.reset, token)
+        real_run = search.run
+        transport = httpx.MockTransport(self.handle)
+        model = Mock()
+        model.invoke.return_value = AIMessage(content='{"parts":[["E2"]]}')
+        with patch.object(search, "run", side_effect=lambda *a, **kw: real_run(
+                *a, **kw, mistral_transport=transport, qdrant_transport=transport)), \
+                patch.object(chat, "client", return_value=(model, Mock())):
+            response = financial_chat.search("synthetic question", "regulation")
+        details = trace.finish(response)
+        self.assertEqual(details.scope, "regulation")
+        self.assertEqual(details.candidates, 7)
+        self.assertEqual(len(details.passages), 5)
+        self.assertTrue(all(p.sent for p in details.passages))
+        self.assertEqual([p.rank for p in details.passages if p.cited], [2])
+        self.assertEqual(details.passages[1].excerpt, response.data.citations[0].quote)
+        self.assertEqual(self.calls, ["GET", "POST", "POST"])
 
     def test_preview_empty_and_unknown_scopes_do_not_connect(self):
         self.assertEqual(self.query(live=False)["eligible"], 8)

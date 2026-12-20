@@ -25,6 +25,7 @@ FINANCIAL_CHAT_ENABLED = os.getenv("FINANCIAL_CHAT_ENABLED", "false").strip().ca
 RAG_ENABLED = os.getenv("RAG_ENABLED", "false").strip().casefold() == "true"
 RAG_SEARCH_STRATEGIES = enabled_strategies(os.getenv("RAG_SEARCH_STRATEGIES", "semantic"))
 RAG_SEARCH_SELECTOR_ENABLED = os.getenv("RAG_SEARCH_SELECTOR_ENABLED", "false").strip().casefold() == "true"
+RAG_RETRIEVAL_DETAILS_ENABLED = os.getenv("RAG_RETRIEVAL_DETAILS_ENABLED", "false").strip().casefold() == "true"
 RAG_DYNAMIC_ROUTING = os.getenv("RAG_DYNAMIC_ROUTING", "false").strip().casefold() == "true"
 RAG_QUERY_REWRITE = os.getenv("RAG_QUERY_REWRITE", "false").strip().casefold() == "true"
 RAG_ANSWER_VERSION = os.getenv("RAG_ANSWER_VERSION", "v2").strip()

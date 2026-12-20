@@ -239,8 +239,54 @@ class RequestMetrics(TokenUsage):
     tool_calls: int = Field(ge=0)
 
 
+class RankedPassage(ResponseModel):
+    rank: int = Field(ge=1, le=5)
+    previous_rank: int | None = Field(ge=1)
+    document_id: str = Field(pattern=r"^[A-Z][A-Z0-9.-]{1,63}$")
+    version: str = Field(pattern=r"^(?:\d+\.\d+|\d{4}-\d{2}-\d{2})$")
+    section: str = Field(pattern=r"^[a-zA-Z0-9.-]{1,80}$")
+    page: int | None = Field(ge=1)
+    excerpt: str = Field(min_length=1, max_length=220)
+    sent: bool
+    cited: bool
+
+
+class RetrievalDetails(ResponseModel):
+    strategy: SearchStrategy
+    scope: Literal["policy"] | FinancialSource
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    as_of: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    embedding_model: str | None = Field(pattern=r"^[a-zA-Z0-9._-]{1,80}$")
+    vector_store: Literal["Qdrant"] | None
+    candidates: int = Field(ge=0)
+    retrieval_ms: float = Field(ge=0, allow_inf_nan=False)
+    total_ms: float = Field(ge=0, allow_inf_nan=False)
+    passages: list[RankedPassage] = Field(max_length=5)
+
+    @model_validator(mode="after")
+    def check_ranking(self):
+        if (self.candidates < len(self.passages) or self.retrieval_ms > self.total_ms
+                or (self.scope != "policy" and self.strategy != SearchStrategy.SEMANTIC)):
+            raise ValueError("Inconsistent retrieval details")
+        dense = self.strategy != SearchStrategy.KEYWORD
+        if dense != bool(self.embedding_model) or dense != bool(self.vector_store):
+            raise ValueError("Inconsistent search method")
+        seen = set()
+        for rank, hit in enumerate(self.passages, 1):
+            if hit.rank != rank:
+                raise ValueError("Invalid final order")
+            if self.strategy == SearchStrategy.HYBRID_RERANKED:
+                if not hit.previous_rank or hit.previous_rank > self.candidates or hit.previous_rank in seen:
+                    raise ValueError("Invalid initial order")
+                seen.add(hit.previous_rank)
+            elif hit.previous_rank is not None:
+                raise ValueError("Unexpected initial order")
+        return self
+
+
 class StructuredChatResponse(ChatResponse):
     metadata: RequestMetrics
+    retrieval: RetrievalDetails | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class MetricsSummary(ResponseModel):
