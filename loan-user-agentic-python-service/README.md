@@ -171,6 +171,16 @@ Try “Workload for a senior loan officer?” and expand **Policy sources**. If 
 
 The [evidence preparation code](src/rag/evidence.py) groups paragraphs, list items and recognized table rows before the model call. The [v5 prompt](src/prompts/rag/v5/answer.txt) asks the model to use one block per claim. Unrecognized layouts stay in the original text. There is no separate ingestion step for v5. See [supported formats](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#prepare-structured-evidence) and the [offline comparison](../docs/WEEK2_EVALUATION_PLAN.md#w2102-structured-evidence-checks).
 
+## Preserve policy tables
+
+**W2.10.5.4** uses the existing **Loan assistant** with [policy search](#policy-search-strategies) enabled. It works with retrieval details on or off. Asking a new question can use provider credits. Opening a saved citation stays local.
+
+1. Ask “What is the maximum workload for a senior loan officer?” Expand **Policy sources** and open **LOAD-010**. Section 1 on page 2 highlights **30 loans**. The row above shows the loan officer's 20-loan limit. The last column illustrates free capacity.
+2. Select **View original text** to compare the excerpt with the cells. The excerpt starts at the header and stops at the cited row. Ask the same question for an operations lead to see all three rows and the 12-loan limit. These are synthetic training policies.
+3. Choose **Hybrid Search** if enabled. Ask “What is the maximum workload for a senior loan officer and what happens if the projected count exceeds the limit?” Check the separate condition in section 2 on page 3. Reload the same tab and reopen the source without resubmitting.
+
+The server checks role, maximum, units and attached conditions in recognized PDF and Markdown workload tables. It withholds a number when it cannot verify the row or its marked note. Rows on different pages are never joined. Other sources, older replies and invalid table data keep the text view. See the [live checks](../docs/WEEK2_EVALUATION_PLAN.md#2026-12-19-policy-tables).
+
 ## Validate evidence and clarify ambiguity
 
 **W2.10.5.3** runs in the existing **Loan assistant** when `RAG_ENABLED=true`. Use the [training library and search settings](#view-retrieval-details) below. The default answer prompt remains v2. No new index or feature flag is required. Live searches and answers may use provider credits.

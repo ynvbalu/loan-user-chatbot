@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import sys
 import tempfile
 from dataclasses import asdict, dataclass
@@ -13,6 +14,7 @@ from pathlib import Path
 import tiktoken
 
 from .ingestion import LIBRARY, SNAPSHOT, IngestionError, ingest, publish_snapshot
+from .evidence import table_ranges
 
 OUTPUT = SNAPSHOT.with_name("chunks.json")
 CHUNKING_VERSION = 1
@@ -96,7 +98,7 @@ def _overlap_start(text, offsets, start, end, limit, strategy, count):
     return end
 
 
-def split_section(text: str, prefix: str, strategy: str, budget: Budget, encoder: tiktoken.Encoding):
+def _windows(text: str, prefix: str, strategy: str, budget: Budget, encoder: tiktoken.Encoding):
     """Yield exact character spans. Recount with the heading after each boundary change."""
     if strategy not in STRATEGIES or not text.strip():
         raise ChunkingError("Unknown split strategy or empty section")
@@ -141,6 +143,53 @@ def split_section(text: str, prefix: str, strategy: str, budget: Budget, encoder
 
         start = _overlap_start(text, offsets, start, end, budget.overlap, strategy, count)
         previous = end
+
+
+def split_section(text: str, prefix: str, strategy: str, budget: Budget, encoder: tiktoken.Encoding):
+    """Keep fitting tables together and never clip a workload row under its header."""
+    windows = list(_windows(text, prefix, strategy, budget, encoder))
+    if strategy == "fixed" or len(windows) == 1:
+        yield from windows
+        return
+    def fits(block):
+        return len(encoder.encode_ordinary(prefix + block)) + budget.reserved <= budget.max_tokens
+
+    fitting = []
+    reflow = False
+    for a, b in table_ranges(text):
+        block = text[a:b]
+        if not fits(block):
+            if not re.search(r"\brole\b", block.splitlines()[0], re.I):
+                continue
+            # A partial final cell could still look like a valid value. Keep the
+            # header with complete lines only. Later fragments lack authority.
+            b = a
+            for line in block.splitlines(keepends=True):
+                if not fits(text[a:b + len(line)]):
+                    break
+                b += len(line)
+            if b == a:
+                continue
+            reflow = True
+        fitting.append((a, b))
+    if not reflow and all(any(w["start"] <= a and b <= w["end"] for w in windows) for a, b in fitting):
+        yield from windows
+        return
+    # Keep exact offsets and the original heading. Never duplicate a header or
+    # invent a continuation from a different page. Overlap is optional at a table.
+    cuts = sorted({0, len(text), *(pos for pair in fitting for pos in pair)})
+    for start, stop in zip(cuts, cuts[1:]):
+        fragment = text[start:stop]
+        if (start, stop) in fitting or not fragment.strip():
+            count = len(encoder.encode_ordinary(prefix + fragment))
+            if count + budget.reserved > budget.max_tokens:
+                raise ChunkingError("Table spacing exceeds the token budget")
+            yield {"start": start, "end": stop, "text": fragment, "token_count": count,
+                   "overlap_tokens": 0, "boundary": _boundary(text, stop)}
+            continue
+        for part in _windows(fragment, prefix, strategy, budget, encoder):
+            end = start + part["end"]
+            yield {**part, "start": start + part["start"], "end": end, "boundary": _boundary(text, end)}
 
 
 def _chunks(doc, strategy, budget, encoder):

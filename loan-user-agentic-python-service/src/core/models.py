@@ -144,6 +144,19 @@ class TransferData(ResponseModel):
     to_username: str = Field(min_length=1)
 
 
+class PolicyTable(ResponseModel):
+    """The exact header and rows in a workload quote, ending at the matched role."""
+    headers: list[str] = Field(min_length=2, max_length=12)
+    rows: list[list[str]] = Field(min_length=1, max_length=40)
+    value_column: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def rectangular(self):
+        if self.value_column >= len(self.headers) or any(len(r) != len(self.headers) for r in self.rows):
+            raise ValueError("Inconsistent policy table")
+        return self
+
+
 class PolicyCitation(ResponseModel):
     reference: int = Field(ge=1, le=5)
     document_id: str = Field(pattern=r"^[A-Z][A-Z0-9-]*-[0-9]+$")
@@ -152,6 +165,7 @@ class PolicyCitation(ResponseModel):
     heading: str = Field(min_length=1)
     page: int | None = Field(ge=1)
     quote: str = Field(min_length=1, max_length=900)
+    table: PolicyTable | None = Field(default=None, exclude_if=lambda value: value is None)
     chunk_id: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 

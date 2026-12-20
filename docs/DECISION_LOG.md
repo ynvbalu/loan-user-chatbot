@@ -2,6 +2,10 @@
 
 Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D58 · Keep the cited row with its column headings
+
+2026-12-19 · Adopted for W2.10.5.4. Build the table from verified source cells. Keep the continuous quotation from the header through the selected row so another reader can check the alignment. Only the requested role's maximum supplies the limit. Require a consistent unit and bind marked conditions to their own table. Cite those conditions separately. Preserve the original quote for older clients and when a saved table fails validation. Keep the fixed-window baseline stable and avoid reconstructing missing cells across pages.
+
 ## D57 · Check what each quoted value measures
 
 2026-12-19 · Adopted in PR #60. A matching number in a relevant passage is insufficient when several facts share a number. Require an explicit maximum field or rule for a workload ceiling. A quoted rate must identify the relevant rate type, product and term within the selected evidence. Check the actual selection before expanding a citation for display. The stricter rules can withhold unfamiliar phrasing, so keep positive controls next to each refusal test.

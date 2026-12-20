@@ -211,8 +211,11 @@ def _verify_ceiling(claims: list, citations: list[dict], evidence: dict, rule: C
     # Render the verified value from its own row. Do not use neighboring figures,
     # example assignments or a generated paraphrase of a qualifying condition.
     for claim, ref in pairs:
+        if _normalized(ref["quote"]) in rule.notes:
+            continue
         if ref["source"] == rule.source and _NUMBER.search(claim) and (
-                set(_NUMBER.findall(claim)) != {rule.value} or roles(claim) - {rule.role}):
+                set(_NUMBER.findall(claim)) != {rule.value} or roles(claim) - {rule.role}
+                or any(unit + "s" != rule.unit for _, _, unit in _QUANTITY.findall(claim.lower()))):
             return abstain("invalid_citation", detail="wrong_limit")
     quotes = [(rule.source, rule.quote), *conditions]
     if any(_ACTION.search(_normalized(quote)) or _INLINE_REFERENCE.search(_normalized(quote))
@@ -222,11 +225,15 @@ def _verify_ceiling(claims: list, citations: list[dict], evidence: dict, rule: C
                               quote not in evidence[key]["text"] for key, quote in quotes):
         return abstain("missing_support", detail="incomplete_conditions")
     article = "an" if rule.role.startswith("o") else "a"
-    lines = [f"The maximum workload for {article} {rule.role} is {rule.value} active loans. [1]"]
+    unit = rule.unit.removesuffix("s") if rule.value == "1" else rule.unit
+    lines = [f"The maximum workload for {article} {rule.role} is {rule.value} active {unit}. [1]"]
     lines.extend(f"{_normalized(quote)} [{i}]" for i, (_, quote) in enumerate(conditions, 2))
-    return {"status": "answered", "method": "generated", "answer": "\n".join(lines), "citations": [
+    references = [
         _citation(evidence[key], key, i, quote) for i, (key, quote) in enumerate(quotes, 1)
-    ]}
+    ]
+    if rule.table:
+        references[0]["table"] = rule.table
+    return {"status": "answered", "method": "generated", "answer": "\n".join(lines), "citations": references}
 
 
 def locate(question: str, evidence: dict[str, dict]) -> dict | None:

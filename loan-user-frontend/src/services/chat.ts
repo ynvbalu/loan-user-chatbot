@@ -2,6 +2,12 @@ import { financialLabels, readFinancial, type FinancialEvidence, type FinancialS
 import { isStrategy, readRetrieval, strategyLabels, type Retrieval, type SearchStrategy } from './retrieval';
 export { strategyLabels, type SearchStrategy } from './retrieval';
 
+export interface PolicyTable {
+  headers: string[];
+  rows: string[][];
+  value_column: number;
+}
+
 export interface PolicyCitation {
   reference: number;
   document_id: string;
@@ -10,6 +16,7 @@ export interface PolicyCitation {
   heading: string;
   page: number | null;
   quote: string;
+  table?: PolicyTable;
 }
 
 export interface ChatMessage {
@@ -39,6 +46,32 @@ export function readSearchOptions(value: unknown): SearchOptions | undefined {
   return { default: value.default, strategies };
 }
 
+function readTable(value: unknown, quote: string, markdown: boolean): PolicyTable | undefined {
+  if (!isRecord(value)) return;
+  const { headers, rows, value_column: column } = value;
+  const cells = (row: unknown): row is string[] =>
+    Array.isArray(row) && row.every(cell => typeof cell === 'string' && cell.trim() && !/[\r\n]/.test(cell));
+  if (!cells(headers) || headers.length < 2 || headers.length > 12 ||
+      new Set(headers.map(h => h.toLowerCase())).size !== headers.length ||
+      !Array.isArray(rows) || !rows.length || rows.length > 40 ||
+      !rows.every(row => cells(row) && row.length === headers.length) ||
+      typeof column !== 'number' || !Number.isInteger(column) || column < 0 || column >= headers.length ||
+      !/\b(maximum|max|limit|ceiling|cap|capacity)\b/i.test(headers[column]) ||
+      /\b(example|remaining|free)\b/i.test(headers[column]) ||
+      !/^\d/.test(rows[rows.length - 1][column])) return;
+
+  // Accept only a presentation of the existing source text, even after a tab restore.
+  const grid = [headers, ...rows];
+  if (markdown) {
+    const lines = quote.split(/\r?\n/).map(line =>
+      line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim()));
+    const [divider] = lines.splice(1, 1);
+    if (!divider || divider.length !== headers.length || !divider.every(cell => /^:?-{3,}:?$/.test(cell)) ||
+        JSON.stringify(lines) !== JSON.stringify(grid)) return;
+  } else if (grid.map(row => row.join(' ')).join(' ') !== quote.replace(/\s+/g, ' ')) return;
+  return { headers, rows, value_column: column };
+}
+
 // Treat both the HTTP response and the tab's saved history as untrusted.
 // Keep only display fields and never renumber a partial set of citations.
 export function readCitations(value: unknown): PolicyCitation[] | undefined {
@@ -54,7 +87,8 @@ export function readCitations(value: unknown): PolicyCitation[] | undefined {
         typeof heading !== 'string' || !heading.trim() ||
         (page !== null && (typeof page !== 'number' || !Number.isSafeInteger(page) || page < 1)) ||
         typeof quote !== 'string' || !quote.trim() || quote.length > 900) return;
-    citations.push({ reference, document_id, version, section, heading, page, quote });
+    const table = readTable(entry.table, quote, page === null);
+    citations.push({ reference, document_id, version, section, heading, page, quote, ...(table && { table }) });
   }
   return citations;
 }

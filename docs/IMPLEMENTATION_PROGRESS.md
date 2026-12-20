@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-19 · W2.10.5.4 Preserve policy tables
+
+**Implementation.** The [Loan assistant](../loan-user-agentic-python-service/README.md#preserve-policy-tables) highlights the cited workload maximum with its headings, role, unit and source location. The original text remains available. The service verifies the cells against PDF layout or Markdown structure, checks the attached conditions and withholds unsupported limits. Invalid saved tables fall back to the quote.
+
+**Failures and fixes.** A repeated header lost its PDF layout match. A split row could leave an apparently valid number, and a reused marker could borrow another table's exception. Regression tests now cover unique alignment, complete rows, same-table notes, inconsistent units, conflicting roles and the difference between an asterisk footnote and a Markdown list item. Extraction already kept the correct order. At the default budget all 165 fixed and 165 section-aware chunks matched the saved build exactly. No reindex was needed.
+
+**Scripted verification on macOS.** All 569 Python tests passed in each of four runs with Mistral and OpenAI and retrieval details on and off. All 43 Chrome tests passed with each scripted provider, including both table formats at 360 px. All nine Spring tests, frontend lint, TypeScript and the production build passed. Vite warned about bundles above 500 kB. All four financial previews passed. Offline comparison reproduced the saved 60-row CSV exactly. A separate check of LOAD-010 with a higher-ranked example and a later condition returned both citations for every prompt from v2 through v6.
+
+**Live verification and limits.** [Six examples and two retests](WEEK2_EVALUATION_PLAN.md#2026-12-19-policy-tables) used Chrome and Mistral. Each used one model call. All eight panels survived reload with no resubmission or business write. The chatbot supports the reviewed layouts and avoids joining fragments across pages. Qualifying footnotes were tested offline. Windows verification remains pending.
+
 ## 2026-12-19 · PR #60 evidence review
 
 **Findings and fixes.** Offline regressions reproduced a current count treated as a ceiling, a neighboring role's exception applied after a comma, and down payments and APRs accepted as interest rates. The validator now binds the value to the explicit rule and checks the actual cited text. It also rejects clipped conditions, reversed participants, changed signs and altered time units. In the training PDF a second space between “senior” and “loan” selected the 20-loan row. Normalizing role spacing restored the correct 30-loan row. A request for a current count by role now asks for a username.

@@ -165,7 +165,7 @@ Each row is independently reviewable. Python paths are relative to `loan-user-ag
 | W2.10.5.1C · Independent validation | [Frozen comparison](WEEK2_EVALUATION_PLAN.md#independent-financial-validation) | Test ten answerable cases and five unsupported requests with unchanged guards. Measure complete top five, exact selection, abstentions, lost citations and latency. Verify both review issues in isolation. Both arms passed 15/15. Verify that the independent flag selects only I01–I15, the default still selects H01–H15 and the two PR #53 probes pass as normal tests. |
 | W2.10.5.2 · Verified locally on macOS | [View retrieval details](#w21052-view-retrieval-details) | Compare ranks before and after reranking and identify the passages cited in each reply. |
 | W2.10.5.3 · Verified locally on macOS | [Validate evidence and clarify ambiguity](#w21053-validate-evidence-and-clarify-ambiguity) | Distinguish a supported answer, missing user detail and missing policy evidence. |
-| W2.10.5.4 · Planned | [Preserve policy tables](#w21054-preserve-policy-tables) | Verify limits, units and exceptions through extraction, chunking and evidence selection. |
+| W2.10.5.4 · Verified locally on macOS | [Preserve policy tables](#w21054-preserve-policy-tables) | Verify limits, units and exceptions through extraction, chunking and evidence selection. |
 | W2.10.5.5 · Planned | [Policy-aware loan reassignment](WEEK2_REASSIGNMENT_PLAN.md#delivery-sequence) | Compare verified candidates, explain exclusions and cite applicable rules. Advice creates no proposal or write. |
 | W2.10.6 · Planned | [Final evaluation](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) | Compare four strategies on 30 labeled cases and score recommendations separately. |
 | W2.11 · Planned | [Submission package](#submission-package) | Prepare the report, screenshots, demo and reviewed release candidate. |
@@ -255,6 +255,10 @@ Extend the existing checks in `src/rag/evidence.py`, `src/rag/citations.py` and 
 Extend `tests/test_policy_chat.py` and `tests/test_citations.py`. Reject blank or malformed drafts, unsupported numbers and claims that reverse a condition. Verify that policy advice creates no transfer proposal or business write. Check live facts through Spring only when the request also needs current records.
 
 ### W2.10.5.4 Preserve policy tables
+
+**Local result · 2026-12-19.** The [chatbot](../loan-user-agentic-python-service/README.md#preserve-policy-tables) highlights the maximum from a verified workload row and preserves the original text. [Live verification](WEEK2_EVALUATION_PLAN.md#2026-12-19-policy-tables) covered LOAD-010 and both public sources. Offline checks cover extraction through model input, marked notes, adjacent roles and a chunk boundary. The current library produced the same 165 chunks per strategy. No ingestion change, new corpus revision or reindex was needed.
+
+**Implementation scope · 2026-12-19.** Trace reviewed PDF and Markdown rows through extraction, section-aware chunking, prompt preparation and citation display. Keep fitting tables together. Test repeated headers, neighboring roles, split rows, units and marked exceptions. Reject missing qualifiers or ambiguous values. Render the verified row with its column headings in the existing source panel, retain the exact quote and verify restoration at narrow widths. Compare the full default build to the reviewed corpus before live calls.
 
 Start with synthetic PDF and Markdown fixtures in `tests/test_ingestion.py`, `tests/test_chunking.py` and `tests/test_evidence.py`. Trace a numeric workload table from extraction through the model input. Cover adjacent roles, repeated headers, a row split across a page or chunk boundary and a qualifying footnote.
 

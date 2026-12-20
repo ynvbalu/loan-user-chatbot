@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-19 · When does a policy table lose its meaning?
+
+A clipped example can leave a plausible maximum beside an incomplete row. A repeated heading can point to two places on a page. A second table can reuse the first table's footnote marker. Keep complete lines with the heading, check adjoining PDF cells and stop looking for notes at the next paragraph or table. For a future cross-page example, require evidence of continuity before joining any cells. The current implementation withholds unsupported values.
+
 ## 2026-12-19 · Can the same percentage support two different facts?
 
 A mortgage rate and application fee can both be 4% in one passage. A passage-level check would accept a citation to the fee alone. Bind the rate to a direct statement in the quoted evidence, and keep a positive test for the matching statement. Apply the same distinction to a current workload and a maximum. Preserve the source text for display and normalize spacing for role matching.

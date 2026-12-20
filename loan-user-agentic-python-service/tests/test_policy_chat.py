@@ -561,6 +561,56 @@ class PolicyChatTests(unittest.TestCase):
         self.assertIsNone(reply["data"])
         self.model.invoke.assert_called_once()
 
+    def test_workload_table_binds_role_unit_marked_note_and_source_through_replay(self):
+        _, rule, _ = self.workload_fixture()
+        header = "Role | Maximum active | Unit | Example\n---|---|---|---"
+        row = "Senior loan officer | 32* | files | 27 files"
+        note = "During an outage, the limit falls to 24 active files."
+        rule["text"] = (f"{header}\nLoan officer | 14† | files | 10 files\n{row}\n\n* {note}\n"
+                        "† During an outage, the limit falls to 8 active files.")
+        self.search.return_value["results"] = [rule]
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"claims": [{
+            "source": "E1", "quote": row, "statement": "The limit is 32 active files.",
+        }]}))
+        question = "What is the workload limit for a senior loan officer?"
+        key = str(uuid4())
+        reply = self.send(question, request_id=key)
+        self.assertEqual(reply["status"], "SUCCESS")
+        self.assertIn("32 active files. [1]", reply["message"])
+        self.assertIn(note + " [2]", reply["message"])
+        self.assertNotIn("8 active files", reply["message"])
+        main, footnote = reply["data"]["citations"]
+        self.assertEqual(main["table"]["headers"], ["Role", "Maximum active", "Unit", "Example"])
+        self.assertEqual(main["table"]["rows"][-1], ["Senior loan officer", "32*", "files", "27 files"])
+        self.assertEqual(main["table"]["value_column"], 1)
+        self.assertEqual(main["quote"], rule["text"].split("\n\n")[0])
+        self.assertEqual(footnote["quote"], note)
+        for ref in (main, footnote):
+            self.assertEqual((ref["section"], ref["chunk_id"]), (rule["section"], rule["chunk_id"]))
+        payload = json.loads(self.model.invoke.call_args.args[0][-1].content)
+        self.assertEqual(payload["evidence"][0]["table"], main["table"])
+        self.assertIn(note, payload["evidence"][0]["text"])
+        self.assertEqual(self.send(question, request_id=key)["data"], reply["data"])
+        self.model.invoke.assert_called_once()
+        self.http.get.assert_not_called()
+
+    def test_missing_footnote_stops_before_generation_and_wrong_units_veto_the_draft(self):
+        _, rule, _ = self.workload_fixture()
+        self.search.return_value["results"] = [rule]
+        question = "What is the workload limit for a senior loan officer?"
+        rule["text"] = "Role | Maximum active\n---|---\nSenior loan officer | 32 loans*"
+        reply = self.send(question)
+        self.assertEqual(reply["status"], "NEEDS_INPUT")
+        self.assertIn("complete table row", reply["message"])
+        self.assertNotIn("32", reply["message"])
+        self.model.invoke.assert_not_called()
+        rule["text"] = rule["text"].rstrip("*")
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"claims": [{
+            "source": "E1", "quote": rule["text"], "statement": "The limit is 32 files.",
+        }]}))
+        self.assertEqual(self.send(question)["status"], "NEEDS_INPUT")
+        self.model.invoke.assert_called_once()
+
     def test_shorter_passage_after_an_oversized_candidate_keeps_its_original_label(self):
         self.search.return_value["results"] = [dict(self.hit, chunk_id="b" * 64, text="z" * 20000), self.hit]
         self.model.invoke.return_value = AIMessage(content=json.dumps({"claims": [

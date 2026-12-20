@@ -534,6 +534,53 @@ test('policy sources expand by keyboard, survive reload and clear with New Chat'
   expect(requests).toEqual(['/api/v1/process/structured']);
 });
 
+for (const format of ['PDF', 'Markdown']) {
+  test('policy table keeps the cited ' + format + ' row and rejects altered cells after reload', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 720 });
+    await openChat(page);
+    const table = {
+      headers: ['Coverage role', 'Maximum active', 'Example free capacity'],
+      rows: [['Loan officer', '14 loans', '10 active'], ['Senior loan officer', '32 loans', '27 active']],
+      value_column: 1,
+    };
+    const quote = format === 'PDF' ? [table.headers, ...table.rows].map(r => r.join(' ')).join('\n')
+      : [table.headers, ['---', '---', '---'], ...table.rows].map(r => '| ' + r.join(' | ') + ' |').join('\n');
+    const source = { ...policyReply.data.citations[0], page: format === 'PDF' ? 2 : null, quote, table };
+    let sent = 0;
+    await page.route('**/api/v1/process/structured', route => {
+      sent++;
+      return route.fulfill({ json: { ...policyReply, message: 'The limit is 32 active loans. [1]',
+        data: { citations: [source] } } });
+    });
+    await ask(page, 'Senior loan officer workload limit?', /32 active loans/);
+    const history = page.getByLabel('Chat history');
+    const region = history.getByRole('region', { name: 'Policy sources' });
+    const grid = region.getByRole('table', { name: 'Workload limits' });
+    await region.locator('summary').first().press('Enter');
+    await expect(grid.getByRole('columnheader')).toHaveText(table.headers);
+    await expect(grid.locator('mark')).toHaveText('32 loans');
+    await expect(grid.getByRole('row').last().getByRole('cell')).toHaveText(table.rows[1]);
+    await region.getByText('View original text').click();
+    await expect(region.locator('blockquote')).toHaveText(quote);
+    expect(await history.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: 'Open chatbot' }).click();
+    await region.locator('summary').first().click();
+    await expect(grid.locator('mark')).toHaveText('32 loans');
+    await page.evaluate(() => {
+      const saved = JSON.parse(sessionStorage.getItem('loan-chat-v1')!);
+      saved.messages.at(-1).citations[0].table.rows[1][1] = '999 loans';
+      sessionStorage.setItem('loan-chat-v1', JSON.stringify(saved));
+    });
+    await page.reload();
+    await page.getByRole('button', { name: 'Open chatbot' }).click();
+    await region.locator('summary').first().click();
+    await expect(grid).toHaveCount(0);
+    await expect(region.locator('blockquote')).toHaveText(quote);
+    expect(sent).toBe(1);
+  });
+}
+
 test('policy quotes are inert text and wrap in a narrow chat window', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 680 });
   await openChat(page);
