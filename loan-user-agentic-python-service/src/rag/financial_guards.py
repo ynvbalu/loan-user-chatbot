@@ -142,15 +142,28 @@ def _has_values(kinds, recipient, texts):
 
 _DEFINITION_LOCATION = re.compile(r"\bwhere\b[^?.!]*\bdefined\b", re.I)
 _REFERENCE = re.compile(r"\bdefined (?:in|under|by|at) (?:\d+ CFR |§\s*|section )\d", re.I)
-_STAFF_LOOKUP = re.compile(r"\b(?:who|which (?:employee|officer|staff member|person|technician|manager))\b")
+_STAFF_LOOKUP = re.compile(r"\b(?:who|which (?:employees?|officers?|staff(?: members?)?|person|"
+                           r"technicians?|managers?))\b")
 _ROSTER = re.compile(r"\b(?:on[ -](?:duty|call|shift)|covering|staffing|scheduled|rostered|working)\b")
 _LIVE = re.compile(r"\b(?:now|today|tonight|currently|at present|this (?:morning|afternoon|evening|shift))\b")
 
 
 def _requests_live_staff(question):
     """An assignment policy cannot establish the identity of staff on the current shift."""
-    text = _normalize(question)
-    return _STAFF_LOOKUP.search(text) and _ROSTER.search(text) and _LIVE.search(text)
+    text = _normalize(re.sub(r"\bwho['’]s\b", "who is", question, flags=re.I))
+    for clause in re.split(r"[?;!]", text):
+        lookup = _STAFF_LOOKUP.search(clause)
+        if not lookup or not _ROSTER.search(clause):
+            continue
+        if _LIVE.search(clause):
+            return True
+        # "Who is on duty?" asks about a current shift even without "now".
+        # Preserve hypothetical and habitual questions about the procedure.
+        present = re.match(r"\s+(?:is|are)\s+", clause[lookup.end():])
+        if (present and _ROSTER.match(clause, lookup.end() + present.end())
+                and not re.search(r"\b(?:if|when|whenever|normally|usually|typically|generally)\b", clause)):
+            return True
+    return False
 
 
 def _reference_selection(question, hits, chosen, links):

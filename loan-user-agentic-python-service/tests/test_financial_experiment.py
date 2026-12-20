@@ -109,6 +109,25 @@ class ExperimentTest(unittest.TestCase):
 
 
 class ReportTest(unittest.TestCase):
+    def test_rebuild_shortlist_prompt_and_answer_before_scoring(self):
+        from evaluation import financial_report as report
+        case = Case("T01", "unsupported", "CFPB", "Which email address?", ())
+        chunks = [paragraph("a"), paragraph("b")]
+        pool = experiment.rank(case, (chunks, experiment.normalize([[1, 0], [0, 1]])), [1, 0])
+        with patch.dict(os.environ, {"MISTRAL_API_KEY": "offline", "OPENAI_API_KEY": "offline"}), \
+                patch.object(experiment.financial_evidence, "classify", return_value=("abstain", [])):
+            row = experiment.evaluate(case, "A", pool, {c["chunk_id"]: c for c in chunks}, {},
+                                      None, (None, None, None), dict(ms=1, rank_ms=2, tokens=3))
+        row["model_calls"] = 1
+        lookup = {experiment.short(c): c for c in chunks}
+        def verify(**changes):
+            return report.verify_row(case, "A", dict(row, **changes), lookup, {}, row["dense"])
+        self.assertEqual(verify(), 0)
+        for change in ({"sent": row["sent"][::-1]}, {"answer": "No evidence. Extra claim."},
+                       {"prompt": "unverified"}, {"eligible": ["E2"]}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                verify(**change)
+
     def test_offline_export_never_falls_back_to_live(self):
         with TemporaryDirectory() as folder, patch.object(experiment.refresh, "_generate") as generate:
             with self.assertRaises(ValueError):

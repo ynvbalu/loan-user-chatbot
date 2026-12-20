@@ -1,18 +1,20 @@
 """Verify a completed financial comparison offline. Export shareable scores without raw replies."""
+import argparse
 import csv
 import json
 from math import ceil
 from statistics import mean, median
 
 from evaluation.compare_financial import EMBEDDING_RATE
-from evaluation.financial_experiment import (HOLDOUT, MODES, RUN, RESULTS, prepare, protocol_settings,
+from evaluation.financial_experiment import (HOLDOUT, MODES, PROTOCOL_VERSION, RUN, prepare, protocol_settings,
                                              rank, restore, scope, short)
 from evaluation.financial_windows import coverage, passages, targets
+from src.core.financial_chat import format_selection
 from src.rag.chunking import offline_encoder
 from src.rag.financial import HOME
 from src.rag.financial_index import reviewed_chunks
-from src.rag.financial_clauses import assignment_event, procedure_pair
-from src.rag.financial_evidence import eligible_labels
+from src.rag.financial_clauses import assignment_event, procedure_pair, select
+from src.rag.financial_evidence import PROCEDURE_VERSION, VERSION, eligible_labels
 from src.rag.financial_search import SOURCES, _passage
 from src.rag.ingestion import publish_snapshot
 
@@ -38,6 +40,24 @@ def verify_row(case, mode, row, chunks, labels, initial):
                 or c["authority"] != scope(case)):
             raise ValueError("Citation or extract mismatch")
         direct += bool(coverage(case.required, labels, [c])[0])
+    # Replay context recovery from the recorded ranking, including the original
+    # label order. Membership in the candidate pool alone is insufficient.
+    ranked = [dict(_passage(chunks[s]), rank=i) for i, s in enumerate(row["ranked"], 1)]
+    hits = select(case.question, ranked)
+    if [h["citation"]["chunk_id"] for h in hits] != [chunks[s]["chunk_id"] for s in sent]:
+        raise ValueError("Unexpected ordered shortlist")
+    steps = procedure_pair(case.question, hits)
+    choices = eligible_labels(hits, assignment_event(case.question, hits), steps)
+    positions = [sent.index(s) for s in selected]
+    if row["prompt"] != (PROCEDURE_VERSION if len(steps) == 2 else VERSION):
+        raise ValueError("Unexpected evidence prompt")
+    if row["eligible"] != choices or any(f"E{i + 1}" not in choices for i in positions):
+        raise ValueError("Unexpected evidence eligibility")
+    expected = ""
+    if row["decision"] in ("supported", "abstain"):
+        expected = format_selection(scope(case), hits, row["decision"], positions, row["query_tokens"]).message
+    if row["answer"] != expected:
+        raise ValueError("Formatted answer mismatch")
     retrieved, _ = coverage(case.required, labels, [chunks[key] for key in sent])
     cited, extra = coverage(case.required, labels, refs)
     passed = (cited == list(case.required) and not extra if case.required
@@ -59,12 +79,6 @@ def verified_rows(state, indexes, labels):
             chunks = {short(c): c for c in indexes[name][0]}
             initial = [short_from_hit(h, indexes[name][0]) for h in rank(case, indexes[name], query["vector"])]
             direct = verify_row(case, mode, row, chunks, labels, initial)
-            hits = [_passage(chunks[s]) for s in row["sent"]]
-            choices = eligible_labels(hits, assignment_event(case.question, hits),
-                                      procedure_pair(case.question, hits))
-            if (row["eligible"] != choices or any(f"E{row['sent'].index(s) + 1}" not in choices
-                                                  for s in row["selected"])):
-                raise ValueError("Unexpected evidence eligibility")
             if row["query_tokens"] != query["tokens"] or row["query_ms"] != query["ms"]:
                 raise ValueError("Mismatched query")
             yield dict(row, splitter=name, rerank=rerank, direct=direct)
@@ -111,12 +125,15 @@ def summarize(rows):
     return result
 
 
-def report():
+def report(version=PROTOCOL_VERSION):
+    if version not in (8, PROTOCOL_VERSION):
+        raise ValueError("Unsupported comparison version")
+    folder = RUN / f"run-v{version}"
     chunks = reviewed_chunks(HOME)
     indexes, setup = prepare(list(passages(chunks)), offline_encoder(), RUN, cached_only=True)
-    path = RESULTS / "results.json"
+    path = folder / "results.json"
     model = json.loads(path.read_bytes())["data"]["protocol"]["model"]
-    state = restore(path, dict(protocol_settings(), model=model, setup=setup))
+    state = restore(path, dict(protocol_settings(), protocol_version=version, model=model, setup=setup))
     rows = list(verified_rows(state, indexes, targets(chunks)))
     modes = {mode: summarize([r for r in rows if r["mode"] == mode]) for mode in MODES}
     queries = [q["tokens"] for q in state["queries"].values()]
@@ -128,13 +145,16 @@ def report():
                    setup=setup, embedding_tokens_with_setup=None if None in usage else sum(usage),
                    query_tokens=None if None in queries else sum(queries), evaluation_usd=query_cost,
                    estimated_usd_with_setup=cost)
-    with (RESULTS / "scores.csv").open("w", newline="", encoding="utf-8") as stream:
+    with (folder / "scores.csv").open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(export_row(rows[0])), lineterminator="\n")
         writer.writeheader()
         writer.writerows(map(export_row, rows))
-    publish_snapshot(RESULTS / "summary.json", summary)
+    publish_snapshot(folder / "summary.json", summary)
     return summary
 
 
 if __name__ == "__main__":
-    print(json.dumps(report(), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run", type=int, choices=(8, PROTOCOL_VERSION), default=PROTOCOL_VERSION,
+                        help="Recheck the completed pre-review run (8) or the current protocol")
+    print(json.dumps(report(parser.parse_args().run), indent=2))

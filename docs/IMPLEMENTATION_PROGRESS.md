@@ -1,5 +1,11 @@
 # Implementation progress
 
+## 2026-12-19 · PR #58 financial comparison review
+
+Five new regression tests reproduced twelve failing cases. An implicit present-shift question could receive a historical answer. Filtering could remove evidence for one requested fact or discard an explicitly requested third item. A heading could qualify an unfinished instruction. The report could accept a different answer, prompt, label set or passage order. The revised checks preserve each evidence group, distinguish follow-up requests, check complete text and rebuild the exact shortlist and reply. See the [verification guide](../loan-user-agentic-python-service/README.md#financial-comparison).
+
+**Verification on macOS.** All 535 Python tests and 36 Chrome scenarios passed with each scripted provider. All nine Spring tests, frontend lint, TypeScript and Vite build passed. Vite warned about bundles above 500 kB. All four financial previews passed. The stricter offline verifier reproduced the [run 8 CSV](WEEK2_FINANCIAL_RESULTS.csv) exactly and checked all 92 citations. A separate replay using the pinned CPU model matched all 60 rankings and shortlists, including all 30 MiniLM rerankings. Windows and new live calls were outside this review. The saved selections cannot reconstruct the provider's original groups. The 60/60 measurement remains the pre-review result. Future paid measurements use a separate run 9 checkpoint.
+
 ## 2026-12-19 · W2.10.5.1C financial evidence retest
 
 The [final comparison](WEEK2_FINANCIAL_EVALUATION_REPORT.md) passed **60/60**, up from [53/60](WEEK2_FINANCIAL_PREVIOUS.md). All seven previous failures cleared with unchanged ranked shortlists and scoring. The shared selector now limits response labels, checks requested alternatives and named references, distinguishes historical procedures from current staffing, and narrows citations for uniquely matched VA events. The model can still decline any missing fact. Invalid responses remain failures.

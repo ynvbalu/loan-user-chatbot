@@ -26,7 +26,7 @@ from src.rag.mistral_embeddings import PINNED_MODEL, embed_batch, validate_vecto
 from src.rag.revisions import digest
 
 RUN = HOME.parent / "financial-comparison"
-PROTOCOL_VERSION = 8
+PROTOCOL_VERSION = 9
 RESULTS = RUN / f"run-v{PROTOCOL_VERSION}"
 MODES = {"A": ("fixed", False), "B": ("fixed", True),
          "C": ("semantic", False), "D": ("semantic", True)}

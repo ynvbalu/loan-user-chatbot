@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #58 review.** Verify that static sources cannot supply a current roster, that citation filtering preserves evidence for every part, and that the offline report reproduces the saved five passages and formatted answer. Run the Mac test suites and recheck all 60 saved results before merging.
+
 **Financial comparison completed on macOS.** The [final 60 checks](WEEK2_FINANCIAL_EVALUATION_REPORT.md) passed across all four configurations. Keep current ranking defaults pending tests on unseen questions.
 
 **Manual citations.** Preserve all five retrieved texts. For a uniquely identified assignment event or instruction pair, limit selectable labels to the matched evidence and verify that incomplete questions can still be declined.

@@ -2,6 +2,8 @@
 
 ## W2.10.5.1C · Financial comparison
 
+**PR #58 checks.** Add negative cases for implicit staffing requests, missing evidence after filtering and incomplete numbered steps. Reject inconsistent saved answers, prompts and shortlist order before producing a report. Keep new experiment checkpoints separate from the completed run and verify the published CSV offline.
+
 **Completed on macOS.** The [latest live comparison](WEEK2_FINANCIAL_EVALUATION_REPORT.md) passed 60/60 with all seven prior failures resolved. Further evaluation should use unseen questions. Windows verification remains open.
 
 **Manual event selection.** Test that reordered candidates retain their original labels, ambiguous matches do not narrow the choices, background cannot be cited and an empty group still vetoes support. Run the resulting end-to-end evaluator once across all four modes.

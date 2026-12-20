@@ -44,7 +44,8 @@ def alternatives(question, hits):
     for that part. Never break a tie using rank or the order of the list.
     """
     parts = re.split(r"\bor\b", question, flags=re.I)
-    if len(parts) != 2 or re.search(r"\b(?:all|every|other|except|excluding)\b", question, re.I):
+    if len(parts) != 2 or re.search(r"\b(?:all|every|other|except|excluding|also|additionally)\b"
+                                    r"|[?;]\s*\w", question, re.I):
         return {}
     matches = []
     for parent, members in _families(hits).items():
@@ -163,6 +164,12 @@ def _keywords(text):
     return {word for word in terms(text.lower().replace("-", "")) if len(word) > 3}
 
 
+def _complete_text(body):
+    """Exclude trailing sentence fragments when comparing procedural steps."""
+    end = max((m.end() for m in re.finditer(r"[.!?](?=\s|$)", body)), default=0)
+    return body[:end]
+
+
 def procedure_pair(question, hits):
     """Find a primary instruction and its conditional successor on one manual page.
 
@@ -190,10 +197,10 @@ def procedure_pair(question, hits):
     for items in pages.values():
         ordered = [items[pos] for pos in sorted(items)]
         for (number, primary, first), (next_number, alternate, second) in zip(ordered, ordered[1:]):
-            failure = _FAILURE.search(alternate)
-            if (next_number == number + 1 and failure and re.search(r"[.!?](?:\s|$)", alternate[failure.end():])
-                    and re.search(r"[.!?](?:\s|$)", primary)
-                    and requested & _keywords(primary) & _keywords(alternate)):
+            # A completed heading must not validate terms in a cut-off instruction.
+            alternate = _complete_text(alternate)
+            if (next_number == number + 1 and _FAILURE.search(alternate)
+                    and requested & _keywords(_complete_text(primary)) & _keywords(alternate)):
                 matches.append(list(dict.fromkeys([first, second])))
     return matches[0] if len(matches) == 1 else []
 

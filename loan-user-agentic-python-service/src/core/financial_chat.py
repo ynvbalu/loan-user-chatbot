@@ -4,7 +4,6 @@ import logging
 import re
 from typing import get_args
 
-from src.config import settings
 from src.config.provider import Provider
 from src.core.models import ChatResponse, FinancialCitation, FinancialData, FinancialSource
 from src.core.token_usage import measure_tool
@@ -16,6 +15,9 @@ PROMPT_VERSION = f"{financial_evidence.VERSION}-steps-{financial_evidence.PROCED
 
 
 def sources() -> tuple[FinancialSource, ...]:
+    # The offline verifier also imports the formatter, without provider credentials.
+    from src.config import settings
+
     if settings.FINANCIAL_CHAT_ENABLED and settings.LLM_PROVIDER == Provider.MISTRAL:
         return get_args(FinancialSource)
     return ()

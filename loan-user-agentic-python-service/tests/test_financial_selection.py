@@ -68,6 +68,19 @@ class SelectionTests(unittest.TestCase):
         passages = json.loads(self.model.invoke.call_args.args[0][1].content)["passages"]
         self.assertFalse(any("alternative" in p for p in passages.values()))
 
+    def test_filter_cannot_remove_the_only_evidence_for_a_separate_fact(self):
+        # The generic sibling can be trimmed from a group with stronger
+        # evidence, but a heading alone cannot stand in for a removed item.
+        for third in (["E3"], ["E1", "E3"]):
+            with self.subTest(third=third):
+                self.assertEqual(self.invoke({"parts": [["E1", "E2"], ["E4"], third]}),
+                                 ("abstain", []))
+
+    def test_follow_up_request_does_not_prune_a_third_item(self):
+        self.question += " Also include the separate ordinary leave rule."
+        self.assertEqual(self.invoke({"parts": [["E1", "E2"], ["E4"], ["E3"]]}),
+                         ("supported", [0, 1, 2, 3]))
+
     def test_single_recipient_excludes_background_from_another_page(self):
         question = "Who gets a previously closed file when it reopens again?"
         direct = hit("If a file reopens after it closed, it is assigned to the next inspector.", "2.04", page=6)
@@ -108,6 +121,17 @@ class SelectionTests(unittest.TestCase):
         for question in ("Who normally covers the desk?", "What does the manual say about on-call duties?",
                          "Who is assigned if the current owner retires?"):
             self.assertEqual(guard(question, hits, [0]), ("supported", [0]))
+
+    def test_present_shift_does_not_need_a_time_adverb(self):
+        hits = [hit("The designated officer covers the desk.", "1.4", page=4)]
+        for question in ("Who is on duty at the regional office?", "Who's on call?",
+                         "Which employee is on shift?", "Which staff members are on duty now?"):
+            with self.subTest(question=question):
+                self.assertEqual(guard(question, hits, [0]), ("abstain", []))
+        for question in ("Who is normally on duty?", "Who was on duty?",
+                         "Who is on call when the office closes?", "Who is working under the policy if it floods?"):
+            with self.subTest(question=question):
+                self.assertEqual(guard(question, hits, [0]), ("supported", [0]))
 
     def test_manual_event_preserves_indices_and_refusal_path(self):
         self.rules = [hit("A file is assigned to a trainee at intake.", "3", page=1),

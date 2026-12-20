@@ -2,6 +2,8 @@
 
 ## Financial chunking and reranking
 
+**Review verification.** Rebuild all 60 ordered shortlists from the saved ranking and reproduce each formatted answer. Check MiniLM order separately using the pinned local model. Keep the original live results intact. Exercise the new validation rules with scripted responses and preserve a separate checkpoint for any future paid run.
+
 [Final results](WEEK2_FINANCIAL_EVALUATION_REPORT.md) · [60 scored rows](WEEK2_FINANCIAL_RESULTS.csv) · [Previous comparison](WEEK2_FINANCIAL_PREVIOUS.md)
 
 **Run 8.** Apply the same rules to all modes. Keep five passages visible and restrict citation labels to a uniquely matched assignment or linked procedure when identified. Record eligible labels alongside selected evidence. Preserve the option to decline. Hash the additional instruction and verify all labels offline.

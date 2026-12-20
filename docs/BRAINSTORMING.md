@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-19 · What can offline verification establish?
+
+The saved ranking, source windows and selected labels make it possible to reconstruct the displayed answer exactly. A substring check misses extra claims. Keep this check independent of provider credentials. Replay the optional MiniLM ranking separately on a machine with the pinned assets. Fresh model decisions require a separate live measurement.
+
 ## 2026-12-19 · Financial evidence selection after retrieval
 
 All seven remaining errors had complete retrieval. More candidates cannot resolve a malformed selection. Limit provider output to the available passage labels, keep independent validation, and use the actual question wording to distinguish alternatives and procedural stages. Ambiguous matches must preserve the model's uncertainty.

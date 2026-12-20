@@ -104,6 +104,11 @@ class ProcedureTests(unittest.TestCase):
         both = item(self.first + self.second, 0)
         self.assertEqual(guard(self.question, [both], [0]), ("supported", [0]))
 
+    def test_heading_cannot_complete_a_truncated_primary_instruction(self):
+        incomplete = item("4. Selection. The relief team is assigned in", 0)
+        fallback = item(self.second, len(self.first))
+        self.assertEqual(guard(self.question, [incomplete, fallback], [0, 1]), ("abstain", []))
+
     @patch.dict(os.environ, {"MISTRAL_API_KEY": "offline", "OPENAI_API_KEY": "offline"})
     def test_model_sees_source_order_but_still_has_to_verify_both_steps(self):
         hits = [item(self.second, len(self.first)), item(self.first, 0)]

@@ -41,7 +41,7 @@ def _unique(pairs):
 
 
 def _selection(content, evidence):
-    """Validate every group before combining labels. Missing parts veto support."""
+    """Validate every group and keep its original labels through local filtering."""
     try:
         body = json.loads(content, object_pairs_hook=_unique)
     except (ValueError, RecursionError):
@@ -49,17 +49,15 @@ def _selection(content, evidence):
     if (not isinstance(body, dict) or set(body) != {"parts"}
             or not isinstance(body["parts"], list) or not body["parts"]):
         return "invalid_shape", []
-    selected = set()
     for group in body["parts"]:
         if not isinstance(group, list):
             return "invalid_shape", []
         if (any(not isinstance(label, str) or label not in evidence for label in group)
                 or len(set(group)) != len(group)):
             return "invalid_citation", []
-        selected.update(group)
     if [] in body["parts"]:
         return "abstain", []
-    return "supported", [i for i, label in enumerate(evidence) if label in selected]
+    return "supported", body["parts"]
 
 
 def classify(question, hits, model, budget):
@@ -115,8 +113,18 @@ def classify(question, hits, model, budget):
     remaining()
     if not chat.valid_completion(reply) or not isinstance(reply.content, str):
         return "invalid_completion", []
-    decision, selected = _selection(reply.content, choices)
+    decision, parts = _selection(reply.content, choices)
+    if decision != "supported":
+        return decision, []
+    positions = {label: i for i, label in enumerate(evidence)}
+    groups = [{positions[label] for label in group} for group in parts]
+    decision, selected = guard(question, hits, sorted(set().union(*groups)))
     if decision == "supported":
-        positions = {label: i for i, label in enumerate(evidence)}
-        return guard(question, hits, [positions[choices[i]] for i in selected])
+        # Pruning a sibling can erase all evidence for one requested fact.
+        # A shared lead-in alone cannot replace the item it introduced.
+        links = parent_links(hits)
+        for group in groups:
+            items = group - {links[i] for i in group if i in links}
+            if items.isdisjoint(selected):
+                return "abstain", []
     return decision, selected

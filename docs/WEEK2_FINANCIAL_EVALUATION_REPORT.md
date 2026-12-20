@@ -66,7 +66,9 @@ Each row below represents a complete, separate measurement. The headline uses ru
 
 ### Reproduction
 
-The [experiment](../loan-user-agentic-python-service/evaluation/financial_experiment.py) uses local changes based on [0e296cb](https://github.com/ynvbalu/loan-user-chatbot/commit/0e296cbb87e3468257b8031928b50dea0eeb7604). See the [baseline identities](WEEK2_FINANCIAL_EVALUATION_BASELINE.md#usage-and-reproducibility) for the unchanged corpus, questions and index, and the [previous report](WEEK2_FINANCIAL_PREVIOUS.md#experiment-history) for runs 1–5.
+The live results correspond to [the run 8 implementation](https://github.com/ynvbalu/loan-user-chatbot/commit/5180044879f307005c63d4682510a2e015405bb7). See the [baseline identities](WEEK2_FINANCIAL_EVALUATION_BASELINE.md#usage-and-reproducibility) for the unchanged corpus, questions and index, and the [previous report](WEEK2_FINANCIAL_PREVIOUS.md#experiment-history) for runs 1–5.
+
+**PR #58 review.** The stricter verifier reproduced the published CSV byte for byte with `python -B -m evaluation.financial_report --run 8` against the saved checkpoints. A separate local replay matched all 60 candidate rankings, including 30 MiniLM rerankings, and all 60 final shortlists. The review used stored selections. It did not repeat model generation or recover the model's original evidence groups. Future calls with the revised validator use run 9.
 
 | Run 8 input | SHA-256 |
 | --- | --- |
