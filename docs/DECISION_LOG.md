@@ -2,6 +2,24 @@
 
 Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D54 · Verify each financial evidence group after filtering
+
+2026-12-19 · Adopted. A filter that removes an incidental list item can remove the only evidence for a separate requested fact. Retain the model's group boundaries through validation. Decline if filtering leaves any fact without its evidence, including when only the shared lead-in remains. Start new live evaluations in a separate folder so old decisions cannot be mixed with the revised checks.
+
+## D53 · Constrain the financial selection response
+
+2026-12-19 · Adopted in the shared financial chat and evaluation selector. Require a nonempty list of evidence groups, including an explicit empty group for missing facts. Enforce valid label choices at generation and revalidate locally. Keep the failure veto, existing citation checks and the five-passage budget. No extra requests on invalid replies.
+
+When a manual describes several stages, background can introduce unrelated citations. Limit selectable labels to a unique assignment match or linked procedure, keeping the other passages visible for context. Preserve all choices on ambiguous matches and verify the selected evidence against the question. The same controls apply across configurations.
+
+## D52 · Preserve requested context within the shortlist
+
+2026-12-19 · Adopted. Respect explicit regulatory paragraphs and recover related numbered instructions only inside the verified source, edition, section and page. Require supporting text for a definition reference or fallback. Keep existing scoring spans, model settings and chunk boundaries for a paired live comparison.
+
+## D51 · Evaluate ranking before selection
+
+2026-12-19 · Adopted for evaluation. Rebuild two local cosine indexes from the same verified text. Use Mistral sentence vectors for semantic cuts and the pinned MiniLM scorer on the full eligible pool. Hold the evidence prompt and safeguards constant. This isolates ranking changes from earlier post-selection pruning. Local timings exclude Qdrant and the browser.
+
 ## D50 · Search public financial references in chat
 
 2026-12-19 · Adopted for local use. Enable document search separately from training policies. Bind the selected authority to the request ID, bypass the agent and consume pending approvals. Share the evaluator's evidence check without loading its examples or scoring keys. Return passages from the reviewed editions with their locations. Keep the optional MiniLM comparison in evaluation. Preserve document mode across reloads. A timed-out lookup can still incur a charge, so bind its outcome to the accepted request ID while the conversation cache survives.

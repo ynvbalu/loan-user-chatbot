@@ -1,5 +1,27 @@
 # Week 2 evaluation plan
 
+## Financial chunking and reranking
+
+**Review verification.** Rebuild all 60 ordered shortlists from the saved ranking and reproduce each formatted answer. Check MiniLM order separately using the pinned local model. Keep the original live results intact. Exercise the new validation rules with scripted responses and preserve a separate checkpoint for any future paid run.
+
+[Final results](WEEK2_FINANCIAL_EVALUATION_REPORT.md) · [60 scored rows](WEEK2_FINANCIAL_RESULTS.csv) · [Previous comparison](WEEK2_FINANCIAL_PREVIOUS.md)
+
+**Run 8.** Apply the same rules to all modes. Keep five passages visible and restrict citation labels to a uniquely matched assignment or linked procedure when identified. Record eligible labels alongside selected evidence. Preserve the option to decline. Hash the additional instruction and verify all labels offline.
+
+**Run 7.** Keep the run 6 request schema, v6 default prompt and v5 paired-step prompt. Apply two further checks for live staffing claims and incidental cross-references. Preserve the 60 original run 6 decisions, report offline replay separately and use a fresh full comparison for final scores.
+
+**Run 6.** Freeze the [run 5 scores](financial-baseline/WEEK2_FINANCIAL_PREVIOUS.csv). Constrain the model to valid evidence labels and one or more groups, distinguish requested alternatives and exclude background for single-event questions. Use the same two indexes, top five, question texts, scope filters, expected intervals and pass rule. Collect fresh question embeddings and one new model decision per combination. Report invalid results as failures. Do not reroll individual cases.
+
+Run 5 kept v4 as the default. Only two distinct passages linked as consecutive procedure steps receive the v5 instructions. Apply this rule in all four configurations. The CSV records the active prompt on every row. The broad v5 trial remains a separate failed experiment.
+
+**Paired retest.** Use the verified sentence and index vectors from the first run, with fresh Mistral question embeddings and 60 separate decisions. Keep the initial checkpoint separate. Check each pass transition and report retrieval and selection independently. This measures regression on the same previously seen questions.
+
+**Initial run, 2026-12-19.** [Baseline](WEEK2_FINANCIAL_EVALUATION_BASELINE.md) and [60 original rows](financial-baseline/WEEK2_FINANCIAL_RESULTS.csv). Fixed and semantic windows each passed 13/15 without MiniLM and 12/15 with it. Keep the existing chat index unchanged. These results address the financial comparison only.
+
+Freeze H01–H15, the four reviewed sources, 128 body tokens with up to 24 overlap, and five final passages. Within each original paragraph or VA section and page, compare fixed windows to cuts at the largest adjacent sentence embedding change in the latter half of a window. Fall back to a fixed cut if no sentence break fits. Preserve the same metadata prefix. The smaller experimental budget exercises more boundaries than the production budget.
+
+Use one live Mistral query embedding per question. Within each splitter, compare the same cosine pool with and without MiniLM before clause recovery. The baseline used the same v4 evidence check independently for every row. Use the widget's regulation scope for unspecified CFPB questions and the historical scope for VA. Score the ten positives by coverage of the original CFPB clauses and VA fact spans. Score the five negatives by explicit abstention. Keep labels out of retrieval and model inputs. Report exact outcomes, missing and extra evidence, latency and estimated costs. This regression set has informed earlier development.
+
 **30 labeled questions, 15 live hybrid retrieval cases and 15 [fixed-passage answer checks](#answer-quality-with-fixed-passages).** The question is whether the assistant can find the applicable rule, explain its conditions and leave loan records unchanged when asked for advice. These tests supplement the [existing browser regressions](TESTING.md).
 
 ## Define the reference answers first

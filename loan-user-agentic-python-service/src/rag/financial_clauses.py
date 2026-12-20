@@ -37,6 +37,63 @@ def parent_links(hits):
     return {child: parent for parent, members in _families(hits).items() for child in members}
 
 
+def alternatives(question, hits):
+    """Match two explicit alternatives to distinct items of one verified list.
+
+    Each item must cover a strict superset of the other items' matching words
+    for that part. Never break a tie using rank or the order of the list.
+    """
+    parts = re.split(r"\bor\b", question, flags=re.I)
+    if len(parts) != 2 or re.search(r"\b(?:all|every|other|except|excluding|also|additionally)\b"
+                                    r"|[?;]\s*\w", question, re.I):
+        return {}
+    matches = []
+    for parent, members in _families(hits).items():
+        if len(members) < 2:
+            continue
+        shared = _keywords(hits[parent]["text"])
+        texts = {i: _keywords(hits[i]["text"]) for i in members}
+        choices = {}
+        for number, part in enumerate(parts, 1):
+            words = _keywords(part) - shared
+            overlap = {i: words & text for i, text in texts.items()}
+            for i, found in overlap.items():
+                if len(found) >= 2 and all(found > value for j, value in overlap.items() if i != j):
+                    choices[i] = number
+        if len(choices) == 2:
+            matches.append(choices)
+    return matches[0] if len(matches) == 1 else {}
+
+
+def assignment_event(question, hits):
+    """For a single recipient lookup, prefer the complete event over earlier background."""
+    query = " ".join(question.lower().split())
+    query = re.sub(r"^(?:under|in|according to) [^,?;]*\b(?:procedures?|manual|guidance|policy|handbook),\s*",
+                   "", query)
+    if (not re.match(r"^who (?:gets|receives|is assigned)\b", query)
+            or not re.search(r"\b(?:when|after|if|once)\b", query)
+            or re.search(r"\b(?:and|or|before|except|unless|without)\b|[?;].*\w", query)
+            or not all(h["citation"]["authority"] == "historical_manual" for h in hits)):
+        return None
+    # Retain subject, event and qualifiers, including numbers. Only ignore the
+    # question frame and recurrence words when the source states the sequence.
+    words = {word.removesuffix("s") for word in re.findall(r"\w+", query)
+             if word not in {"who", "gets", "receives", "is", "assigned", "when", "after", "if",
+                             "once", "previously", "again", "the", "a", "an", "it"}}
+    if len(words) < 3:
+        return None
+    direct = set()
+    for i, hit in enumerate(hits):
+        for sentence in re.split(r"(?<=[.!?])\s+", " ".join(hit["text"].lower().split())):
+            if (re.search(r"\b(?:after|once|subsequently|again)\b", sentence)
+                    and re.search(r"\bassigned to\b", sentence)
+                    and words <= {w.removesuffix("s") for w in re.findall(r"\w+", sentence)}):
+                direct.add(i)
+    if len(direct) != 1:
+        return None
+    return direct.pop()
+
+
 def required_lead_ins(chunks):
     """Identify dependent lists in the reviewed corpus, before top-k truncation.
 
@@ -76,10 +133,84 @@ def mark_dependencies(hits, chunks):
                 citation["ambiguous_lead_in"] = True
 
 
-def select(question, hits):
-    """Protect the first three semantic hits and use two slots for governing context."""
+_PARAGRAPH = re.compile(r"\b(\d+\.\d+)((?:\s*\([a-z0-9]+\))+)", re.I)
+_ITEM = re.compile(r"(?m)^(\d{1,3})\.\s+")
+_FAILURE = re.compile(r"\b(?:cannot|can['’]t|unable|unavailable|fails?|not available)\b", re.I)
+
+
+def named_list(question, hits, families):
+    """Reserve a small, explicitly named regulatory list even after a poor rerank."""
+    references = {(f"CFPB-{number}", "-".join(re.findall(r"\w+", path.lower())))
+                  for number, path in _PARAGRAPH.findall(question)}
+    if len(references) != 1:
+        return []
+    parents = [i for i, h in enumerate(hits) if h["citation"]["authority"] == "regulation"
+               and (h["citation"]["source_id"], h["citation"]["anchor"]) in references]
+    if len(parents) != 1 or parents[0] not in families:
+        return []
+    parent = parents[0]
+    children = families[parent]
+    if len(children) >= TOP_K:
+        return []
+    return [parent, *sorted(children, key=lambda i: hits[i]["citation"]["anchor"])]
+
+
+def asks_for_contingency(question):
+    return bool(_FAILURE.search(question) and re.search(r"\b(?:if|when|should)\b", question, re.I)
+                and re.search(r"\band\b", question, re.I))
+
+
+def _keywords(text):
+    return {word for word in terms(text.lower().replace("-", "")) if len(word) > 3}
+
+
+def _complete_text(body):
+    """Exclude trailing sentence fragments when comparing procedural steps."""
+    end = max((m.end() for m in re.finditer(r"[.!?](?=\s|$)", body)), default=0)
+    return body[:end]
+
+
+def procedure_pair(question, hits):
+    """Find a primary instruction and its conditional successor on one manual page.
+
+    Overlap may put the same item number in several windows. Keep the most
+    complete copy, requiring a finished sentence after the failure condition.
+    """
+    if not asks_for_contingency(question):
+        return []
+    pages = defaultdict(dict)
+    for i, hit in enumerate(hits):
+        ref = hit["citation"]
+        if ref["authority"] != "historical_manual" or "page" not in ref:
+            continue
+        items = pages[(_path(ref), ref["page"])]
+        text = hit["text"]
+        markers = list(_ITEM.finditer(text))
+        for n, marker in enumerate(markers):
+            pos = ref.get("start", 0) + marker.start()
+            end = markers[n + 1].start() if n + 1 < len(markers) else len(text)
+            body = text[marker.end():end].strip()
+            if pos not in items or len(body) > len(items[pos][1]):
+                items[pos] = (int(marker[1]), body, i)
+    matches = []
+    requested = _keywords(question)
+    for items in pages.values():
+        ordered = [items[pos] for pos in sorted(items)]
+        for (number, primary, first), (next_number, alternate, second) in zip(ordered, ordered[1:]):
+            # A completed heading must not validate terms in a cut-off instruction.
+            alternate = _complete_text(alternate)
+            if (next_number == number + 1 and _FAILURE.search(alternate)
+                    and requested & _keywords(_complete_text(primary)) & _keywords(alternate)):
+                matches.append(list(dict.fromkeys([first, second])))
+    return matches[0] if len(matches) == 1 else []
+
+
+def _context(question, hits):
     picked = list(range(min(3, len(hits))))
     families = _families(hits)
+    priority = named_list(question, hits, families) or procedure_pair(question, hits)
+    if priority:
+        return priority
     # Prefer the most specific parent of a highly ranked child. Break ties by
     # the parent's own semantic rank, not the rank of a generic definition.
     related = [p for p, members in families.items() if any(i in picked for i in members)]
@@ -101,6 +232,12 @@ def select(question, hits):
             for i, score in sorted(zip(members, scores), key=lambda pair: -pair[1]):
                 if i not in picked and (score > 0 or len(members) == 2):
                     picked.append(i)
+    return picked
+
+
+def select(question, hits):
+    """Recover explicit context first, then fill remaining slots by input rank."""
+    picked = _context(question, hits)
     picked.extend(i for i in range(min(TOP_K, len(hits))) if i not in picked)
     return [dict(hits[i], dense_rank=hits[i]["rank"], rank=rank)
             for rank, i in enumerate(picked[:TOP_K], 1)]

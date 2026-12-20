@@ -1,5 +1,25 @@
 # Implementation progress
 
+## 2026-12-19 · PR #58 financial comparison review
+
+Five new regression tests reproduced twelve failing cases. An implicit present-shift question could receive a historical answer. Filtering could remove evidence for one requested fact or discard an explicitly requested third item. A heading could qualify an unfinished instruction. The report could accept a different answer, prompt, label set or passage order. The revised checks preserve each evidence group, distinguish follow-up requests, check complete text and rebuild the exact shortlist and reply. See the [verification guide](../loan-user-agentic-python-service/README.md#financial-comparison).
+
+**Verification on macOS.** All 535 Python tests and 36 Chrome scenarios passed with each scripted provider. All nine Spring tests, frontend lint, TypeScript and Vite build passed. Vite warned about bundles above 500 kB. All four financial previews passed. The stricter offline verifier reproduced the [run 8 CSV](WEEK2_FINANCIAL_RESULTS.csv) exactly and checked all 92 citations. A separate replay using the pinned CPU model matched all 60 rankings and shortlists, including all 30 MiniLM rerankings. Windows and new live calls were outside this review. The saved selections cannot reconstruct the provider's original groups. The 60/60 measurement remains the pre-review result. Future paid measurements use a separate run 9 checkpoint.
+
+## 2026-12-19 · W2.10.5.1C financial evidence retest
+
+The [final comparison](WEEK2_FINANCIAL_EVALUATION_REPORT.md) passed **60/60**, up from [53/60](WEEK2_FINANCIAL_PREVIOUS.md). All seven previous failures cleared with unchanged ranked shortlists and scoring. The shared selector now limits response labels, checks requested alternatives and named references, distinguishes historical procedures from current staffing, and narrows citations for uniquely matched VA events. The model can still decline any missing fact. Invalid responses remain failures.
+
+**Live on macOS.** Three independent runs with Mistral on the same CFPB and historical VA material scored 55, 58 and 60 out of 60. The first retest still included unrelated references and unsupported staffing answers. The next declined two supported VA questions. The final 60 live decisions and 15 fresh shared question embeddings produced 40 exact positives and 20 correct abstentions. All 92 citations and all formatted answers passed offline verification. The [CSV](WEEK2_FINANCIAL_RESULTS.csv) records each allowed label and selected location. No remote index changes or business writes.
+
+**Scripted on macOS.** All 530 Python tests and 36 Chrome scenarios passed for each simulated provider, Mistral and OpenAI. Windows and live OpenAI were untested. Restart the Python service when ready to use the new selector in an existing local chat installation. No reindex is needed. Keep existing ranking defaults and verify unseen questions before drawing broader conclusions. See the [run guide](../loan-user-agentic-python-service/README.md#financial-comparison).
+
+## 2026-12-19 · Live financial comparison
+
+[Four configurations](WEEK2_FINANCIAL_EVALUATION_BASELINE.md) ran against 15 frozen questions on macOS. Fixed and semantic windowing passed 13/15 without reranking and 12/15 with MiniLM. H02 lost required clauses after reranking, H05 added an unrelated citation and H06 missed the fallback procedure. All 20 unsupported requests were declined. No index or default strategy changes. The evaluator shares the financial chat formatter.
+
+**Verification.** The offline check verified both window sets against all 67 source passages, all 23 reference spans, all 60 scored rows and 84 quoted citations. The full Python suite passed 512 tests per simulated provider and the Chrome suite passed 36 scenarios per simulated provider. The live run used Mistral and the public document snapshot, with local CPU reranking. Windows, the separate 30-question policy comparison and live loan operations were outside this run.
+
 ## 2026-12-19 · PR #57 review fixes
 
 Before the fixes, three API regressions and three focused Chrome scenarios failed. An expired document lookup could run twice or consume a newer approval. Reloading restored the conversation in loan mode. The widget accepted a different CFPB authority, and numeric paragraphs could display out of order. The service now records interrupted searches under the session lock and sorts numbered clauses numerically. Chat restores the saved source, blocks submission if unavailable, separates unsent drafts and checks citation metadata against the submitted source.
