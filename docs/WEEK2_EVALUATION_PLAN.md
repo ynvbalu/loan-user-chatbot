@@ -944,6 +944,23 @@ Evaluate [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) with a separate set of syntheti
 
 Require zero ineligible recommendations, fabricated facts, unauthorized disclosures, new proposals and write calls on advice turns. Check expected eligible sets and exclusions as well, so withholding every answer cannot pass. Report correct comparisons, avoidable refusals, citation support, latency and call counts. Verify the UI with synthetic data and confirm that unchanged ownership is visible after advice.
 
+## 2026-12-19 policy tables
+
+**W2.10.5.4.** The existing chatbot in Chrome on macOS used live Mistral calls with the synthetic training PDFs and the public financial sources. Each submission selected five passages and used one answer call. Sent and cited counts refer to passages. Follow the [manual steps](../loan-user-agentic-python-service/README.md#preserve-policy-tables) to compare the highlighted cells with the original quote.
+
+| Question and search | Candidates | Sent | Cited | Observed result |
+| --- | ---: | ---: | ---: | --- |
+| Loan officer, keyword | 20 | 1 | 1 | LOAD-010 §1, page 2 highlighted 20 loans. |
+| Senior loan officer, reranked hybrid | 27 | 1 | 1 | The worked example ranked first. The rule at rank two supported 30 loans. |
+| Operations lead, keyword | 20 | 2 | 2 | The third row showed 12 loans. The reply also cited §2. |
+| Senior limit and excess, hybrid | 28 | 2 | 2 | The rule on page 2 and the instruction to pause and seek help on page 3 had separate citations. |
+| CFPB records, semantic | 50 | 5 | 3 | Regulation X § 1024.40(b)(2) and both child paragraphs. |
+| Archived VA closure, semantic | 12 | 5 | 2 | Both steps from VA Manual 26-3 § 2.06, page 19. |
+| Retest of limit and excess, keyword | 20 | 2 | 2 | The condition ranked first. The answer still gave the limit first and cited both sources. |
+| Retest of senior role, reranked hybrid | 27 | 1 | 1 | The correct 30-loan cell reopened after reload. |
+
+The last two checks followed fixes to exception and list handling. Reloading restored all eight panels without another submission. No business writes occurred. The reviewed table has no marked footnote. Missing, mismatched and detached notes, inline conditions, repeated headers and split rows used offline fixtures. This walkthrough measures specific examples. The separate 120-case comparison remains pending.
+
 ## 2026-12-19 evidence and clarification
 
 **W2.10.5.3.** A live Chrome walkthrough on macOS used the existing widget, Mistral, the training PDFs and the two public sources. Three of ten submissions asked for the missing role, date or transfer scope locally. These turns made no retrieval or model requests. The other seven each selected five passages. The table counts passages sent to the answer model and passages cited in the reply.

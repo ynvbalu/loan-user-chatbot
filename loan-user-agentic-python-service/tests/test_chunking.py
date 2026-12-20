@@ -18,6 +18,7 @@ from src.rag.chunking import (
     split_section,
 )
 from src.rag.ingestion import IngestionError, ingest
+from src.rag.evidence import workload_rules
 
 # One token per UTF-8 byte makes Unicode boundaries and exact budgets reproducible
 # on a new machine, even without the CLI's reference vocabulary in the local cache.
@@ -34,6 +35,53 @@ def split(text, size, overlap=0, strategy="fixed", prefix=""):
 
 
 class WindowTest(unittest.TestCase):
+    def test_oversized_note_cannot_leave_a_partial_exception_under_the_header(self):
+        text = ("Role | Maximum active\n---|---\nSenior loan officer | 32 loans*\n"
+                "* During an outage, the limit is 15 loans.\n   Unless a supervisor waives this condition.")
+        chunks = split(text, 117, 6, strategy="section_aware")
+        hits = {f"E{i}": dict(part, page=None, heading="Workload") for i, part in enumerate(chunks, 1)}
+        self.assertFalse(workload_rules("Senior loan officer workload limit?", hits))
+        self.assertEqual("".join(p["text"][p["overlap_tokens"]:] for p in chunks), text)
+
+    def test_blank_line_between_tables_stays_with_a_fitting_neighbor(self):
+        table = "Role | Maximum active\n---|---\nSenior loan officer | 32 loans*\n* During tests only.\n"
+        text = "First. " * 11 + "\n" + table + "\n" + table
+        chunks = split(text, 90, 6, strategy="section_aware")
+        self.assertTrue(all(c["text"].strip() for c in chunks))
+        self.assertEqual(sum(table in c["text"] for c in chunks), 2)
+        self.assertEqual("".join(c["text"][c["overlap_tokens"]:] for c in chunks), text)
+
+    def test_oversized_partial_row_cannot_authorize_a_limit(self):
+        text = ("Role | Maximum active | Example\n---|---|---\n"
+                "Senior loan officer | 32 loans | " + "coverage example " * 22)
+        chunks = split(text, 120, 8, strategy="section_aware")
+        for part in chunks:
+            hit = dict(part, page=None, heading="Workload")
+            self.assertFalse(workload_rules("Senior loan officer workload limit?", {"E1": hit}))
+        self.assertEqual("".join(p["text"][p["overlap_tokens"]:] for p in chunks), text)
+
+    def test_fitting_workload_table_stays_with_its_note_and_original_offsets(self):
+        for table in (
+            "Role | Maximum active\n---|---\nLoan officer | 14 loans\nSenior loan officer | 32 loans*",
+            "Coverage role Maximum active\nLoan officer 14 loans\nSenior loan officer 32 loans*",
+        ):
+            block = table + "\n\n* During an outage, reduce this limit to 24 active loans."
+            text = "First. " * 11 + "\n" + block + "\n" + "Last. " * 20
+            size = len(block) + 10
+            chunks = split(text, size, 10, strategy="section_aware", prefix="ID")
+            with self.subTest(table=table):
+                self.assertTrue(any(block in c["text"] for c in chunks))
+                self.assertFalse(any(block in c["text"] for c in split(text, size, 10)))
+                end = 0
+                for chunk in chunks:
+                    self.assertEqual(chunk["text"], text[chunk["start"]:chunk["end"]])
+                    self.assertLessEqual(chunk["token_count"] + 2, size)
+                    self.assertEqual(chunk["overlap_tokens"], end - chunk["start"])
+                    self.assertLessEqual(chunk["overlap_tokens"], 10)
+                    self.assertGreater(chunk["end"], end)
+                    end = chunk["end"]
+                self.assertEqual(end, len(text))
+
     def test_prefix_reserve_and_exact_overlap(self):
         chunks = split("abcdefghijklmn", 12, 2, prefix="ID")
         self.assertEqual([c["text"] for c in chunks], ["abcdefgh", "ghijklmn"])
@@ -126,6 +174,19 @@ class LibraryChunkTest(unittest.TestCase):
         ids = [row["chunk_id"] for groups in self.result["strategies"].values()
                for chunks in groups.values() for row in chunks]
         self.assertEqual(len(set(ids)), len(ids))
+
+    def test_reviewed_pdf_preserves_each_limit_in_its_original_chunk(self):
+        chunks = [c for c in self.result["strategies"]["section_aware"]["active"]
+                  if c["document_id"] == "LOAD-010" and c["section"] == "1"]
+        for index, (role, limit) in enumerate((("Loan officer", "20"), ("Senior loan officer", "30"),
+                                               ("Operations lead", "12"))):
+            hits = {f"E{i}": chunk for i, chunk in enumerate(chunks, 1)}
+            rule, = workload_rules(f"What is the workload limit for {role}?", hits)
+            self.assertEqual((rule.value, rule.unit, rule.source), (limit, "loans", "E1"))
+            self.assertEqual(rule.table["headers"][rule.table["value_column"]], "Maximum active")
+            self.assertEqual(rule.table["rows"][index][:2], [role, limit + " loans"])
+            self.assertIn(rule.quote, hits[rule.source]["text"])
+            self.assertEqual(hits[rule.source]["page"], 2)
 
     def test_evidence_survives_at_original_location(self):
         report = compare(self.snapshot, self.result, json.loads(ANSWERS.read_bytes()))

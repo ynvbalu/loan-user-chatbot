@@ -274,6 +274,7 @@ The [splitter](../loan-user-agentic-python-service/src/rag/chunking.py) reuses W
 
 - **Fixed** fills a token window within each section, even if the window ends inside a row.
 - **Section-aware** looks for a natural break in the second half of the window. It favors paragraphs and complete Markdown rows before sentences, lines and words. Overlong content can still require a hard split. The next passage can use less overlap to avoid repeating part of a row.
+- **Policy tables** use the same budget. If a normal cut splits a recognized table and its marked notes, the section-aware splitter keeps them together when they fit. For an oversized workload table it keeps the header with the complete lines that fit. Later fragments need their own evidence. The splitter preserves character offsets and can drop overlap at a table boundary.
 - **Source location** stays with each chunk. `start` and `end` are zero-based character offsets into the extracted section. The end is exclusive. `text` is the exact slice. The ID is a stable digest of the passage, strategy and metadata.
 - **Token budget** counts `prefix + text` together, including the document title and section heading. The default is 160 tokens including a two-token reserve, with up to 24 tokens of repeated text. `token_count` excludes the reserve. `overlap_tokens` measures the actual overlap. To experiment from the service directory, append `--max-tokens 128 --overlap 16` to the chunking command. Rerun with defaults to restore the baseline.
 
@@ -601,6 +602,7 @@ V5 runs after scope filtering and ranking. The original text, chunk identifiers,
 
 - PDF support covers horizontal rectangular rows with aligned columns and a bold header. A wrapped final cell must be fully present in the passage. Scans, rotated text, merged cells and arbitrary table layouts remain outside the supported format.
 - Markdown support uses a pipe header, an alignment separator and rows of matching width. Fenced examples, duplicate headers and missing headings do not create column names.
+- [Workload citations](../loan-user-agentic-python-service/README.md#preserve-policy-tables) require a role, one maximum column and a consistent unit in the heading, value or unit column. Repeated PDF headers require a unique match to the adjoining row. A condition can come from the row itself or a complete marked note immediately below the table. The service checks the requested role before adding that condition to the answer. A missing marker definition blocks the value.
 - Keep the section heading and group prose by paragraph or list item. The model can see a nearby qualification within that block. No neighboring chunk is added to repair a missing header or complete a split rule.
 - A citation to a recognized row displays a continuous excerpt from its header through that row. The service validates numbers using only the model-selected lines. A selection crossing blocks, an unavailable source or a quote over 900 characters fails validation. Unknown layouts remain prose.
 

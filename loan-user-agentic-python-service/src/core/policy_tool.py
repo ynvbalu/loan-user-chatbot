@@ -154,7 +154,7 @@ def _format_answer(report: dict) -> tuple[str, PolicyData]:
     # Only copy public citation fields from the local resolver. Omit file paths,
     # retrieval internals and full passages.
     data = PolicyData(as_of=report["as_of"], citations=[
-        PolicyCitation(**{key: entry[key] for key in PolicyCitation.model_fields})
+        PolicyCitation(**{key: entry[key] for key in PolicyCitation.model_fields if key in entry})
         for entry in report["citations"]
     ])
     lines = [f"Training policy as of {data.as_of}", report["answer"]]
@@ -216,6 +216,9 @@ class SearchLoanPolicies(BaseTool):
                     message = "The retrieved policy rules conflict. I couldn't verify a single applicable value."
                 elif RATE_REQUEST.search(question):
                     message = "I couldn't verify the requested interest rate in the available training policies."
+                elif report.get("failure_detail") == "incomplete_table":
+                    message = ("I couldn't verify the workload limit for that role. "
+                               "I need a complete table row with a maximum, a unit and any referenced notes.")
                 elif report.get("failure_detail") == "missing_limit":
                     message = "I couldn't verify the workload limit for that role in the retrieved rules."
                 elif report.get("failure_detail") in ("missing_condition", "incomplete_conditions"):

@@ -17,7 +17,7 @@ from .chat import AnswerError, client as _client, valid_completion
 from .chunking import ChunkingError
 from .citations import abstain, locate, numbered_lines, resolve, routing_lookup
 from .evidence import (RATE_REQUEST, asks_ceiling, choices, documented_rates, missing_condition,
-                       prepare as prepare_evidence, roles,
+                       prepare as prepare_evidence, roles, table_ranges,
                        workload_conditions, workload_rules)
 from .ingestion import IngestionError
 from .metadata_filters import Filters, add_arguments, from_args
@@ -71,9 +71,12 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     if location:
         return location
     rules = workload_rules(question, available)
-    if len({rule.value for rule in rules}) > 1:
+    if len({(rule.value, rule.unit, rule.notes) for rule in rules}) > 1:
         return abstain("conflicting_evidence")
     if asks_ceiling(question) and len(roles(question)) == 1 and not rules:
+        if any(roles(question) & roles(hit["text"]) and ("|" in hit["text"] or any(table_ranges(hit["text"])))
+               for hit in available.values()):
+            return abstain("missing_support", detail="incomplete_table")
         return abstain("missing_support", detail="missing_limit")
     conditions = workload_conditions(question, available, rules[0]) if rules else []
     if rules and missing_condition(question, conditions):
@@ -113,6 +116,9 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
             row["lines"] = numbered_lines(hit["text"])
         else:
             row["text"] = hit["text"]
+        if rules and rules[0].source == label and rules[0].table and version in ("v2", "v3", "v4"):
+            # Keep the exact text or line numbers required by each citation format.
+            row["table"] = rules[0].table
         data = serialize({"question": generation_question, "evidence": [*rows, row]})
         candidate = [instructions, HumanMessage(content=data)]
         try:

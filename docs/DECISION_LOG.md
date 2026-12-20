@@ -1,6 +1,14 @@
 # Decision log
 
-Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-20. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D59 · Show the issuing agency with the document
+
+2026-12-20 · Adopted in PR #61. Group financial sources by agency. Keep abbreviated document labels in the compact picker and use full names in its accessible labels, selected description, reply headings and retrieval details. Derive the heading from the validated source and edition on reload. Existing request identifiers and saved source values remain compatible.
+
+## D58 · Keep the cited row with its column headings
+
+2026-12-19 · Adopted for W2.10.5.4. Build the table from verified source cells. Keep the continuous quotation from the header through the selected row so another reader can check the alignment. Only the requested role's maximum supplies the limit. Require a consistent unit and bind marked conditions to their own table. Cite those conditions separately. Preserve the original quote for older clients and when a saved table fails validation. Keep the fixed-window baseline stable and avoid reconstructing missing cells across pages.
 
 ## D57 · Check what each quoted value measures
 

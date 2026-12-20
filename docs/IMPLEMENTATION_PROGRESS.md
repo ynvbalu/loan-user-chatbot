@@ -1,5 +1,25 @@
 # Implementation progress
 
+## 2026-12-20 · PR #61 review and financial agency names
+
+**Chat source.** The [financial picker](../loan-user-agentic-python-service/README.md#financial-document-chat) now spells out Consumer Financial Protection Bureau (CFPB) and U.S. Department of Veterans Affairs (VA). Chrome exposed the options without their groups in the collapsed picker. Each choice now has a full accessible name. The full agency also appears below the selection and in each verified reply and retrieval panel. Reloading rebuilds the heading from the original source and edition.
+
+**Table review.** Regression tests reproduced qualified roles supplying a general limit, example numbers being accepted as a selected maximum, reordered columns losing the role key, and surrounding cells and notes supplying unrelated rules. A split footnote could lose its final condition. The server now checks the role and selected field, isolates rows and withholds a marked limit if the complete note cannot fit. The browser rejects shifted PDF cells even when the words still match, while preserving valid wrapped text.
+
+**Verification on macOS.** All 576 Python tests passed in each of four configurations using scripted Mistral and OpenAI with retrieval details on and off. Both providers passed all 45 Chrome scenarios including the [mobile source checks](TESTING.md#financial-document-search). All nine Spring tests, frontend lint, TypeScript and the production build passed. Vite warned about bundles above 500 kB. Both strategies reproduced all 330 saved chunks. All five answer prompts returned the two expected LOAD-010 citations with one scripted call each. Four financial previews passed and offline replay matched the saved 60-row CSV exactly.
+
+**Limits.** Windows verification remains open. The [live walkthrough](WEEK2_EVALUATION_PLAN.md#2026-12-19-policy-tables) predates the review. No new paid calls were made. The chatbot still avoids joining rows across pages.
+
+## 2026-12-19 · W2.10.5.4 Preserve policy tables
+
+**Implementation.** The [Loan assistant](../loan-user-agentic-python-service/README.md#preserve-policy-tables) highlights the cited workload maximum with its headings, role, unit and source location. The original text remains available. The service verifies the cells against PDF layout or Markdown structure, checks the attached conditions and withholds unsupported limits. Invalid saved tables fall back to the quote.
+
+**Failures and fixes.** A repeated header lost its PDF layout match. A split row could leave an apparently valid number, and a reused marker could borrow another table's exception. Regression tests now cover unique alignment, complete rows, same-table notes, inconsistent units, conflicting roles and the difference between an asterisk footnote and a Markdown list item. Extraction already kept the correct order. At the default budget all 165 fixed and 165 section-aware chunks matched the saved build exactly. No reindex was needed.
+
+**Scripted verification on macOS.** All 569 Python tests passed in each of four runs with Mistral and OpenAI and retrieval details on and off. All 43 Chrome tests passed with each scripted provider, including both table formats at 360 px. All nine Spring tests, frontend lint, TypeScript and the production build passed. Vite warned about bundles above 500 kB. All four financial previews passed. Offline comparison reproduced the saved 60-row CSV exactly. A separate check of LOAD-010 with a higher-ranked example and a later condition returned both citations for every prompt from v2 through v6.
+
+**Live verification and limits.** [Six examples and two retests](WEEK2_EVALUATION_PLAN.md#2026-12-19-policy-tables) used Chrome and Mistral. Each used one model call. All eight panels survived reload with no resubmission or business write. The chatbot supports the reviewed layouts and avoids joining fragments across pages. Qualifying footnotes were tested offline. Windows verification remains pending.
+
 ## 2026-12-19 · PR #60 evidence review
 
 **Findings and fixes.** Offline regressions reproduced a current count treated as a ceiling, a neighboring role's exception applied after a comma, and down payments and APRs accepted as interest rates. The validator now binds the value to the explicit rule and checks the actual cited text. It also rejects clipped conditions, reversed participants, changed signs and altered time units. In the training PDF a second space between “senior” and “loan” selected the 20-loan row. Normalizing role spacing restored the correct 30-loan row. A request for a current count by role now asks for a username.

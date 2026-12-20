@@ -1,13 +1,27 @@
-export const financialLabels = {
-  regulation: 'CFPB · Regulation X',
-  official_interpretation: 'CFPB · Official interpretations',
-  historical_manual: 'VA · Manual 26-3 (archived)',
+const agencies = {
+  CFPB: 'Consumer Financial Protection Bureau (CFPB)',
+  VA: 'U.S. Department of Veterans Affairs (VA)',
 } as const;
 
-export type FinancialSource = keyof typeof financialLabels;
+const documents = {
+  regulation: { agency: 'CFPB', title: 'Regulation X' },
+  official_interpretation: { agency: 'CFPB', title: 'Official interpretations' },
+  historical_manual: { agency: 'VA', title: 'Manual 26-3 (archived)' },
+} as const;
+
+export type FinancialSource = keyof typeof documents;
+
+export function financialAgency(source: FinancialSource) {
+  return agencies[documents[source].agency];
+}
+
+export function financialLabel(source: FinancialSource, compact = false) {
+  const { agency, title } = documents[source];
+  return (compact ? agency : agencies[agency]) + ' · ' + title;
+}
 
 export function isFinancialSource(value: unknown): value is FinancialSource {
-  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(financialLabels, value);
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(documents, value);
 }
 
 interface Extract {
@@ -25,6 +39,10 @@ export interface FinancialEvidence {
   historical: boolean;
   retrieved: number;
   citations: Extract[];
+}
+
+export function financialHeading(evidence: FinancialEvidence) {
+  return financialLabel(evidence.source) + ' · ' + evidence.citations[0].edition + ' edition';
 }
 
 // A chat can be restored from tab storage. Never turn arbitrary text or saved URLs into links.

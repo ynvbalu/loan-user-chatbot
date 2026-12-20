@@ -21,7 +21,7 @@ class _Row:
     bottom: float
 
 
-def _page_rows(page) -> dict[str, _Row]:
+def _page_rows(page) -> dict[str, list[_Row]]:
     """Recognize rectangular rows, including line wraps confined to the last cell."""
     rectangles = []
     fragments = []
@@ -38,7 +38,6 @@ def _page_rows(page) -> dict[str, _Row]:
 
     page.extract_text(visitor_operand_before=shape, visitor_text=text)
     rows = {}
-    duplicates = set()
     for left, bottom, width, height in rectangles:
         parts = [(x, y, s, b) for x, y, s, b in fragments
                  if left <= x < left + width and bottom <= y < bottom + height]
@@ -55,14 +54,13 @@ def _page_rows(page) -> dict[str, _Row]:
         if any(a <= b for a, b in zip(heights, heights[1:])):
             continue
         key = " ".join(cells)
-        if key in rows:
-            duplicates.add(key)
         continuation = tuple(line[0][2] for line in baselines[1:])
-        rows[key] = _Row(cells, xs, continuation, all(bold), round(bottom + height, 1), round(bottom, 1))
-    return {key: row for key, row in rows.items() if key not in duplicates}
+        row = _Row(cells, xs, continuation, all(bold), round(bottom + height, 1), round(bottom, 1))
+        rows.setdefault(key, []).append(row)
+    return rows
 
 
-def _pdf_rows(hit: dict) -> dict[str, _Row]:
+def _pdf_rows(hit: dict) -> dict[str, list[_Row]]:
     # Resolve paths from the reviewed manifest only. Never open a path from a search result.
     root = LIBRARY.resolve()
     doc = next((d for d in read_manifest(root).documents
@@ -77,29 +75,33 @@ def _pdf_rows(hit: dict) -> dict[str, _Row]:
         raise IngestionError("Cannot read reviewed PDF layout") from None
 
 
-def _pdf_tables(lines: list[str], layout: dict[str, _Row]):
+def _pdf_tables(lines: list[str], layout: dict[str, list[_Row]]):
     for start, line in enumerate(lines):
-        header = layout.get(line)
-        if not header or not header.bold or header.continuation:
+        # Match each repeated header to the row physically touching it. Text
+        # alone cannot identify which part of the page a passage came from.
+        previous = [r for r in layout.get(line, ()) if r.bold and not r.continuation]
+        if not previous:
             continue
-        previous = header
         rows = []
         index = start + 1
         while index < len(lines):
-            row = layout.get(lines[index])
-            # Adjacent rectangles can differ by one rounding unit (a tenth of a point).
-            if (not row or row.bold or row.columns != header.columns
-                    or round(abs(previous.bottom - row.top), 1) > 0.1):
+            matches = [(above, row) for above in previous for row in layout.get(lines[index], ())
+                       if not row.bold and row.columns == above.columns
+                       and round(abs(above.bottom - row.top), 1) <= 0.1]
+            if len(matches) != 1:
                 break
+            above, row = matches[0]
+            if not rows:
+                columns = above.cells
             end = index + len(row.continuation)
             if tuple(lines[index + 1:end + 1]) != row.continuation:
                 break
             values = (*row.cells[:-1], " ".join((row.cells[-1], *row.continuation)))
             rows.append((index, end, values))
-            previous = row
+            previous = [row]
             index = end + 1
         if rows:
-            yield start, header.cells, rows
+            yield start, columns, rows
 
 
 def _cells(line: str) -> tuple[str, ...]:
@@ -110,6 +112,12 @@ def _cells(line: str) -> tuple[str, ...]:
 
 
 def _markdown_tables(lines: list[str]):
+    def divider(index, width):
+        if index >= len(lines):
+            return False
+        cells = _cells(lines[index])
+        return len(cells) == width and all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells)
+
     fence = None
     for start, line in enumerate(lines[:-2]):
         marker = re.match(r"^\s*(`{3,}|~{3,})", line)
@@ -121,14 +129,12 @@ def _markdown_tables(lines: list[str]):
         if fence or "|" not in line:
             continue
         columns = _cells(line)
-        divider = _cells(lines[start + 1])
-        if (len(columns) < 2 or len(columns) != len(divider)
-                or not all(re.fullmatch(r":?-{3,}:?", cell) for cell in divider)):
+        if len(columns) < 2 or not divider(start + 1, len(columns)):
             continue
         rows = []
         for index in range(start + 2, len(lines)):
             values = _cells(lines[index])
-            if len(values) != len(columns):
+            if len(values) != len(columns) or divider(index + 1, len(columns)):
                 break
             rows.append((index, index, values))
         if rows:
@@ -184,6 +190,7 @@ class Selection:
     source: str
     support: str
     span: tuple[int, int]
+    column: str | None = None
 
 
 def choices(source: str, hit: dict) -> tuple[list[dict], dict[str, Selection]]:
@@ -192,9 +199,9 @@ def choices(source: str, hit: dict) -> tuple[list[dict], dict[str, Selection]]:
     items = []
     selections = {}
 
-    def register(first: int, support: str) -> str:
+    def register(first: int, support: str, column: str | None = None) -> str:
         identifier = f"{source}.{len(selections) + 1}"
-        selections[identifier] = Selection(source, support, spans[first])
+        selections[identifier] = Selection(source, support, spans[first], column)
         return identifier
 
     for block in blocks:
@@ -205,12 +212,13 @@ def choices(source: str, hit: dict) -> tuple[list[dict], dict[str, Selection]]:
         for row in block["rows"]:
             # Keep the row key with each value. Sibling fields (including examples)
             # can appear in the displayed source but cannot license a number.
-            cells = iter(row["cells"].items())
-            key, subject = next(cells)
+            cells = row["cells"]
+            key = next((name for name in cells if _ROLE_COLUMN.fullmatch(name)), next(iter(cells)))
+            subject = cells[key]
             fields = []
-            for column, value in cells:
-                if subject and value:
-                    identifier = register(row["first_line"], f"{subject}\n{value}")
+            for column, value in cells.items():
+                if column != key and subject and value:
+                    identifier = register(row["first_line"], f"{subject}\n{value}", column)
                     fields.append({"id": identifier, "column": column, "value": value})
             if fields:
                 items.append({"key": {key: subject}, "fields": fields})
@@ -223,10 +231,16 @@ class Ceiling:
     role: str
     value: str
     quote: str
+    unit: str = "loans"
+    table: dict | None = None
+    notes: tuple[str, ...] = ()
 
 
 _ROLE_NAME = r"(?:senior (?:loan )?officer|loan officer|operations lead)"
+_ROLE_COLUMN = re.compile(r"(?:coverage )?role", re.I)
 _ROLE = re.compile(rf"\b(?:(?:junior|trainee|assistant|acting) )?({_ROLE_NAME})s?\b", re.I)
+_MARKER = r"(?:\*{1,2}|[†‡]|\[\^?\d{1,3}\])"
+_NOTE = re.compile(rf"^\s*({_MARKER}):?\s+(.+?)\s*$")
 _ROLE_COUNT = re.compile(
     rf"how many (?:active )?loans (?:does|do) (?:(?:an?|the) )?{_ROLE_NAME}s? "
     r"(?:currently )?(?:hold|have|manage|carry)(?: now| today| right now)?[.?!]?", re.I,
@@ -244,13 +258,62 @@ _MAXIMUM_RULE = re.compile(
     r"\b(?:at most|up to|no more than|capped at|(?:a )?(?:maximum|max|limit|ceiling|cap)"
     r"(?: (?:workload|caseload|capacity|active loans?))?(?: for (?:an? |the )?"
     rf"{_ROLE_NAME}s?)?(?: is| of|:| =| set at)?)"
-    r"\s+(\d+)\s+(?:active )?(?:loans?|files?|assignments?)\b", re.I,
+    r"\s+(\d+)\s+(?:active )?(loans?|files?|assignments?)\b", re.I,
 )
 
 
 def roles(text: str) -> set[str]:
     return {m[1].lower().replace("senior officer", "senior loan officer")
             for m in _ROLE.finditer(" ".join(text.split())) if m.start() == m.start(1)}
+
+
+def _following_notes(lines, start):
+    """Stop at the next table or paragraph. Markers are local to their table."""
+    index = start
+    while index < len(lines):
+        match = _NOTE.fullmatch(lines[index])
+        if match:
+            first = index
+            while index + 1 < len(lines):
+                following = lines[index + 1]
+                if (not following.strip() or not following[0].isspace() or "|" in following
+                        or _NOTE.fullmatch(following) or _ITEM.match(following)):
+                    break
+                index += 1
+            # Preserve original whitespace so the entire condition remains citable.
+            text = "".join(lines[first:index + 1])[match.start(2):].rstrip()
+            yield index, match[1], text
+        elif lines[index].strip():
+            break
+        index += 1
+
+
+def _table_lines(lines):
+    """Locate possible table rows. Only verified PDF geometry can authorize values."""
+    ends = {start: rows[-1][1] + 1 for start, _, rows in _markdown_tables(lines)}
+    for start, line in enumerate(lines):
+        if "|" in line or not re.search(r"\brole\b", line, re.I) or not _LIMIT.search(line):
+            continue
+        stop = start + 1
+        while stop < len(lines) and _ROLE.match(lines[stop].strip()):
+            stop += 1
+        if stop > start + 1:
+            ends[start] = stop
+    return sorted(ends.items())
+
+
+def table_ranges(text: str):
+    """Return character offsets for the header, end of rows and end of notes."""
+    lines = text.splitlines(keepends=True)
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line))
+    for start, stop in _table_lines(lines):
+        rows_end = offsets[stop]
+        # A blank line may separate the last row and its marked footnotes.
+        for index, _, _ in _following_notes(lines, stop):
+            stop = index + 1
+        yield offsets[start], rows_end, offsets[stop]
 
 
 def asks_role_count(text: str) -> bool:
@@ -271,36 +334,91 @@ def asks_ceiling(text: str) -> bool:
                              rf"(?:i|(?:(?:an?|the) )?{_ROLE_NAME}s?) (?:hold|have|manage|carry)\b", text, re.I))
 
 
+_UNIT = re.compile(r"\b(loans?|files?|assignments?)\b", re.I)
+
+
+def _applies_to(text: str, role: str) -> bool:
+    # A condition may name an escalation recipient after the actual subject.
+    subject = re.split(r"\b(?:ask|consult|notify|contact|escalate to)\b", text, maxsplit=1, flags=re.I)[0]
+    subjects = roles(subject)
+    return not subjects or role in subjects
+
+
+def _table_ceilings(label, block, lines, role):
+    """A limit needs one role key, a complete value and consistent unit evidence."""
+    headers = list(block["rows"][0]["cells"])
+    keys = [i for i, name in enumerate(headers) if _ROLE_COLUMN.fullmatch(name)]
+    maxima = [i for i, name in enumerate(headers)
+              if _MAXIMUM_FIELD.fullmatch(re.sub(_MARKER, "", name).strip())]
+    if len(keys) != 1 or len(maxima) != 1 or len(headers) > 12:
+        return
+    index = maxima[0]
+    units = [i for i, name in enumerate(headers) if re.fullmatch(r"units?", name, re.I)]
+    if len(units) > 1:
+        return
+    footnotes = list(_following_notes(lines, block["rows"][-1]["last_line"]))
+    prior = []
+    for row in block["rows"]:
+        values = list(row["cells"].values())
+        prior.append(values)
+        if len(prior) > 40:
+            break
+        subject = " ".join(values[keys[0]].split())
+        if not all(values) or not re.fullmatch(rf"{_ROLE_NAME}s?(?:\s*{_MARKER})?", subject, re.I):
+            continue
+        if roles(subject) != {role}:
+            continue
+        value = re.sub(rf"{_MARKER}(?=\s|$)", "", values[index]).strip()
+        number = re.fullmatch(r"(\d+)(?:\s+(?:active )?(?:loans?|files?|assignments?))?", value, re.I)
+        if not number:
+            continue
+        unit_text = values[units[0]] if units else ""
+        if units and not re.fullmatch(r"(?:active )?(?:loans?|files?|assignments?)", unit_text, re.I):
+            continue
+        found = {u.lower().removesuffix("s") + "s" for u in _UNIT.findall(
+            f"{headers[index]} {value} {unit_text}")}
+        if len(found) != 1:
+            continue
+        relevant = " ".join(cell for name, cell in zip(headers, values) if not _EXAMPLE.search(name))
+        markers = set(re.findall(_MARKER, headers[index] + " " + relevant))
+        notes = [cell for name, cell in zip(headers, values)
+                 if re.fullmatch(r"(?:exceptions?|conditions?)", name, re.I)]
+        for marker in sorted(markers):
+            matches = [note for _, key, note in footnotes if key == marker]
+            if len(matches) != 1:
+                break
+            notes.append(matches[0])
+        else:
+            if any(not note.endswith(".") or not _applies_to(note, role) for note in notes):
+                continue
+            start = block["header_line"] - 1
+            quote = "".join(lines[start:row["last_line"]]).strip()
+            table = {"headers": headers, "rows": prior.copy(), "value_column": index}
+            yield Ceiling(label, role, number[1], quote, found.pop(), table, tuple(notes))
+
+
 def _ceilings(label: str, hit: dict, role: str):
     """Use a named maximum field or explicit rule. An example is never a ceiling."""
     if _EXAMPLE.search(hit["heading"]) or _EXCEPTION.search(hit["heading"]):
         return
     lines = hit["text"].splitlines(keepends=True)
-    blocks, spans = prepare(hit)
+    blocks, _ = prepare(hit)
     for block in blocks:
         if "rows" in block:
-            for row in block["rows"]:
-                fields = iter(row["cells"].items())
-                _, subject = next(fields)
-                if roles(subject) != {role}:
-                    continue
-                for column, value in fields:
-                    if not _MAXIMUM_FIELD.fullmatch(" ".join(column.split())):
-                        continue
-                    number = re.fullmatch(r"(\d+)(?:\s+(?:active )?(?:loans?|files?|assignments?))?", value, re.I)
-                    if number and _LOAD.search(f"{hit['title']} {hit['heading']} {column} {value}"):
-                        start, end = spans[row["first_line"]]
-                        yield Ceiling(label, role, number[1], "".join(lines[start - 1:end]).strip())
+            yield from _table_ceilings(label, block, lines, role)
+            continue
+        if _NOTE.fullmatch(block["text"].splitlines()[0]):
+            # A note is evidence only through the row that references it.
             continue
         for sentence in re.split(r"(?<=[.!?])\s+", block["text"]):
             text = " ".join(sentence.split())
-            if (roles(text) != {role} or _EXAMPLE.search(text) or not _LIMIT.search(text)
+            if ("|" in text or roles(text) != {role} or _EXAMPLE.search(text) or not _LIMIT.search(text)
                     or _EXCEPTION.search(text) or re.search(r"\b(?:if|not|previous|formerly|obsolete)\b", text, re.I)):
                 continue
             # A current count can be mentioned alongside a limit without defining it.
             maximum = _MAXIMUM_RULE.search(text)
             if maximum and len(re.findall(r"\b\d+\b", text)) == 1:
-                yield Ceiling(label, role, maximum[1], sentence.strip())
+                yield Ceiling(label, role, maximum[1], sentence.strip(), maximum[2].lower().removesuffix("s") + "s")
 
 
 def workload_rules(question: str, available: dict[str, dict]) -> list[Ceiling]:
@@ -311,25 +429,44 @@ def workload_rules(question: str, available: dict[str, dict]) -> list[Ceiling]:
     return [rule for label, hit in available.items() for rule in _ceilings(label, hit, role)]
 
 
+def _condition_sentences(text: str, *, allow_star_bullet: bool):
+    """Keep ordinary Markdown list items separate from marked table notes."""
+    lines = text.splitlines(keepends=True)
+    star_referenced = any("*" in line and not _NOTE.fullmatch(line) for line in lines)
+    # Remove whole rows before splitting on sentence boundaries. A second
+    # sentence inside another role's example might contain no pipe or role.
+    for start, stop in _table_lines(lines):
+        for end, marker, _ in _following_notes(lines, stop):
+            if marker == "*" and not star_referenced:
+                break
+            stop = end + 1
+        lines[start:stop] = [""] * (stop - start)
+    prose = []
+    for line in lines:
+        note = _NOTE.fullmatch(line)
+        if not note:
+            prose.append(line.rstrip("\r\n"))
+        elif allow_star_bullet and note[1] == "*" and not star_referenced:
+            yield note[2]
+    yield from re.split(r"(?<=[.!?])\s+|\n(?=[A-Z][A-Z ]{5,}\n)", "\n".join(prose))
+
+
 def workload_conditions(question: str, evidence: dict[str, dict], rule: Ceiling) -> list[tuple[str, str]]:
     """Keep the whole qualifying sentence, including the action after an if clause."""
-    conditions = []
+    conditions = [(rule.source, note) for note in rule.notes]
     document = evidence[rule.source]["document_id"]
     for label, hit in evidence.items():
         if hit["document_id"] != document or _EXAMPLE.search(hit["heading"]):
             continue
         # Exclude table rows, section labels and clipped continuations from a
         # prose citation. Only a whole sentence may qualify the ceiling.
-        for sentence in re.split(r"(?<=[.!?])\s+|\n(?=[A-Z][A-Z ]{5,}\n)", hit["text"]):
+        # A detached asterisk in another chunk could qualify a different row.
+        for sentence in _condition_sentences(hit["text"], allow_star_bullet=not rule.table or label == rule.source):
             sentence = re.sub(r"^[A-Z][A-Z ]{5,}\n", "", sentence).strip()
             text = " ".join(sentence.lower().split())
             if not sentence.endswith((".", "!", "?")) or "|" in sentence or _EXAMPLE.search(text):
                 continue
-            # A leading time clause may precede the role. An escalation recipient
-            # ("ask the operations lead") is not the subject of the limit.
-            subject_text = re.split(r"\b(?:ask|consult|notify|contact|escalate to)\b", text, maxsplit=1)[0]
-            subjects = roles(subject_text)
-            if subjects and rule.role not in subjects:
+            if not _applies_to(text, rule.role):
                 continue
             qualifies = re.search(r"\b(?:if|when)\b", text) and re.search(
                 r"\b(?:limit|ceiling|workload|maximum|cap)\b", text)

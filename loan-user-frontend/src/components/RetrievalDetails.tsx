@@ -1,6 +1,6 @@
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ManageSearchIcon from '@mui/icons-material/ManageSearch';
-import { financialLabels } from '../services/financial';
+import { financialLabel } from '../services/financial';
 import { strategyLabels, type Retrieval } from '../services/retrieval';
 import './RetrievalDetails.css';
 
@@ -25,7 +25,7 @@ export default function RetrievalDetails({ details }: { details: Retrieval }) {
       <section aria-label="Retrieval details">
         <div className="retrieval-overview">
           <strong>{strategyLabels[strategy]}</strong>
-          <div>{scope === 'policy' ? 'Training policies' : financialLabels[scope]} · {details.as_of}</div>
+          <div>{scope === 'policy' ? 'Training policies' : financialLabel(scope)} · {details.as_of}</div>
           <dl>
             {[[details.candidates, 'Candidates'], [passages.length, 'Selected'],
               [sent, 'Sent'], [cited, 'Cited']].map(([value, label]) => (

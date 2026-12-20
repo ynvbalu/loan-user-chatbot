@@ -201,18 +201,31 @@ def passage_quote(passage: dict, source: str, quote: str) -> dict:
 
 
 def _verify_ceiling(claims: list, citations: list[dict], evidence: dict, rule: Ceiling,
-                    conditions: list[tuple[str, str]]) -> dict:
+                    conditions: list[tuple[str, str]], selections: dict[str, Selection] | None) -> dict:
     """A valid draft must actually cite the applicable rule. Never repair a bad draft."""
-    pairs = [(_normalized(claim.statement), ref) for claim, ref in zip(claims, citations, strict=True)]
-    if not any(ref["source"] == rule.source and rule.value in _NUMBER.findall(ref["quote"])
-               and rule.role in roles(ref["quote"]) and rule.value in _NUMBER.findall(claim)
-               for claim, ref in pairs):
+    def cites_limit(claim, ref):
+        if ref["source"] != rule.source or rule.value not in _NUMBER.findall(claim.statement):
+            return False
+        if rule.table and isinstance(claim, SelectedClaim):
+            # The display quote also contains neighboring rows and examples.
+            # Only the selected maximum field in the matched row is evidence.
+            column = rule.table["headers"][rule.table["value_column"]]
+            return (selections is not None and selections[claim.id].column == column
+                    and ref["quote"] == rule.quote)
+        return rule.value in _NUMBER.findall(ref["quote"]) and rule.role in roles(ref["quote"])
+
+    pairs = list(zip(claims, citations, strict=True))
+    if not any(cites_limit(claim, ref) for claim, ref in pairs):
         return abstain("missing_support", detail="uncited_limit")
     # Render the verified value from its own row. Do not use neighboring figures,
     # example assignments or a generated paraphrase of a qualifying condition.
-    for claim, ref in pairs:
+    for draft, ref in pairs:
+        claim = _normalized(draft.statement)
+        if any(_normalized(ref["quote"]) == _normalized(note) for note in rule.notes):
+            continue
         if ref["source"] == rule.source and _NUMBER.search(claim) and (
-                set(_NUMBER.findall(claim)) != {rule.value} or roles(claim) - {rule.role}):
+                set(_NUMBER.findall(claim)) != {rule.value} or roles(claim) - {rule.role}
+                or any(unit + "s" != rule.unit for _, _, unit in _QUANTITY.findall(claim.lower()))):
             return abstain("invalid_citation", detail="wrong_limit")
     quotes = [(rule.source, rule.quote), *conditions]
     if any(_ACTION.search(_normalized(quote)) or _INLINE_REFERENCE.search(_normalized(quote))
@@ -222,11 +235,15 @@ def _verify_ceiling(claims: list, citations: list[dict], evidence: dict, rule: C
                               quote not in evidence[key]["text"] for key, quote in quotes):
         return abstain("missing_support", detail="incomplete_conditions")
     article = "an" if rule.role.startswith("o") else "a"
-    lines = [f"The maximum workload for {article} {rule.role} is {rule.value} active loans. [1]"]
+    unit = rule.unit.removesuffix("s") if rule.value == "1" else rule.unit
+    lines = [f"The maximum workload for {article} {rule.role} is {rule.value} active {unit}. [1]"]
     lines.extend(f"{_normalized(quote)} [{i}]" for i, (_, quote) in enumerate(conditions, 2))
-    return {"status": "answered", "method": "generated", "answer": "\n".join(lines), "citations": [
+    references = [
         _citation(evidence[key], key, i, quote) for i, (key, quote) in enumerate(quotes, 1)
-    ]}
+    ]
+    if rule.table:
+        references[0]["table"] = rule.table
+    return {"status": "answered", "method": "generated", "answer": "\n".join(lines), "citations": references}
 
 
 def locate(question: str, evidence: dict[str, dict]) -> dict | None:
@@ -378,5 +395,5 @@ def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False,
     if rate and not rate_cited:
         return abstain("missing_rate")
     if rule:
-        return _verify_ceiling(draft.claims, citations, evidence, rule, conditions or [])
+        return _verify_ceiling(draft.claims, citations, evidence, rule, conditions or [], selections)
     return {"status": "answered", "method": "generated", "answer": " ".join(sentences), "citations": citations}

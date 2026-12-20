@@ -22,6 +22,8 @@ Each live call uses a JSON schema restricted to that request's eligible passage 
 
 ## Financial document chat
 
+**Chat source** groups Regulation X and official interpretations under the **Consumer Financial Protection Bureau (CFPB)**. The archived Manual 26-3 belongs to the **U.S. Department of Veterans Affairs (VA)**. The full agency name appears below the picker, on cited replies and in retrieval details. Switching sources leaves earlier replies attributed to their original agency and makes no paid request.
+
 Use the existing chatbot with `LLM_PROVIDER=mistral` and `FINANCIAL_CHAT_ENABLED=true` in this service's ignored `.env`. Restart FastAPI. The default is off. The reviewed local financial snapshot, cached tokenizer, `MISTRAL_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY` and matching financial collection are required. Training policy flags and MiniLM are independent.
 
 Open the chatbot and choose **Chat source**. Select CFPB Regulation X, CFPB official interpretations or the archived VA manual. Ask a complete public question such as “Which records does § 1024.40(b)(2) cover?” Avoid personal and account data. Live searches can incur embedding and chat charges. Each turn uses just the question, verifies the ranked hits against the local snapshot and uses the [v6 evidence check](src/prompts/rag/v6/financial_check.txt) by default. Only a verified pair of consecutive procedure steps in separate passages uses the [v5 procedure check](src/prompts/rag/v5/financial_check.txt). Only selected excerpts and their locations are displayed. Incomplete evidence leads to abstention. The indexed editions are dated 2023-04-19 and 2017-06-09 respectively. Links to CFPB pages may show newer text. The VA manual is historical.
@@ -170,6 +172,16 @@ In the [12-question Mistral comparison](../docs/WEEK2_EVALUATION_PLAN.md#live-v5
 Try “Workload for a senior loan officer?” and expand **Policy sources**. If the model selects the senior row, its quote should include the heading “Maximum active” and the value “30 loans”. The 24 active files in the example are a separate value. The quote can include intervening rows because the application displays a continuous passage. Numbers in those neighboring rows cannot validate the selected row.
 
 The [evidence preparation code](src/rag/evidence.py) groups paragraphs, list items and recognized table rows before the model call. The [v5 prompt](src/prompts/rag/v5/answer.txt) asks the model to use one block per claim. Unrecognized layouts stay in the original text. There is no separate ingestion step for v5. See [supported formats](../docs/WEEK2_KNOWLEDGE_BASE_PLAN.md#prepare-structured-evidence) and the [offline comparison](../docs/WEEK2_EVALUATION_PLAN.md#w2102-structured-evidence-checks).
+
+## Preserve policy tables
+
+**W2.10.5.4** uses the existing **Loan assistant** with [policy search](#policy-search-strategies) enabled. It works with retrieval details on or off. Asking a new question can use provider credits. Opening a saved citation stays local.
+
+1. Ask “What is the maximum workload for a senior loan officer?” Expand **Policy sources** and open **LOAD-010**. Section 1 on page 2 highlights **30 loans**. The row above shows the loan officer's 20-loan limit. The last column illustrates free capacity.
+2. Select **View original text** to compare the excerpt with the cells. The excerpt starts at the header and stops at the cited row. Ask the same question for an operations lead to see all three rows and the 12-loan limit. These are synthetic training policies.
+3. Choose **Hybrid Search** if enabled. Ask “What is the maximum workload for a senior loan officer and what happens if the projected count exceeds the limit?” Check the separate condition in section 2 on page 3. Reload the same tab and reopen the source without resubmitting.
+
+The server checks role, maximum, units and attached conditions in recognized PDF and Markdown workload tables. It withholds a number when it cannot verify the row or its marked note. Rows on different pages are never joined. Other sources, older replies and invalid table data keep the text view. See the [live checks](../docs/WEEK2_EVALUATION_PLAN.md#2026-12-19-policy-tables).
 
 ## Validate evidence and clarify ambiguity
 

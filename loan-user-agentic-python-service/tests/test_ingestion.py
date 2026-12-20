@@ -3,14 +3,16 @@
 import hashlib
 import json
 import unittest
+from datetime import date
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from pypdf import PdfWriter
 
-from src.rag.ingestion import LIBRARY, IngestionError, ingest, refresh
+from src.rag.ingestion import LIBRARY, IngestionError, _sections, ingest, refresh
 
 
 def read(path):
@@ -55,6 +57,23 @@ class LibraryTest(unittest.TestCase):
         self.assertIn('"requireSourceOoo": true', guide[4]["text"])
         self.assertIn("| Agreed scope | Loan 42 only, from Alex to Linda |",
                       guide[7]["text"].splitlines())
+
+    def test_workload_pdf_and_markdown_preserve_order_headers_and_note_markers(self):
+        page = self.snapshot["active"]["LOAD-010@1.0"]["sections"][0]
+        self.assertEqual((page["section"], page["page"]), ("1", 2))
+        self.assertEqual(page["text"].splitlines()[2:6], [
+            "Coverage role Maximum active Example free capacity",
+            "Loan officer 20 loans 18 active leaves 2 slots",
+            "Senior loan officer 30 loans 24 active leaves 6 slots",
+            "Operations lead 12 loans 12 active leaves 0 slots",
+        ])
+        doc = SimpleNamespace(document_id="LOAD-900", version="1.0", title="Training", format="md",
+                              effective_from=date(2026, 11, 1), sections={"1": "Limits"}, section_pages=None)
+        header = "| Role | Maximum active |\n| --- | --- |"
+        table = (f"{header}\n| Loan officer | 14 loans |\n{header}\n| Senior loan officer | 32 loans* |\n"
+                 "* During an outage, reduce this limit to 24 active loans.")
+        section, = _sections(doc, [f"LOAD-900 v1.0 Training 2026-11-01\n## 01 Limits\n{table}"])
+        self.assertEqual(section, {"section": "1", "page": None, "heading": "Limits", "text": table})
 
 
 class RefreshTest(unittest.TestCase):
