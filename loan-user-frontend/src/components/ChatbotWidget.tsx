@@ -29,7 +29,9 @@ import PolicySources from './PolicySources';
 import FinancialSources from './FinancialSources';
 import RetrievalDetails from './RetrievalDetails';
 import { readRetrieval } from '../services/retrieval';
-import { financialLabels, isFinancialSource, readFinancial, type FinancialSource } from '../services/financial';
+import {
+  financialAgency, financialHeading, financialLabel, isFinancialSource, readFinancial, type FinancialSource,
+} from '../services/financial';
 import { AppDispatch } from '../store';
 
 // Add type definitions for Web Speech API
@@ -88,7 +90,8 @@ function initialChat(): { id: string; messages: ChatMessage[]; source?: Financia
         const financial = msg.sender === 'bot' ? readFinancial(msg.financial) : undefined;
         const retrieval = msg.sender === 'bot' && (!msg.citations || citations) && (!msg.financial || financial)
           ? readRetrieval(msg.retrieval, citations, financial, policyAsOf) : undefined;
-        messages.push({ sender: msg.sender, text: msg.text, citations, policyAsOf, financial, retrieval });
+        const text = financial ? financialHeading(financial) : msg.text;
+        messages.push({ sender: msg.sender, text, citations, policyAsOf, financial, retrieval });
       }
       return { id: chat.id, messages, source: isFinancialSource(chat.source) ? chat.source : undefined };
     }
@@ -410,13 +413,24 @@ const ChatbotWidget: React.FC = () => {
                 disabled={loading || isListening}
                 slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
                 error={sourceUnavailable}
-                helperText={sourceUnavailable
-                  ? 'This source is unavailable. Choose another source or reopen chat to check again.'
-                  : source && 'Read only · Each question runs a paid search. Use public information only.'}
+                helperText={source && <>
+                  <Box component="span" sx={{ display: 'block', fontWeight: 600 }}>{financialAgency(source)}</Box>
+                  {sourceUnavailable
+                    ? 'This source is unavailable. Choose another source or reopen chat to check again.'
+                    : 'Read only · Each question runs a paid search. Use public information only.'}
+                </>}
               >
                 <option value="">Loan assistant</option>
-                {sourceUnavailable && <option disabled value={source}>{financialLabels[source]}</option>}
-                {sources.map(item => <option key={item} value={item}>{financialLabels[item]}</option>)}
+                {sourceUnavailable && (
+                  <option disabled value={source} aria-label={financialLabel(source)}>{financialLabel(source, true)}</option>
+                )}
+                {[...new Set(sources.map(financialAgency))].map(agency => (
+                  <optgroup key={agency} label={agency}>
+                    {sources.filter(item => financialAgency(item) === agency).map(item => (
+                      <option key={item} value={item} aria-label={financialLabel(item)}>{financialLabel(item, true)}</option>
+                    ))}
+                  </optgroup>
+                ))}
               </TextField>
             </Box>
           )}

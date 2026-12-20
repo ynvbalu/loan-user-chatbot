@@ -1,4 +1,4 @@
-import { financialLabels, readFinancial, type FinancialEvidence, type FinancialSource } from './financial';
+import { financialHeading, readFinancial, type FinancialEvidence, type FinancialSource } from './financial';
 import { isStrategy, readRetrieval, strategyLabels, type Retrieval, type SearchStrategy } from './retrieval';
 export { strategyLabels, type SearchStrategy } from './retrieval';
 
@@ -46,6 +46,23 @@ export function readSearchOptions(value: unknown): SearchOptions | undefined {
   return { default: value.default, strategies };
 }
 
+function matchesPdfRows(headers: string[], rows: string[][], quote: string): boolean {
+  const lines = quote.split(/\r?\n/);
+  if (lines[0] !== headers.join(' ')) return false;
+  let index = 1;
+  for (const row of rows) {
+    // PDF extraction permits a line wrap only within the last cell of a row.
+    const prefix = row.slice(0, -1).join(' ') + ' ';
+    const first = lines[index++];
+    if (!first?.startsWith(prefix) || first.length === prefix.length) return false;
+    const last = row[row.length - 1];
+    let cell = first.slice(prefix.length);
+    while (index < lines.length && last.startsWith(cell + ' ')) cell += ' ' + lines[index++];
+    if (cell !== last) return false;
+  }
+  return index === lines.length;
+}
+
 function readTable(value: unknown, quote: string, markdown: boolean): PolicyTable | undefined {
   if (!isRecord(value)) return;
   const { headers, rows, value_column: column } = value;
@@ -68,7 +85,16 @@ function readTable(value: unknown, quote: string, markdown: boolean): PolicyTabl
     const [divider] = lines.splice(1, 1);
     if (!divider || divider.length !== headers.length || !divider.every(cell => /^:?-{3,}:?$/.test(cell)) ||
         JSON.stringify(lines) !== JSON.stringify(grid)) return;
-  } else if (grid.map(row => row.join(' ')).join(' ') !== quote.replace(/\s+/g, ' ')) return;
+  } else {
+    // Flattening the quote loses cell boundaries. A shifted example count
+    // could otherwise become the highlighted maximum after a tab restore.
+    const keys = headers.filter(h => /^(coverage )?role$/i.test(h));
+    if (keys.length !== 1 || !matchesPdfRows(headers, rows, quote)) return;
+    const target = rows[rows.length - 1];
+    const unmarked = (cell: string) => cell.replace(/(?:\*{1,2}|[†‡]|\[\^?\d{1,3}\])(?=\s|$)/g, '').trim();
+    if (!/^(?:senior (?:loan )?officer|loan officer|operations lead)s?$/i.test(unmarked(target[headers.indexOf(keys[0])])) ||
+        !/^\d+(?:\s+(?:active )?(?:loans?|files?|assignments?))?$/i.test(unmarked(target[column]))) return;
+  }
   return { headers, rows, value_column: column };
 }
 
@@ -110,8 +136,7 @@ export function chatReply(payload: unknown, source?: FinancialSource, strategy?:
     if (payload.tool_used !== 'search_financial_documents' || !financial || financial.source !== source) {
       return { sender: 'bot', text: 'Could not verify the financial citations.' };
     }
-    const label = financialLabels[financial.source] + ' · ' + financial.citations[0].edition + ' edition';
-    return withDetails({ sender: 'bot', text: label, financial });
+    return withDetails({ sender: 'bot', text: financialHeading(financial), financial });
   }
   if (payload.tool_used !== 'search_loan_policies' || payload.status !== 'SUCCESS' || !isRecord(payload.data)) {
     return payload.status === 'SUCCESS' ? { sender: 'bot', text } : withDetails({ sender: 'bot', text });

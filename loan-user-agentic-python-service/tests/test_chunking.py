@@ -35,6 +35,22 @@ def split(text, size, overlap=0, strategy="fixed", prefix=""):
 
 
 class WindowTest(unittest.TestCase):
+    def test_oversized_note_cannot_leave_a_partial_exception_under_the_header(self):
+        text = ("Role | Maximum active\n---|---\nSenior loan officer | 32 loans*\n"
+                "* During an outage, the limit is 15 loans.\n   Unless a supervisor waives this condition.")
+        chunks = split(text, 117, 6, strategy="section_aware")
+        hits = {f"E{i}": dict(part, page=None, heading="Workload") for i, part in enumerate(chunks, 1)}
+        self.assertFalse(workload_rules("Senior loan officer workload limit?", hits))
+        self.assertEqual("".join(p["text"][p["overlap_tokens"]:] for p in chunks), text)
+
+    def test_blank_line_between_tables_stays_with_a_fitting_neighbor(self):
+        table = "Role | Maximum active\n---|---\nSenior loan officer | 32 loans*\n* During tests only.\n"
+        text = "First. " * 11 + "\n" + table + "\n" + table
+        chunks = split(text, 90, 6, strategy="section_aware")
+        self.assertTrue(all(c["text"].strip() for c in chunks))
+        self.assertEqual(sum(table in c["text"] for c in chunks), 2)
+        self.assertEqual("".join(c["text"][c["overlap_tokens"]:] for c in chunks), text)
+
     def test_oversized_partial_row_cannot_authorize_a_limit(self):
         text = ("Role | Maximum active | Example\n---|---|---\n"
                 "Senior loan officer | 32 loans | " + "coverage example " * 22)

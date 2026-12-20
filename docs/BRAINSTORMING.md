@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-20 · Where should the full agency name appear?
+
+The two CFPB choices need distinct document titles even on a narrow screen. A native dropdown can hide group names from accessibility tools when closed. Keep the short titles, name the agency on each accessible option and below the selection, and derive each saved reply's attribution from its own verified source.
+
 ## 2026-12-19 · When does a policy table lose its meaning?
 
 A clipped example can leave a plausible maximum beside an incomplete row. A repeated heading can point to two places on a page. A second table can reuse the first table's footnote marker. Keep complete lines with the heading, check adjoining PDF cells and stop looking for notes at the next paragraph or table. For a future cross-page example, require evidence of continuity before joining any cells. The current implementation withholds unsupported values.

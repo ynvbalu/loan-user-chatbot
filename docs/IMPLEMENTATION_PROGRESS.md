@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-20 · PR #61 review and financial agency names
+
+**Chat source.** The [financial picker](../loan-user-agentic-python-service/README.md#financial-document-chat) now spells out Consumer Financial Protection Bureau (CFPB) and U.S. Department of Veterans Affairs (VA). Chrome exposed the options without their groups in the collapsed picker. Each choice now has a full accessible name. The full agency also appears below the selection and in each verified reply and retrieval panel. Reloading rebuilds the heading from the original source and edition.
+
+**Table review.** Regression tests reproduced qualified roles supplying a general limit, example numbers being accepted as a selected maximum, reordered columns losing the role key, and surrounding cells and notes supplying unrelated rules. A split footnote could lose its final condition. The server now checks the role and selected field, isolates rows and withholds a marked limit if the complete note cannot fit. The browser rejects shifted PDF cells even when the words still match, while preserving valid wrapped text.
+
+**Verification on macOS.** All 576 Python tests passed in each of four configurations using scripted Mistral and OpenAI with retrieval details on and off. Both providers passed all 45 Chrome scenarios including the [mobile source checks](TESTING.md#financial-document-search). All nine Spring tests, frontend lint, TypeScript and the production build passed. Vite warned about bundles above 500 kB. Both strategies reproduced all 330 saved chunks. All five answer prompts returned the two expected LOAD-010 citations with one scripted call each. Four financial previews passed and offline replay matched the saved 60-row CSV exactly.
+
+**Limits.** Windows verification remains open. The [live walkthrough](WEEK2_EVALUATION_PLAN.md#2026-12-19-policy-tables) predates the review. No new paid calls were made. The chatbot still avoids joining rows across pages.
+
 ## 2026-12-19 · W2.10.5.4 Preserve policy tables
 
 **Implementation.** The [Loan assistant](../loan-user-agentic-python-service/README.md#preserve-policy-tables) highlights the cited workload maximum with its headings, role, unit and source location. The original text remains available. The service verifies the cells against PDF layout or Markdown structure, checks the attached conditions and withholds unsupported limits. Invalid saved tables fall back to the quote.

@@ -581,6 +581,36 @@ for (const format of ['PDF', 'Markdown']) {
   });
 }
 
+test('PDF citations reject shifted cells even when all the words are unchanged', async ({ page }) => {
+  const headers = ['Coverage role', 'Maximum active', 'Example free capacity'];
+  const valid = ['Senior loan officer', '32 loans', '27 active leaves 5 slots'];
+  const quote = headers.join(' ') + '\nSenior loan officer 32 loans 27 active\nleaves 5 slots';
+  const rows = [
+    valid,
+    ['Senior loan officer 32 loans', '27', 'active leaves 5 slots'],
+    ['Senior loan officer', '32 loans 27', 'active leaves 5 slots'],
+  ];
+  let requests = 0;
+  await page.route('**/api/v1/process/structured', route => {
+    const table = { headers, rows: [rows[requests++]], value_column: 1 };
+    const ref = { ...policyReply.data.citations[0], quote, page: 2, table };
+    return route.fulfill({ json: { ...policyReply, message: 'The limit is 32 loans. [1]', data: { citations: [ref] } } });
+  });
+  await openChat(page);
+  for (const i of rows.keys()) {
+    await ask(page, 'Senior loan officer limit ' + i, /32 loans/);
+    const region = page.getByRole('region', { name: 'Policy sources' }).nth(i);
+    await region.locator('summary').first().click();
+    if (i === 0) {
+      await expect(region.locator('mark')).toHaveText('32 loans');
+    } else {
+      await expect(region.getByRole('table')).toHaveCount(0);
+      await expect(region.locator('blockquote')).toHaveText(quote);
+    }
+  }
+  expect(requests).toBe(3);
+});
+
 test('policy quotes are inert text and wrap in a narrow chat window', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 680 });
   await openChat(page);
@@ -712,6 +742,8 @@ test('mobile AI Metrics recovers from failure and distinguishes incomplete usage
 
 const scopeUrl = '**/api/v1/financial/sources';
 const financialScopes = ['regulation', 'official_interpretation', 'historical_manual'];
+const cfpb = 'Consumer Financial Protection Bureau (CFPB)';
+const va = 'U.S. Department of Veterans Affairs (VA)';
 const sourcePicker = (page: Page) => page.getByRole('combobox', { name: 'Chat source' });
 const financeReply = {
   status: 'SUCCESS', tool_used: 'search_financial_documents', message: 'Public extract',
@@ -721,6 +753,36 @@ const financeReply = {
     url: 'https://www.consumerfinance.gov/rules-policy/regulations/1024/40/#b-2',
   }] },
 };
+
+test('financial source picker shows full agency names without submitting a search', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
+  let searches = 0;
+  await page.route('**/api/v1/process/structured', route => {
+    searches++;
+    return route.abort();
+  });
+  await openChat(page, '/metrics');
+  const picker = sourcePicker(page);
+  // A collapsed native select can expose options without the optgroup nodes.
+  await expect(picker.locator(`optgroup[label="${cfpb}"] option`)).toHaveText([
+    'CFPB · Regulation X', 'CFPB · Official interpretations',
+  ]);
+  await expect(picker.locator(`optgroup[label="${va}"] option`)).toHaveText(['VA · Manual 26-3 (archived)']);
+  for (const source of financialScopes) {
+    await picker.selectOption(source);
+    const agency = source === 'historical_manual' ? va : cfpb;
+    const selected = picker.locator('option:checked');
+    const title = (await selected.innerText()).split(' · ')[1];
+    await expect(selected).toHaveAccessibleName(agency + ' · ' + title);
+    await expect(picker).toHaveAccessibleDescription(agency + ' Read only · Each question runs a paid search. Use public information only.');
+    await expect(page.locator('#chat-source-helper-text')).toContainText(agency);
+    expect(await page.getByLabel('Chatbot window').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await picker.selectOption('');
+  await expect(page.locator('#chat-source-helper-text')).toHaveCount(0);
+  expect(searches).toBe(0);
+});
 
 test('financial results and abstentions show their own read-only rankings', async ({ page }) => {
   await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
@@ -743,7 +805,8 @@ test('financial results and abstentions show their own read-only rankings', asyn
   await toggles.first().click();
   await toggles.last().click();
   const panels = page.getByRole('region', { name: 'Retrieval details' });
-  await expect(panels.first()).toContainText('CFPB · Regulation X');
+  await expect(panels.first()).toContainText(cfpb + ' · Regulation X');
+  await expect(panels.last()).toContainText(cfpb + ' · Regulation X');
   await expect(panels.first().locator('li')).toContainText('Cited');
   await expect(panels.last().locator('li')).toContainText('Not cited');
   expect(count).toBe(2);
@@ -801,9 +864,15 @@ test('financial chat isolates the source, displays safe extracts and resets with
   await expect(panel.getByRole('link')).toHaveAttribute('href', financeReply.data.citations[0].url);
   await expect(panel.locator('blockquote')).toHaveText('Example extract <b>inert</b>');
   await expect(panel.locator('b')).toHaveCount(0);
+  await page.evaluate(() => {
+    const saved = JSON.parse(sessionStorage.getItem('loan-chat-v1')!);
+    saved.messages.at(-1).text = 'CFPB · Regulation X · 2023-04-19 edition';
+    sessionStorage.setItem('loan-chat-v1', JSON.stringify(saved));
+  });
   await page.reload();
   await page.getByRole('button', { name: 'Open chatbot' }).click();
   await expect(panel).toBeVisible();
+  await expect(page.getByLabel('Chat history').locator('pre')).toContainText(cfpb + ' · Regulation X');
   await expect(picker).toHaveValue('regulation', { timeout: 2000 });
   await page.getByRole('button', { name: 'New Chat' }).click();
   await expect(panel).toHaveCount(0);
@@ -844,6 +913,7 @@ test('long VA extracts open at the archive warning and keep the PDF page', async
   const picker = sourcePicker(page);
   await picker.selectOption('historical_manual');
   await ask(page, 'How are centers selected?', /archived.*2017-06-09/);
+  await expect(page.getByLabel('Chat history').locator('pre')).toContainText(va + ' · Manual 26-3 (archived)');
   const warning = page.getByText(/Historical reference only/);
   await expect(warning).toBeInViewport({ ratio: 0.95 });
   await expect(page.getByRole('link', { name: /Page 19/ })).toHaveAttribute('href', url);

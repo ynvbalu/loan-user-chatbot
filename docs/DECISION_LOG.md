@@ -1,6 +1,10 @@
 # Decision log
 
-Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-20. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D59 · Show the issuing agency with the document
+
+2026-12-20 · Adopted in PR #61. Group financial sources by agency. Keep abbreviated document labels in the compact picker and use full names in its accessible labels, selected description, reply headings and retrieval details. Derive the heading from the validated source and edition on reload. Existing request identifiers and saved source values remain compatible.
 
 ## D58 · Keep the cited row with its column headings
 

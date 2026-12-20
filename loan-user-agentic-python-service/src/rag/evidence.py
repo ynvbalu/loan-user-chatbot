@@ -190,6 +190,7 @@ class Selection:
     source: str
     support: str
     span: tuple[int, int]
+    column: str | None = None
 
 
 def choices(source: str, hit: dict) -> tuple[list[dict], dict[str, Selection]]:
@@ -198,9 +199,9 @@ def choices(source: str, hit: dict) -> tuple[list[dict], dict[str, Selection]]:
     items = []
     selections = {}
 
-    def register(first: int, support: str) -> str:
+    def register(first: int, support: str, column: str | None = None) -> str:
         identifier = f"{source}.{len(selections) + 1}"
-        selections[identifier] = Selection(source, support, spans[first])
+        selections[identifier] = Selection(source, support, spans[first], column)
         return identifier
 
     for block in blocks:
@@ -211,12 +212,13 @@ def choices(source: str, hit: dict) -> tuple[list[dict], dict[str, Selection]]:
         for row in block["rows"]:
             # Keep the row key with each value. Sibling fields (including examples)
             # can appear in the displayed source but cannot license a number.
-            cells = iter(row["cells"].items())
-            key, subject = next(cells)
+            cells = row["cells"]
+            key = next((name for name in cells if _ROLE_COLUMN.fullmatch(name)), next(iter(cells)))
+            subject = cells[key]
             fields = []
-            for column, value in cells:
-                if subject and value:
-                    identifier = register(row["first_line"], f"{subject}\n{value}")
+            for column, value in cells.items():
+                if column != key and subject and value:
+                    identifier = register(row["first_line"], f"{subject}\n{value}", column)
                     fields.append({"id": identifier, "column": column, "value": value})
             if fields:
                 items.append({"key": {key: subject}, "fields": fields})
@@ -235,6 +237,7 @@ class Ceiling:
 
 
 _ROLE_NAME = r"(?:senior (?:loan )?officer|loan officer|operations lead)"
+_ROLE_COLUMN = re.compile(r"(?:coverage )?role", re.I)
 _ROLE = re.compile(rf"\b(?:(?:junior|trainee|assistant|acting) )?({_ROLE_NAME})s?\b", re.I)
 _MARKER = r"(?:\*{1,2}|[†‡]|\[\^?\d{1,3}\])"
 _NOTE = re.compile(rf"^\s*({_MARKER}):?\s+(.+?)\s*$")
@@ -266,20 +269,27 @@ def roles(text: str) -> set[str]:
 
 def _following_notes(lines, start):
     """Stop at the next table or paragraph. Markers are local to their table."""
-    for index in range(start, len(lines)):
+    index = start
+    while index < len(lines):
         match = _NOTE.fullmatch(lines[index])
         if match:
-            yield index, match[1], match[2]
+            first = index
+            while index + 1 < len(lines):
+                following = lines[index + 1]
+                if (not following.strip() or not following[0].isspace() or "|" in following
+                        or _NOTE.fullmatch(following) or _ITEM.match(following)):
+                    break
+                index += 1
+            # Preserve original whitespace so the entire condition remains citable.
+            text = "".join(lines[first:index + 1])[match.start(2):].rstrip()
+            yield index, match[1], text
         elif lines[index].strip():
             break
+        index += 1
 
 
-def table_ranges(text: str):
-    """Character spans for splitting only. PDF authority still requires verified geometry."""
-    lines = text.splitlines(keepends=True)
-    offsets = [0]
-    for line in lines:
-        offsets.append(offsets[-1] + len(line))
+def _table_lines(lines):
+    """Locate possible table rows. Only verified PDF geometry can authorize values."""
     ends = {start: rows[-1][1] + 1 for start, _, rows in _markdown_tables(lines)}
     for start, line in enumerate(lines):
         if "|" in line or not re.search(r"\brole\b", line, re.I) or not _LIMIT.search(line):
@@ -289,11 +299,21 @@ def table_ranges(text: str):
             stop += 1
         if stop > start + 1:
             ends[start] = stop
-    for start, stop in sorted(ends.items()):
+    return sorted(ends.items())
+
+
+def table_ranges(text: str):
+    """Return character offsets for the header, end of rows and end of notes."""
+    lines = text.splitlines(keepends=True)
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line))
+    for start, stop in _table_lines(lines):
+        rows_end = offsets[stop]
         # A blank line may separate the last row and its marked footnotes.
         for index, _, _ in _following_notes(lines, stop):
             stop = index + 1
-        yield offsets[start], offsets[stop]
+        yield offsets[start], rows_end, offsets[stop]
 
 
 def asks_role_count(text: str) -> bool:
@@ -327,7 +347,7 @@ def _applies_to(text: str, role: str) -> bool:
 def _table_ceilings(label, block, lines, role):
     """A limit needs one role key, a complete value and consistent unit evidence."""
     headers = list(block["rows"][0]["cells"])
-    keys = [i for i, name in enumerate(headers) if re.fullmatch(r"(?:coverage )?role", name, re.I)]
+    keys = [i for i, name in enumerate(headers) if _ROLE_COLUMN.fullmatch(name)]
     maxima = [i for i, name in enumerate(headers)
               if _MAXIMUM_FIELD.fullmatch(re.sub(_MARKER, "", name).strip())]
     if len(keys) != 1 or len(maxima) != 1 or len(headers) > 12:
@@ -343,7 +363,10 @@ def _table_ceilings(label, block, lines, role):
         prior.append(values)
         if len(prior) > 40:
             break
-        if not all(values) or roles(values[keys[0]]) != {role}:
+        subject = " ".join(values[keys[0]].split())
+        if not all(values) or not re.fullmatch(rf"{_ROLE_NAME}s?(?:\s*{_MARKER})?", subject, re.I):
+            continue
+        if roles(subject) != {role}:
             continue
         value = re.sub(rf"{_MARKER}(?=\s|$)", "", values[index]).strip()
         number = re.fullmatch(r"(\d+)(?:\s+(?:active )?(?:loans?|files?|assignments?))?", value, re.I)
@@ -384,6 +407,9 @@ def _ceilings(label: str, hit: dict, role: str):
         if "rows" in block:
             yield from _table_ceilings(label, block, lines, role)
             continue
+        if _NOTE.fullmatch(block["text"].splitlines()[0]):
+            # A note is evidence only through the row that references it.
+            continue
         for sentence in re.split(r"(?<=[.!?])\s+", block["text"]):
             text = " ".join(sentence.split())
             if ("|" in text or roles(text) != {role} or _EXAMPLE.search(text) or not _LIMIT.search(text)
@@ -405,13 +431,21 @@ def workload_rules(question: str, available: dict[str, dict]) -> list[Ceiling]:
 
 def _condition_sentences(text: str, *, allow_star_bullet: bool):
     """Keep ordinary Markdown list items separate from marked table notes."""
-    lines = text.splitlines()
+    lines = text.splitlines(keepends=True)
     star_referenced = any("*" in line and not _NOTE.fullmatch(line) for line in lines)
+    # Remove whole rows before splitting on sentence boundaries. A second
+    # sentence inside another role's example might contain no pipe or role.
+    for start, stop in _table_lines(lines):
+        for end, marker, _ in _following_notes(lines, stop):
+            if marker == "*" and not star_referenced:
+                break
+            stop = end + 1
+        lines[start:stop] = [""] * (stop - start)
     prose = []
     for line in lines:
         note = _NOTE.fullmatch(line)
         if not note:
-            prose.append(line)
+            prose.append(line.rstrip("\r\n"))
         elif allow_star_bullet and note[1] == "*" and not star_referenced:
             yield note[2]
     yield from re.split(r"(?<=[.!?])\s+|\n(?=[A-Z][A-Z ]{5,}\n)", "\n".join(prose))

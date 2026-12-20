@@ -22,6 +22,8 @@ Each live call uses a JSON schema restricted to that request's eligible passage 
 
 ## Financial document chat
 
+**Chat source** groups Regulation X and official interpretations under the **Consumer Financial Protection Bureau (CFPB)**. The archived Manual 26-3 belongs to the **U.S. Department of Veterans Affairs (VA)**. The full agency name appears below the picker, on cited replies and in retrieval details. Switching sources leaves earlier replies attributed to their original agency and makes no paid request.
+
 Use the existing chatbot with `LLM_PROVIDER=mistral` and `FINANCIAL_CHAT_ENABLED=true` in this service's ignored `.env`. Restart FastAPI. The default is off. The reviewed local financial snapshot, cached tokenizer, `MISTRAL_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY` and matching financial collection are required. Training policy flags and MiniLM are independent.
 
 Open the chatbot and choose **Chat source**. Select CFPB Regulation X, CFPB official interpretations or the archived VA manual. Ask a complete public question such as “Which records does § 1024.40(b)(2) cover?” Avoid personal and account data. Live searches can incur embedding and chat charges. Each turn uses just the question, verifies the ranked hits against the local snapshot and uses the [v6 evidence check](src/prompts/rag/v6/financial_check.txt) by default. Only a verified pair of consecutive procedure steps in separate passages uses the [v5 procedure check](src/prompts/rag/v5/financial_check.txt). Only selected excerpts and their locations are displayed. Incomplete evidence leads to abstention. The indexed editions are dated 2023-04-19 and 2017-06-09 respectively. Links to CFPB pages may show newer text. The VA manual is historical.

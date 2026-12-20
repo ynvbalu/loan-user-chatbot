@@ -181,6 +181,50 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual((rule.value, rule.unit, rule.notes), ("32", "loans", ("Only during coverage.",)))
         self.assertEqual(rule.table["value_column"], 0)
 
+    def test_role_column_remains_the_selection_key_when_columns_move(self):
+        hit = self.markdown("Maximum active | Unit | Role\n---|---|---\n32 | loans | Senior loan officer")
+        items, selections = evidence.choices("E1", hit)
+        self.assertEqual(items[0]["key"], {"Role": "Senior loan officer"})
+        field, unit = items[0]["fields"]
+        self.assertEqual(field["column"], "Maximum active")
+        self.assertNotIn("32", selections[unit["id"]].support)
+
+    def test_example_with_matching_number_is_not_a_citation_for_the_maximum(self):
+        hit = self.markdown("Role | Maximum active | Example\n---|---|---\n"
+                            "Senior loan officer | 32 loans | 32 loans")
+        sources = {"E1": hit}
+        rule, = evidence.workload_rules("Senior loan officer workload limit?", sources)
+        items, selections = evidence.choices("E1", hit)
+        for field in items[0]["fields"]:
+            content = json.dumps({"outcome": "answer", "claims": [
+                {"id": field["id"], "statement": "The maximum is 32 loans."},
+            ]})
+            result = citations.resolve(content, sources, selections=selections, rule=rule)
+            self.assertEqual(bool(result["citations"]), field["column"] == "Maximum active")
+
+    def test_qualified_roles_and_another_rows_note_cannot_define_a_maximum(self):
+        for row in ("Former senior loan officer | 32 loans",
+                    "Senior loan officer during emergencies | 32 loans",
+                    "Loan officer | 14 loans*\n* A senior loan officer has a limit of 22 loans."):
+            with self.subTest(row=row):
+                hit = self.markdown("Role | Maximum active\n---|---\n" + row)
+                self.assertFalse(evidence.workload_rules("Senior loan officer workload limit?", {"E1": hit}))
+
+    def test_sentences_in_other_table_cells_do_not_become_conditions(self):
+        hit = self.markdown("Role | Maximum active | Example\n---|---|---\n"
+                            "Senior loan officer | 32 loans | 10 active\n"
+                            "Loan officer | 14 loans | 12 active. During an outage, the limit is 7 loans.")
+        q = "Senior loan officer workload limit?"
+        rule, = evidence.workload_rules(q, {"E1": hit})
+        self.assertEqual(evidence.workload_conditions(q, {"E1": hit}, rule), [])
+
+    def test_indented_note_continuation_stays_with_its_row(self):
+        note = "During an outage, the limit is 15 loans.\n   Unless a supervisor waives this condition."
+        hit = self.markdown("Role | Maximum active\n---|---\nSenior loan officer | 32 loans*\n* " + note)
+        rule, = evidence.workload_rules("Senior loan officer workload limit?", {"E1": hit})
+        self.assertEqual(rule.notes, (note,))
+        self.assertEqual(list(evidence.table_ranges(hit["text"])), [(0, hit["text"].index("* During"), len(hit["text"]))])
+
     def test_qualifiers_are_specific_to_the_row_and_role(self):
         q = "Senior loan officer workload limit?"
         header = "Role | Maximum active\n---|---\nSenior loan officer | 32 loans"

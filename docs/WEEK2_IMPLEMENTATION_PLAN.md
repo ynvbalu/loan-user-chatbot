@@ -22,6 +22,8 @@ Build a standalone Python evaluator using the reviewed public sources. Verify co
 
 ## W2.10.5.1C · Read-only financial chat
 
+**Agency labels · 2026-12-20.** Group the three source choices by agency. Spell out CFPB and VA in the selected source description, cited replies and retrieval details. Verify that switching sources and restoring a tab keep the original attribution, archive warning and request values. Choosing a document must never submit a search.
+
 **PR #57 review.** Reproduce a retry after a provider timeout, a reload with a previously selected source, a response with mismatched source metadata, and paragraphs 9 and 14 returned together. Require one lookup per accepted request ID, an explicit source switch if a saved source becomes unavailable, consistent citations, and document order for numeric clauses.
 
 **Implemented locally on macOS.** Expose a source choice in the existing widget when Mistral financial search is enabled. Pass the current question alone to the verified financial index, validate selected evidence with v4 and the contact and dependency checks, and quote the source with its edition and location. Label archived VA extracts. No answer when support is incomplete. Keep the default loan agent and policy selector independent.
@@ -255,6 +257,8 @@ Extend the existing checks in `src/rag/evidence.py`, `src/rag/citations.py` and 
 Extend `tests/test_policy_chat.py` and `tests/test_citations.py`. Reject blank or malformed drafts, unsupported numbers and claims that reverse a condition. Verify that policy advice creates no transfer proposal or business write. Check live facts through Spring only when the request also needs current records.
 
 ### W2.10.5.4 Preserve policy tables
+
+**PR #61 review.** Test that a maximum belongs to the exact role and supported column, that notes cannot supply an independent maximum and that a restored table cannot move figures between cells. Compare the default chunks with the saved index inputs before merging.
 
 **Local result · 2026-12-19.** The [chatbot](../loan-user-agentic-python-service/README.md#preserve-policy-tables) highlights the maximum from a verified workload row and preserves the original text. [Live verification](WEEK2_EVALUATION_PLAN.md#2026-12-19-policy-tables) covered LOAD-010 and both public sources. Offline checks cover extraction through model input, marked notes, adjacent roles and a chunk boundary. The current library produced the same 165 chunks per strategy. No ingestion change, new corpus revision or reindex was needed.
 

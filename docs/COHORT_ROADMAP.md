@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #61 verified on macOS.** The [financial picker](../loan-user-agentic-python-service/README.md#financial-document-chat) identifies each agency on narrow screens and restored replies. The [review](IMPLEMENTATION_PROGRESS.md#2026-12-20--pr-61-review-and-financial-agency-names) covered incomplete notes, qualified roles, matching example values and altered PDF cells.
+
 **W2.10.5.4 verified locally on macOS.** The [live table checks](WEEK2_EVALUATION_PLAN.md#2026-12-19-policy-tables) covered all three workload roles, the separate over-limit rule and both public sources. The [source panel](../loan-user-agentic-python-service/README.md#preserve-policy-tables) shows the verified maximum and the original excerpt. Repeated headers, split rows and marked exceptions have offline regression coverage. Windows verification remains open.
 
 **PR #60 review.** Check [evidence validation](WEEK2_IMPLEMENTATION_PLAN.md#w21053-validate-evidence-and-clarify-ambiguity) with misleading counts, exceptions for other roles, unrelated percentages and reversed claims before merging. Keep the five-passage limit and read-only policy path.

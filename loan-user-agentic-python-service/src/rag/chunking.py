@@ -151,20 +151,22 @@ def split_section(text: str, prefix: str, strategy: str, budget: Budget, encoder
     if strategy == "fixed" or len(windows) == 1:
         yield from windows
         return
+
     def fits(block):
         return len(encoder.encode_ordinary(prefix + block)) + budget.reserved <= budget.max_tokens
 
     fitting = []
     reflow = False
-    for a, b in table_ranges(text):
+    for a, rows_end, b in table_ranges(text):
         block = text[a:b]
         if not fits(block):
             if not re.search(r"\brole\b", block.splitlines()[0], re.I):
                 continue
-            # A partial final cell could still look like a valid value. Keep the
-            # header with complete lines only. Later fragments lack authority.
+            # An oversized table can expose a partial row or the first sentence
+            # of a longer exception. Leave all notes out when they cannot fit
+            # together. A marked row without its note cannot supply a limit.
             b = a
-            for line in block.splitlines(keepends=True):
+            for line in text[a:rows_end].splitlines(keepends=True):
                 if not fits(text[a:b + len(line)]):
                     break
                 b += len(line)
@@ -175,6 +177,15 @@ def split_section(text: str, prefix: str, strategy: str, budget: Budget, encoder
     if not reflow and all(any(w["start"] <= a and b <= w["end"] for w in windows) for a, b in fitting):
         yield from windows
         return
+    # Avoid indexing a separator on its own if either neighbor has room.
+    for i in range(1, len(fitting)):
+        left, end = fitting[i - 1]
+        start, right = fitting[i]
+        if end < start and not text[end:start].strip():
+            if fits(text[left:start]):
+                fitting[i - 1] = (left, start)
+            elif fits(text[end:right]):
+                fitting[i] = (end, right)
     # Keep exact offsets and the original heading. Never duplicate a header or
     # invent a continuation from a different page. Overlap is optional at a table.
     cuts = sorted({0, len(text), *(pos for pair in fitting for pos in pair)})
