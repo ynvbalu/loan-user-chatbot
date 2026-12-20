@@ -224,6 +224,8 @@ In `tests/test_search.py` and `tests/test_retriever.py`, reproduce the [heading-
 
 ### W2.10.5.2 View retrieval details
 
+**Review checks passed on macOS.** The [regressions](TESTING.md#retrieval-details) verify that a lookup without usable ranking metadata preserves the validated answer and omits the panel. Excerpts sharing a location cannot reuse one financial citation. The client rejects mismatched policy dates even after tab restoration.
+
 **Implementation scope.** Use an opt-in response field for the four policy strategies and the existing read-only financial search. Keep each trace with the original reply, including refusals after a search. Check the pre-MiniLM order, sent and cited flags, clipping, original timings on retry, untrusted tab storage, mobile layout and zero extra requests. Demo the public documents through the existing React widget.
 
 **2026-12-19 · Verified on macOS.** The [opt-in panel](../loan-user-agentic-python-service/README.md#view-retrieval-details) uses validated metadata on the structured response. The widget renders `RetrievalDetails.tsx` alongside the existing source components so refusals and financial answers can use it too. All seven [live examples](WEEK2_EVALUATION_PLAN.md#2026-12-19-live-chatbot-demonstration) retained their details after reload without another chat submission. Windows verification is pending.

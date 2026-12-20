@@ -327,6 +327,34 @@ test('retrieval details keep the original ranks, timing and citations without an
   await expect(summary).toHaveCount(0);
 });
 
+test('policy details must match the answer date and cannot reuse one citation for two rows', async ({ page }) => {
+  const details = { ...ranking, strategy: 'semantic', candidates: 2,
+    passages: ranking.passages.slice(0, 2).map(row => ({ ...row, previous_rank: null })) };
+  const duplicate = { ...details.passages[0], rank: 3, excerpt: 'A different passage from the same section.' };
+  const responses = [
+    { ...details, as_of: '2026-12-01' },
+    { ...details, candidates: 3, passages: [...details.passages, duplicate] },
+    details,
+  ];
+  let index = 0;
+  await page.route('**/api/v1/process/structured', route =>
+    route.fulfill({ json: { ...policyReply, retrieval: responses[index++] } }));
+  await openChat(page);
+  for (const i of responses.keys()) await ask(page, 'Policy ' + i, /Check the owner/);
+  const panels = page.getByText('View retrieval details', { exact: true });
+  await expect(panels).toHaveCount(1);
+  await page.evaluate(() => {
+    const saved = JSON.parse(sessionStorage.getItem('loan-chat-v1')!);
+    saved.messages.at(-1).retrieval.as_of = '2026-12-01';
+    sessionStorage.setItem('loan-chat-v1', JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await expect(page.getByText(/Check the owner first/)).toHaveCount(3);
+  await expect(panels).toHaveCount(0);
+  expect(index).toBe(3);
+});
+
 test('retrieval details reject mismatches and stay hidden on skipped and legacy replies', async ({ page }) => {
   const empty = { ...ranking, strategy: 'semantic', passages: [], candidates: 0 };
   const missing = { message: 'No matching passage.', status: 'NEEDS_INPUT', tool_used: 'search_loan_policies' };
@@ -672,6 +700,33 @@ test('financial results and abstentions show their own read-only rankings', asyn
   await expect(panels.first().locator('li')).toContainText('Cited');
   await expect(panels.last().locator('li')).toContainText('Not cited');
   expect(count).toBe(2);
+});
+
+test('financial ranking matches each cited excerpt once, even at a shared location', async ({ page }) => {
+  const citation = financeReply.data.citations[0];
+  const quote = 'A second record.\n  ' + '📘'.repeat(230);
+  const other = { ...citation, quote };
+  const excerpt = Array.from(quote.replace(/\s+/g, ' ')).slice(0, 219).join('') + '…';
+  const row = { ...ranking.passages[0], previous_rank: null, document_id: citation.document_id,
+    version: citation.edition, section: citation.anchor, page: null, excerpt: citation.quote };
+  const second = { ...row, rank: 2, excerpt };
+  const rows = [[row, { ...row, rank: 2 }], [row, { ...second, excerpt: 'Unrelated text' }],
+    [row, { ...second, sent: false }], [{ ...second, rank: 1 }, { ...row, rank: 2 }]];
+  await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
+  let index = 0;
+  await page.route('**/api/v1/process/structured', route => route.fulfill({ json: {
+    ...financeReply, data: { ...financeReply.data, retrieved: 2, citations: [citation, other] },
+    retrieval: { ...ranking, scope: 'regulation', strategy: 'semantic', as_of: citation.edition,
+      candidates: 2, passages: rows[index++] },
+  } }));
+  await openChat(page, '/metrics');
+  await sourcePicker(page).selectOption('regulation');
+  for (const i of rows.keys()) await ask(page, 'Records ' + i, /Regulation X/);
+  const panels = page.getByText('View retrieval details', { exact: true });
+  await expect(panels).toHaveCount(1);
+  await panels.click();
+  await expect(page.getByRole('region', { name: 'Retrieval details' }).locator('li').first()).toContainText(excerpt);
+  expect(index).toBe(4);
 });
 
 test('financial chat isolates the source, displays safe extracts and resets with New Chat', async ({ page }) => {

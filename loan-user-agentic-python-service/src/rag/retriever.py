@@ -126,7 +126,7 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     except Exception:
         raise AnswerError("Chat request failed. Check provider usage before retrying") from None
 
-    if trace := retrieval_details.current.get():
+    if (trace := retrieval_details.current.get()) and trace.ranking:
         trace.sent.update(hit["chunk_id"] for hit in evidence.values())
     if not valid_completion(reply):
         result = abstain("invalid_response")

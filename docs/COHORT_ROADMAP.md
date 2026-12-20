@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #59 review verified on macOS.** Incomplete ranking metadata leaves the answer intact. The [regressions](TESTING.md#retrieval-details) cover mismatched dates, repeated locations and the full Python suite with details enabled and disabled.
+
 **W2.10.5.2 verified locally on macOS.** The [live chatbot demonstration](WEEK2_EVALUATION_PLAN.md#2026-12-19-live-chatbot-demonstration) covers four training strategies, CFPB and archived VA documents. All seven panels survived a reload. Keep the keyword abstention visible when reviewing evidence validation in W2.10.5.3.
 
 **PR #58 review.** Verify that static sources cannot supply a current roster, that citation filtering preserves evidence for every part, and that the offline report reproduces the saved five passages and formatted answer. Run the Mac test suites and recheck all 60 saved results before merging.

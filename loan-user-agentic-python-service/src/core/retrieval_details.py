@@ -16,21 +16,34 @@ class RetrievalTrace:
     cited: set[str] = field(default_factory=set)
 
     def record(self, *, scope, strategy, revision, as_of, model, candidates, hits, since, previous=None):
-        self.ranking = dict(scope=scope, strategy=strategy, revision=revision, as_of=as_of,
-                            embedding_model=model, vector_store="Qdrant" if model else None,
-                            candidates=candidates, retrieval_ms=round((monotonic() - since) * 1000, 2))
-        self.hits = []
+        # Diagnostics are optional. A partial ranking must never invalidate the
+        # answer, expose a subset as complete or inherit an earlier selection.
+        self.ranking = None
+        self.hits.clear()
         self.sent.clear()
         self.cited.clear()
-        for rank, hit in enumerate(hits[:5], 1):
-            ref = hit if scope == "policy" else hit["citation"]
-            key = ref["chunk_id"]
-            text = " ".join(hit["text"].split())
-            self.hits.append(dict(key=key, rank=rank, previous_rank=previous[key] if previous else None,
-                                  document_id=ref["document_id"] if scope == "policy" else ref["source_id"],
-                                  version=ref["version"] if scope == "policy" else ref["edition"],
-                                  section=ref["section"] if scope == "policy" else ref["anchor"],
-                                  page=ref.get("page"), excerpt=text if len(text) <= 220 else text[:219] + "…"))
+        elapsed = round((monotonic() - since) * 1000, 2)
+        if not revision:
+            return
+        rows = []
+        try:
+            for rank, hit in enumerate(hits[:5], 1):
+                ref = hit if scope == "policy" else hit["citation"]
+                key = ref["chunk_id"]
+                if not isinstance(key, str) or not key or any(row["key"] == key for row in rows):
+                    return
+                text = " ".join(hit["text"].split())
+                rows.append(dict(key=key, rank=rank, previous_rank=previous[key] if previous else None,
+                                 document_id=ref["document_id"] if scope == "policy" else ref["source_id"],
+                                 version=ref["version"] if scope == "policy" else ref["edition"],
+                                 section=ref["section"] if scope == "policy" else ref["anchor"],
+                                 page=ref.get("page"), excerpt=text if len(text) <= 220 else text[:219] + "…"))
+        except (KeyError, TypeError, AttributeError):
+            return
+        self.hits = rows
+        self.ranking = dict(scope=scope, strategy=strategy, revision=revision, as_of=as_of,
+                            embedding_model=model, vector_store="Qdrant" if model else None,
+                            candidates=candidates, retrieval_ms=elapsed)
 
     def finish(self, outcome: ChatResponse | None) -> RetrievalDetails | None:
         if not self.ranking or not outcome or outcome.status not in ("SUCCESS", "NEEDS_INPUT", "MESSAGE"):
@@ -40,11 +53,18 @@ class RetrievalTrace:
         if outcome.tool_used != expected:
             return None
         if isinstance(outcome.data, PolicyData):
+            if outcome.data.as_of != self.ranking["as_of"]:
+                return None
             self.cited = {c.chunk_id for c in outcome.data.citations}
-        if isinstance(outcome.data, FinancialData) and outcome.data.source != self.ranking["scope"]:
-            return None
+        if isinstance(outcome.data, FinancialData):
+            if (outcome.data.source != self.ranking["scope"] or outcome.data.retrieved != len(self.hits)
+                    or len(outcome.data.citations) != len(self.cited)
+                    or any(c.edition != self.ranking["as_of"] for c in outcome.data.citations)):
+                return None
         if outcome.status != "SUCCESS":
             self.cited.clear()
+        if not (self.sent | self.cited).issubset({hit["key"] for hit in self.hits}):
+            return None
         passages = [RankedPassage(**{k: v for k, v in hit.items() if k != "key"},
                                   sent=hit["key"] in self.sent, cited=hit["key"] in self.cited)
                     for hit in self.hits]
@@ -59,6 +79,7 @@ current: ContextVar[RetrievalTrace | None] = ContextVar("retrieval_details", def
 
 def policy_ranking(scope, strategy, hits, since, previous=None):
     if trace := current.get():
-        trace.record(scope="policy", strategy=strategy, revision=scope.revision or scope.manifest_revision,
-                     as_of=scope.when, model=None if strategy == SearchStrategy.KEYWORD else scope.model,
+        revision = getattr(scope, "revision", None) or getattr(scope, "manifest_revision", None)
+        trace.record(scope="policy", strategy=strategy, revision=revision,
+                     as_of=scope.when, model=None if strategy == SearchStrategy.KEYWORD else getattr(scope, "model", None),
                      candidates=len(hits), hits=hits, previous=previous, since=since)

@@ -83,10 +83,12 @@ function initialChat(): { id: string; messages: ChatMessage[]; source?: Financia
       for (const msg of chat.messages.slice(-20)) {
         if (typeof msg?.text !== 'string' || (msg.sender !== 'user' && msg.sender !== 'bot')) continue;
         const citations = msg.sender === 'bot' ? readCitations(msg.citations) : undefined;
+        const policyAsOf = citations && typeof msg.policyAsOf === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(msg.policyAsOf)
+          ? msg.policyAsOf : undefined;
         const financial = msg.sender === 'bot' ? readFinancial(msg.financial) : undefined;
         const retrieval = msg.sender === 'bot' && (!msg.citations || citations) && (!msg.financial || financial)
-          ? readRetrieval(msg.retrieval, citations, financial) : undefined;
-        messages.push({ sender: msg.sender, text: msg.text, citations, financial, retrieval });
+          ? readRetrieval(msg.retrieval, citations, financial, policyAsOf) : undefined;
+        messages.push({ sender: msg.sender, text: msg.text, citations, policyAsOf, financial, retrieval });
       }
       return { id: chat.id, messages, source: isFinancialSource(chat.source) ? chat.source : undefined };
     }

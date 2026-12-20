@@ -192,6 +192,8 @@ RAG_RETRIEVAL_DETAILS_ENABLED=true
 
 **Reading the counts.** Candidates are unique passages in the pool before final selection. Semantic policy search retrieves up to five, keyword up to 20, hybrid combines up to 20 per method and financial search verifies up to 64 within the chosen source. Selected lists up to five. Sent counts passages included in the model request. Cited counts passages supporting the displayed answer. A passage can be left out for space, sent but uncited, or quoted directly without a model call. A refusal can have five selected and zero cited.
 
+If the ranking is incomplete or inconsistent with the reply, the answer stays visible without the panel. The widget checks the policy date and matches cited financial excerpts to the displayed quotes on both receipt and reload. An older saved policy answer without a separate date can lose its panel on reload.
+
 **Timing and scope.** Retrieval starts after scope preparation and any query rewrite. It includes applicable embedding, search, filtering, fusion and reranking. Keyword search uses local BM25 alone for ranking. Server total starts before the session lock and includes answer construction. Browser delivery is excluded. The panel shows the effective date or source edition and an abbreviated revision of the verified corpus.
 
 **Local data.** The panel can expose up to 220 characters per authorized passage, including uncited text. Treat excerpts as reference material. Keep the demo limited to public documents and public training material. The tab retains the details with the reply until cleared. Use **New Chat** to clear the conversation. Keep the feature disabled on shared deployments.

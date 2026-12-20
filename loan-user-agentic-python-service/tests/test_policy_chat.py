@@ -160,6 +160,23 @@ class PolicyChatTests(unittest.TestCase):
         self.assertEqual(rows[0]["section"], "4")
 
     @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
+    def test_incomplete_ranking_cannot_change_a_valid_answer_or_replay(self):
+        dense = self.use_local_scope()
+        # A weak hit is excluded before generation and may lack display metadata.
+        sparse = {"score": 0.01, "chunk_id": "b" * 64, "rank": 2}
+        dense.return_value = ({"search": [self.hit, sparse]}, 12)
+        key = str(uuid4())
+        result = self.send(request_id=key)
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertIn(RULE, result["message"])
+        self.assertNotIn("retrieval", result)
+        replay = self.send(request_id=key)
+        self.assertEqual(replay["message"], result["message"])
+        self.assertNotIn("retrieval", replay)
+        self.model.invoke.assert_called_once()
+        dense.assert_called_once()
+
+    @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
     def test_weak_matches_are_selected_but_not_sent_or_cited(self):
         dense = self.use_local_scope()
         dense.return_value = ({"search": [dict(self.hit, rank=1, score=0.01)]}, 8)
@@ -522,6 +539,7 @@ class PolicyChatTests(unittest.TestCase):
             with self.subTest(command=text):
                 self.assertFalse(policy_tool.is_policy_request(text, policy))
 
+    @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
     def test_copied_heading_and_table_label_return_matching_verified_passages(self):
         # Use the reviewed library for routing and synthetic scoped hits for retrieval.
         workload = dict(self.hit, document_id="LOAD-010", version="1.0", section="5", page=4,
@@ -556,10 +574,15 @@ class PolicyChatTests(unittest.TestCase):
                     self.assertIn(ref["quote"], hit["text"])
                     self.assertEqual(ref["page"], hit["page"])
                     self.assertEqual(ref["chunk_id"], hit["chunk_id"])
+                    self.assertNotIn("retrieval", result)
             self.assertEqual(rank.call_count, 2)
+            scope.manifest_revision = "c" * 64
             keyword = self.send("Half day correction?", search_strategy="keyword")
             self.assertEqual(keyword["status"], "SUCCESS")
             self.assertIn("Count the day.", keyword["message"])
+            row, = keyword["retrieval"]["passages"]
+            self.assertTrue(row["cited"])
+            self.assertFalse(row["sent"])
             self.assertEqual(rank.call_count, 2)
         self.chat.assert_not_called()
         self.business.assert_not_called()

@@ -16,6 +16,7 @@ export interface ChatMessage {
   sender: 'user' | 'bot';
   text: string;
   citations?: PolicyCitation[];
+  policyAsOf?: string;
   financial?: FinancialEvidence;
   retrieval?: Retrieval;
 }
@@ -66,7 +67,7 @@ export function chatReply(payload: unknown, source?: FinancialSource, strategy?:
   const withDetails = (reply: ChatMessage): ChatMessage => {
     if (payload.tool_used !== (source ? 'search_financial_documents' : 'search_loan_policies') ||
         (payload.status !== 'SUCCESS' && payload.status !== (source ? 'MESSAGE' : 'NEEDS_INPUT'))) return reply;
-    const details = readRetrieval(payload.retrieval, reply.citations, reply.financial);
+    const details = readRetrieval(payload.retrieval, reply.citations, reply.financial, reply.policyAsOf);
     if (!details || details.scope !== (source ?? 'policy') || details.strategy !== (strategy ?? 'semantic')) return reply;
     return { ...reply, retrieval: details };
   };
@@ -92,5 +93,7 @@ export function chatReply(payload: unknown, source?: FinancialSource, strategy?:
       ', section ' + ref.section + ', ' + ref.heading + page;
   }).join('\n');
   const compact = (text + '\n').replace('\n' + sources + '\n', '\n').trim();
-  return withDetails({ sender: 'bot', text: compact, citations });
+  const policyAsOf = typeof payload.data.as_of === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.data.as_of)
+    ? payload.data.as_of : undefined;
+  return withDetails({ sender: 'bot', text: compact, citations, policyAsOf });
 }

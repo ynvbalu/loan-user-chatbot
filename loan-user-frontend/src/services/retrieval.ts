@@ -46,9 +46,17 @@ function time(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0;
 }
 
+// Financial answers quote the complete passage. Mirror the server's bounded
+// excerpt in Unicode code points, including when two extracts share a page.
+function financialExcerpt(quote: string): string {
+  const text = quote.replace(/\s+/gu, ' ').trim();
+  const chars = Array.from(text);
+  return chars.length <= 220 ? text : chars.slice(0, 219).join('') + '…';
+}
+
 // Parse both network and saved replies. Never spread untrusted fields into tab storage.
 export function readRetrieval(
-  value: unknown, citations?: PolicyCitation[], financial?: FinancialEvidence,
+  value: unknown, citations?: PolicyCitation[], financial?: FinancialEvidence, policyAsOf?: unknown,
 ): Retrieval | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return;
   const { strategy, scope, as_of, revision, embedding_model, vector_store, candidates,
@@ -56,7 +64,7 @@ export function readRetrieval(
   if (!isStrategy(strategy) || (scope !== 'policy' && !isFinancialSource(scope)) ||
       (scope !== 'policy' && strategy !== 'semantic') ||
       (financial && (financial.source !== scope || financial.citations[0].edition !== as_of)) ||
-      (citations && scope !== 'policy') ||
+      (citations && (scope !== 'policy' || policyAsOf !== as_of)) ||
       typeof as_of !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(as_of) ||
       typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision) ||
       !count(candidates) || !time(retrieval_ms) || !time(total_ms) || retrieval_ms > total_ms ||
@@ -68,6 +76,8 @@ export function readRetrieval(
              vector_store !== 'Qdrant') return;
   const rows: RankedPassage[] = [];
   const seen = new Set<number>();
+  const policyRefs = citations?.slice() ?? [];
+  const financialRefs = financial?.citations.slice() ?? [];
   for (const row of passages) {
     if (!row || typeof row !== 'object') return;
     const { rank, previous_rank, document_id, version, section, page, excerpt, sent, cited } = row;
@@ -79,17 +89,25 @@ export function readRetrieval(
     if (scope === 'policy') {
       if (!/^[A-Z][A-Z0-9-]{0,57}-\d{1,5}$/.test(document_id) || !/^\d+\.\d+$/.test(version) ||
           !/^[1-9]\d*$/.test(section)) return;
-      if (cited && !citations?.some(c => c.document_id === document_id && c.version === version &&
-          c.section === section && c.page === page)) return;
+      if (cited) {
+        const index = policyRefs.findIndex(c => c.document_id === document_id && c.version === version &&
+          c.section === section && c.page === page);
+        if (index < 0) return;
+        policyRefs.splice(index, 1);
+      }
     } else {
-      if (version !== as_of || !/^[a-zA-Z0-9.-]{1,80}$/.test(section)) return;
+      if (!sent || version !== as_of || !/^[a-zA-Z0-9.-]{1,80}$/.test(section)) return;
       if (scope === 'historical_manual') {
         if (document_id !== 'VA-26-3' || !page) return;
       } else if (!/^CFPB-1024\.(30|31|40)$/.test(document_id) || page !== null ||
                  section.includes('-Interp-') !== (scope === 'official_interpretation') ||
                  (scope === 'official_interpretation' && !section.startsWith(document_id.slice(-2) + '-'))) return;
-      if (cited && !financial?.citations.some(c => c.document_id === document_id &&
-          c.anchor === section && c.page === page)) return;
+      if (cited) {
+        const index = financialRefs.findIndex(c => c.document_id === document_id &&
+          c.anchor === section && c.page === page && financialExcerpt(c.quote) === excerpt);
+        if (index < 0) return;
+        financialRefs.splice(index, 1);
+      }
     }
     if (strategy === 'hybrid_reranked') {
       if (!count(previous_rank) || !previous_rank || previous_rank > candidates || seen.has(previous_rank)) return;
@@ -97,9 +115,10 @@ export function readRetrieval(
     } else if (previous_rank !== null) return;
     rows.push({ rank, previous_rank, document_id, version, section, page, excerpt, sent, cited });
   }
-  if (citations?.some(c => !rows.some(r => r.cited && r.document_id === c.document_id &&
+  // Separate policy claims can legitimately cite the same passage.
+  if (policyRefs.some(c => !rows.some(r => r.cited && r.document_id === c.document_id &&
       r.version === c.version && r.section === c.section && r.page === c.page))) return;
-  if (financial && rows.filter(r => r.cited).length !== financial.citations.length) return;
+  if (financialRefs.length) return;
   return { strategy, scope, as_of, revision, embedding_model, vector_store, candidates,
     retrieval_ms, total_ms, passages: rows };
 }

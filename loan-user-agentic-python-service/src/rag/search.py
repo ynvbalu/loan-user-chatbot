@@ -170,7 +170,8 @@ def rank_groups(question: str, scope: SearchScope, groups: dict[str, dict[str, V
             hits = hybrid_search.fuse(vectors, hits)
         previous = None
         if scorer is not None and hits:
-            previous = {hit["chunk_id"]: hit["rank"] for hit in hits}
+            if retrieval_details.current.get() and len(groups) == 1:
+                previous = {hit["chunk_id"]: rank for rank, hit in enumerate(hits, 1)}
             remaining()
             try:
                 hits = minilm.rerank(question, hits, scorer)

@@ -112,7 +112,7 @@ def classify(question, hits, model, budget):
     except Exception:
         raise chat.AnswerError("Evidence check failed") from None
     remaining()
-    if trace := retrieval_details.current.get():
+    if (trace := retrieval_details.current.get()) and trace.ranking:
         trace.sent.update(h["citation"]["chunk_id"] for h in hits)
     if not chat.valid_completion(reply) or not isinstance(reply.content, str):
         return "invalid_completion", []

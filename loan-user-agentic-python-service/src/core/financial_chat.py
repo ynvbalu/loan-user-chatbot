@@ -51,7 +51,7 @@ def _extract(question: str, scope: FinancialSource) -> ChatResponse:
                                       authority=scope, live=True)
     hits = report["candidates"]
     decision, chosen = financial_evidence.classify(question, hits, model, budget)
-    if trace := retrieval_details.current.get():
+    if (trace := retrieval_details.current.get()) and trace.ranking:
         trace.cited.update(hits[i]["citation"]["chunk_id"] for i in chosen)
     return format_selection(scope, hits, decision, chosen, report.get("prompt_tokens"))
 
