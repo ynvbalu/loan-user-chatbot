@@ -180,6 +180,8 @@ The [evidence preparation code](src/rag/evidence.py) groups paragraphs, list ite
 3. Try “Which transfer rules apply?” or “Which policy applied back then?” Include the scope or date in the full follow-up, for example “What was the chat transfer policy as of 2026-11-30?” Use a date within the library's coverage.
 4. Ask “What interest rate does the company offer on a 30-year mortgage?” The training library has no verified rate. The chatbot should explain the gap without presenting a percentage.
 
+**PR #60 checks.** A current count and a policy ceiling answer different questions. “How many active loans does a senior loan officer currently have?” needs a username. Ask the full current-count question with that username to check Spring. A role-only policy follow-up tolerates extra spaces. Rates require a direct statement in the cited text. A fee, a down payment or an APR cannot establish a requested interest rate.
+
 For direct workload limits the validator checks the requested role, maximum field or explicit rule and recognizable conditions in the same document. It rejects conflicting limits and requires evidence for requested qualifiers. A model draft must still pass the source, quotation, quantity and condition checks. Unsupported wording can lead to a refusal. The checks do not prove every paraphrase or search beyond the selected passages. Review the citations for important conditions. Policy advice cannot authorize a transfer. Any requested current checks use separate read-only calls to Spring.
 
 ## View retrieval details

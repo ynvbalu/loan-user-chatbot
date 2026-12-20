@@ -291,10 +291,11 @@ async def _answer(user_input: UserInput, text: str, chat: Conversation,
                   "say 'Assign all loans from SOURCE to DESTINATION' using the two usernames.")
         outcome = ChatResponse(message=answer, status="NEEDS_INPUT")
     else:
-        if needs_role and settings.RAG_ENABLED and re.fullmatch(
-                r"(?:a |an )?(?:senior (?:loan )?officer|loan officer|operations lead)[.!?]?", text, re.I):
-            role = re.sub(r"^(?:a|an) ", "", text.lower().rstrip(".!?"))
-            text = f"What is the maximum workload for a {role}?"
+        if needs_role and settings.RAG_ENABLED:
+            role = re.sub(r"^an? ", "", " ".join(text.lower().split()).rstrip(".!?"))
+            if re.fullmatch(r"senior (?:loan )?officer|loan officer|operations lead", role):
+                article = "an" if role == "operations lead" else "a"
+                text = f"What is the maximum workload for {article} {role}?"
         history = list(chat.history.messages)
         turn = Turn(text, business=chat.business, operation_id=operation_id,
                     search_strategy=user_input.search_strategy or SearchStrategy.SEMANTIC,

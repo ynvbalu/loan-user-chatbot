@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #60 review.** Check [evidence validation](WEEK2_IMPLEMENTATION_PLAN.md#w21053-validate-evidence-and-clarify-ambiguity) with misleading counts, exceptions for other roles, unrelated percentages and reversed claims before merging. Keep the five-passage limit and read-only policy path.
+
 **W2.10.5.3 verified locally on macOS.** The [live evidence checks](WEEK2_EVALUATION_PLAN.md#2026-12-19-evidence-and-clarification) covered a missing role, date and scope, the earlier keyword miss, a later qualifying condition and an undocumented interest rate. The same widget answered questions about CFPB and archived VA documents. Windows verification remains open.
 
 **PR #59 review verified on macOS.** Incomplete ranking metadata leaves the answer intact. The [regressions](TESTING.md#retrieval-details) cover mismatched dates, repeated locations and the full Python suite with details enabled and disabled.

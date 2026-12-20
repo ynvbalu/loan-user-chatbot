@@ -42,6 +42,15 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(citation["page"], 2)
         self.assertNotIn("Operations lead", citation["quote"])
 
+    def test_role_spacing_cannot_select_a_neighboring_pdf_limit(self):
+        hit = self.pdf()
+        for role, value in (("senior  loan officer", "30"), ("senior\nloan officer", "30"),
+                            ("loan officer", "20"), ("operations lead", "12")):
+            with self.subTest(role=role):
+                rules = evidence.workload_rules(f"What is the workload limit for a {role}?", {"E1": hit})
+                self.assertEqual([r.value for r in rules], [value])
+        self.assertEqual(evidence.workload_rules("How many loans does a loan officer have?", {"E1": hit}), [])
+
     def test_pdf_selection_checks_the_requested_field_even_when_the_example_is_in_the_quote(self):
         hit = self.pdf()
         items, selections = evidence.choices("E3", hit)

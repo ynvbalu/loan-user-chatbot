@@ -2,6 +2,10 @@
 
 Status as of 2026-12-19. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D57 · Check what each quoted value measures
+
+2026-12-19 · Adopted in PR #60. A matching number in a relevant passage is insufficient when several facts share a number. Require an explicit maximum field or rule for a workload ceiling. A quoted rate must identify the relevant rate type, product and term within the selected evidence. Check the actual selection before expanding a citation for display. The stricter rules can withhold unfamiliar phrasing, so keep positive controls next to each refusal test.
+
 ## D56 · Validate the governing rule before presenting a workload limit
 
 2026-12-19 · Adopted. For a direct question about one role, inspect the scoped passages for a maximum field or an explicit rule. Keep the original passage labels, exclude worked examples and require space for each recognized qualifying condition. Decline on conflicting values, an unsupported draft or incomplete evidence. Render the checked limit and quote the conditions from the local sources. This keeps the existing call budget and makes the distinction between ranking and citation visible.

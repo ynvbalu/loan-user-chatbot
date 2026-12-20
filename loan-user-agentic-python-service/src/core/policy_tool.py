@@ -15,7 +15,7 @@ from src.core.models import PolicyCitation, PolicyData
 from src.core.skills import Skill, select_skills
 from src.core.token_usage import measure_tool
 from src.core.tools import _loan_count, _result
-from src.rag.evidence import RATE_REQUEST, asks_ceiling, roles
+from src.rag.evidence import RATE_REQUEST, asks_ceiling, asks_role_count, roles
 from src.rag.strategy import StrategyUnavailable
 
 logger = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ def _participants(text: str, *, dynamic: bool = False) -> tuple[str | None, str 
 def fixed_policy_request(text: str) -> bool:
     """Preserve explicit document references and existing named advisory checks."""
     return bool(_DOCUMENT.search(text) or _participants(text)[0] or asks_ceiling(text)
-                or _UNSPECIFIED_LIMIT.fullmatch(text)
+                or _UNSPECIFIED_LIMIT.fullmatch(text) or asks_role_count(text)
                 or RATE_REQUEST.search(text)
                 or re.search(r"\bmy (?:maximum )?approval (?:limit|amount)\b", text, re.I))
 
@@ -88,6 +88,8 @@ def _clarify(text: str, turn: Turn) -> str | None:
     question = " ".join(text.casefold().split())
     if _UNSPECIFIED_LIMIT.fullmatch(question):
         return "Do you mean the workload limit or the approval limit?"
+    if asks_role_count(question):
+        return "Which username should I check for the current loan count?"
     if re.fullmatch(r"(?:which|what) (?:rules|policies) apply(?: now)?[?.!]?", question):
         return "Which policy topic or document do you mean?"
     if re.search(r"\b(?:as of|back then|at that time|on that date|before the (?:change|revision))\b", question):
@@ -101,7 +103,8 @@ def _clarify(text: str, turn: Turn) -> str | None:
     if asks_ceiling(question) and not roles(question) and not re.search(
             r"\b(?:all roles|each role|by role|compare|different roles)\b", question):
         turn.needs_workload_role = bool(re.fullmatch(
-            r"(?:what(?: is|'s) )?(?:the |my )?(?:maximum |max )?work[ -]?load(?: limit| ceiling)?[?.!]?",
+            r"(?:what(?: is|['’]s) )?(?:the |my )?(?:maximum |max )?work[ -]?load(?: limit| ceiling)?[?.!]?"
+            r"|how many (?:active )?loans (?:can|may) i (?:hold|have|manage|carry)[?.!]?",
             question))
         return "Which role should I use for the workload limit?"
     if re.search(r"\bmy (?:maximum )?approval (?:amount|limit)\b", question) and not roles(question):

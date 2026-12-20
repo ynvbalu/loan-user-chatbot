@@ -225,21 +225,40 @@ class Ceiling:
     quote: str
 
 
-_ROLE = re.compile(r"\b(?:(?:junior|trainee|assistant|acting) )?"
-                   r"(senior (?:loan )?officer|loan officer|operations lead)s?\b", re.I)
+_ROLE_NAME = r"(?:senior (?:loan )?officer|loan officer|operations lead)"
+_ROLE = re.compile(rf"\b(?:(?:junior|trainee|assistant|acting) )?({_ROLE_NAME})s?\b", re.I)
+_ROLE_COUNT = re.compile(
+    rf"how many (?:active )?loans (?:does|do) (?:(?:an?|the) )?{_ROLE_NAME}s? "
+    r"(?:currently )?(?:hold|have|manage|carry)(?: now| today| right now)?[.?!]?", re.I,
+)
 _LIMIT = re.compile(r"\b(?:maximum|max|limit|ceiling|capacity|at most|up to|no more than|capped at)\b", re.I)
 _LOAD = re.compile(r"\b(?:work[ -]?loads?|active (?:loans?|files?|assignments?)|caseloads?|capacity)\b", re.I)
 _EXAMPLE = re.compile(r"\b(?:examples?|illustration|scenario|worksheet|reconciliation)\b", re.I)
 _EXCEPTION = re.compile(r"\b(?:exceptions?|unless|except|only if|during|waivers?)\b", re.I)
 RATE_REQUEST = re.compile(r"\b(?:interest rates?|mortgage rates?|apr)\b", re.I)
+_MAXIMUM_FIELD = re.compile(
+    r"(?:maximum|max|limit|ceiling|capacity|cap)(?: (?:active|workload|loans?|files?|assignments?|per officer))*"
+    r"|(?:active |workload )?(?:loans? |files? |assignments? )?(?:limit|ceiling|cap|maximum)", re.I,
+)
+_MAXIMUM_RULE = re.compile(
+    r"\b(?:at most|up to|no more than|capped at|(?:a )?(?:maximum|max|limit|ceiling|cap)"
+    r"(?: (?:workload|caseload|capacity|active loans?))?(?: for (?:an? |the )?"
+    rf"{_ROLE_NAME}s?)?(?: is| of|:| =| set at)?)"
+    r"\s+(\d+)\s+(?:active )?(?:loans?|files?|assignments?)\b", re.I,
+)
 
 
 def roles(text: str) -> set[str]:
     return {m[1].lower().replace("senior officer", "senior loan officer")
-            for m in _ROLE.finditer(text) if m.start() == m.start(1)}
+            for m in _ROLE.finditer(" ".join(text.split())) if m.start() == m.start(1)}
+
+
+def asks_role_count(text: str) -> bool:
+    return bool(_ROLE_COUNT.fullmatch(" ".join(text.split())))
 
 
 def asks_ceiling(text: str) -> bool:
+    text = " ".join(text.split())
     # A projection with concrete counts needs reasoning about the group, not
     # just a ceiling. Keep those questions on the normal cited answer path.
     if re.search(r"\b\d+\s+(?:active |incoming |more )?(?:loans?|files?|assignments?)\b", text, re.I):
@@ -248,7 +267,8 @@ def asks_ceiling(text: str) -> bool:
                  and (roles(text) or re.search(r"\b(?:work[ -]?load|caseload|loans?)\b", text, re.I)))
                 or re.search(r"\b(?:my |maximum )work[ -]?load\b", text, re.I)
                 or (roles(text) and re.search(r"\bwork[ -]?load(?: for\b|\??$)", text, re.I))
-                or (roles(text) and re.search(r"\bhow many (?:active )?loans\b", text, re.I)))
+                or re.search(rf"\bhow many (?:active )?loans (?:can|may) "
+                             rf"(?:i|(?:(?:an?|the) )?{_ROLE_NAME}s?) (?:hold|have|manage|carry)\b", text, re.I))
 
 
 def _ceilings(label: str, hit: dict, role: str):
@@ -265,7 +285,7 @@ def _ceilings(label: str, hit: dict, role: str):
                 if roles(subject) != {role}:
                     continue
                 for column, value in fields:
-                    if not _LIMIT.search(column) or _EXAMPLE.search(column):
+                    if not _MAXIMUM_FIELD.fullmatch(" ".join(column.split())):
                         continue
                     number = re.fullmatch(r"(\d+)(?:\s+(?:active )?(?:loans?|files?|assignments?))?", value, re.I)
                     if number and _LOAD.search(f"{hit['title']} {hit['heading']} {column} {value}"):
@@ -277,9 +297,10 @@ def _ceilings(label: str, hit: dict, role: str):
             if (roles(text) != {role} or _EXAMPLE.search(text) or not _LIMIT.search(text)
                     or _EXCEPTION.search(text) or re.search(r"\b(?:if|not|previous|formerly|obsolete)\b", text, re.I)):
                 continue
-            amounts = re.findall(r"\b(\d+)\s+(?:active )?(?:loans?|files?|assignments?)\b", text, re.I)
-            if len(amounts) == 1:
-                yield Ceiling(label, role, amounts[0], sentence.strip())
+            # A current count can be mentioned alongside a limit without defining it.
+            maximum = _MAXIMUM_RULE.search(text)
+            if maximum and len(re.findall(r"\b\d+\b", text)) == 1:
+                yield Ceiling(label, role, maximum[1], sentence.strip())
 
 
 def workload_rules(question: str, available: dict[str, dict]) -> list[Ceiling]:
@@ -304,7 +325,10 @@ def workload_conditions(question: str, evidence: dict[str, dict], rule: Ceiling)
             text = " ".join(sentence.lower().split())
             if not sentence.endswith((".", "!", "?")) or "|" in sentence or _EXAMPLE.search(text):
                 continue
-            subjects = roles(text.partition(",")[0])
+            # A leading time clause may precede the role. An escalation recipient
+            # ("ask the operations lead") is not the subject of the limit.
+            subject_text = re.split(r"\b(?:ask|consult|notify|contact|escalate to)\b", text, maxsplit=1)[0]
+            subjects = roles(subject_text)
             if subjects and rule.role not in subjects:
                 continue
             qualifies = re.search(r"\b(?:if|when)\b", text) and re.search(
@@ -331,21 +355,31 @@ def missing_condition(question: str, conditions: list[tuple[str, str]]) -> bool:
     return False
 
 
-def documented_rates(question: str, available: dict[str, dict]) -> dict[str, set[str]]:
-    """Match the requested term and product in a rule, never in an illustration."""
+_RATE_VALUE = re.compile(
+    r"\b(?P<kind>interest rate|mortgage rate|apr)"
+    r"(?: (?:on|for) (?:an? |the )?(?:\d+[ -]year )?(?:fixed[ -]rate )?mortgages?)?"
+    r"(?: is| of|:| =| set at)? (?P<value>\d+(?:\.\d+)?%)(?!\w)", re.I,
+)
+
+
+def documented_rates(question: str, available: dict[str, dict]) -> dict[str, set[tuple[str, str]]]:
+    """Bind the quoted rate to a direct statement about the requested product and term."""
     term = re.search(r"\b(\d+)[ -]year\b", question, re.I)
-    rates: dict[str, set[str]] = {}
+    apr = bool(re.search(r"\bapr\b", question, re.I))
+    rates: dict[str, set[tuple[str, str]]] = {}
     for label, hit in available.items():
         for sentence in re.split(r"(?<=[.!?])\s+", hit["text"]):
-            scope = " ".join((hit["heading"] + " " + sentence).lower().split())
-            if not RATE_REQUEST.search(scope) or _EXAMPLE.search(scope):
+            statement = " ".join(sentence.split())
+            scope = (hit["heading"] + " " + statement).lower()
+            if _EXAMPLE.search(scope):
                 continue
-            if re.search(r"\b(?:hypothetical|sample|illustrative|not offered|not available)\b", scope):
+            if re.search(r"\b(?:hypothetical|sample|illustrative|not|previous|formerly|expired)\b", scope):
                 continue
             if "mortgage" in question.lower() and "mortgage" not in scope:
                 continue
-            if term and not re.search(rf"\b{term[1]}[ -]year\b", scope):
+            if term and set(re.findall(r"\b(\d+)[ -]year\b", scope)) != {term[1]}:
                 continue
-            for rate in re.findall(r"\d+(?:\.\d+)?%", sentence):
-                rates.setdefault(rate, set()).add(label)
+            for rate in _RATE_VALUE.finditer(statement):
+                if (rate["kind"].lower() == "apr") == apr:
+                    rates.setdefault(rate["value"], set()).add((label, statement.rstrip(".")))
     return rates

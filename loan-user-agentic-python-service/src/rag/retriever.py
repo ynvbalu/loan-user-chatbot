@@ -82,6 +82,9 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
     rates = documented_rates(question, available) if RATE_REQUEST.search(question) else None
     if rates is not None and len(rates) != 1:
         return abstain("conflicting_evidence" if rates else "missing_rate")
+    if rates and rules:
+        # A workload-only rendering would silently omit the rate.
+        return abstain("ambiguous_question")
     clarified, direct_quote = routing_lookup(question, available)
     # The trusted policy date is already in the system message. Ask the direct
     # question in the same tense as the selected edition, without changing retrieval.
@@ -152,12 +155,8 @@ def _answer_from_passages(question: str, as_of: str, candidates: list[dict], ver
         result = abstain("invalid_response")
     else:
         result = resolve(reply.content, evidence, use_lines=use_lines, contexts=contexts, selections=selections,
-                         rule=rules[0] if rules else None, conditions=conditions)
-        if result["status"] == "answered" and rates:
-            rate, = rates
-            if set(re.findall(r"\d+(?:\.\d+)?%", result["answer"])) != {rate} or not any(
-                    c["source"] in rates[rate] and rate in c["quote"] for c in result["citations"]):
-                result = abstain("missing_rate")
+                         rule=rules[0] if rules else None, conditions=conditions,
+                         rate=next(iter(rates.items())) if rates else None)
         # Only the legacy prompts use empty claims for the verified contact fallback.
         if direct_quote and result.get("failure_detail") == "empty_claims" and len(evidence) == len(available):
             result = direct_quote

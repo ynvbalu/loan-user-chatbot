@@ -100,6 +100,9 @@ _NEGATIVE = re.compile(
     r"\b(?:not|never|cannot|no|without|prohibited|forbidden|disallowed|excluded|ineligible)\b|n['’]t\b"
 )
 _OPPOSITES = (
+    (r"mortgage rate|interest rate", r"apr|annual percentage rate"),
+    (r"source|original owner|current owner", r"destination|recipient|new owner"),
+    (r"only if|only when|provided that|as long as", r"unless|except when|except if"),
     (r"out of (?:the )?office|away|absent", r"in (?:the )?office|on duty|present"),
     (r"before|prior to", r"after|following"),
     (r"required|mandatory|must", r"optional|voluntary"),
@@ -114,7 +117,7 @@ _ACTION = re.compile(
     r"(?:complete|completed|approved|executed|transferred|reassigned|moved|successful|succeeded|occurred|done|"
     r"took place|went through)\b", re.I,
 )
-_QUALIFIER = re.compile(r"\b(?:only (?:if|when)|unless|except|provided that|as long as)\b", re.I)
+_QUALIFIER = re.compile(r"\b(?:if|only when|unless|except|provided that|as long as)\b", re.I)
 
 
 def _cuts_context(quote: str, passage: str) -> bool:
@@ -135,11 +138,17 @@ def _claim_error(statement: str, support: str) -> str | None:
     claim = statement.casefold().replace("no more than", "at most")
     text = _normalized(support).casefold().replace("no more than", "at most")
     negative_number = r"(?:^|[\s(])[−-](\d+(?:[.,]\d+)*%?)"
-    if not set(re.findall(negative_number, claim)) <= set(re.findall(negative_number, text)):
+    signed_claims = set(re.findall(negative_number, claim))
+    signed_evidence = set(re.findall(negative_number, text))
+    if signed_claims != signed_evidence.intersection(_NUMBER.findall(claim)):
         return "unsupported_number"
     for number, modifier, unit in _QUANTITY.findall(claim):
         uses = [(m, u) for n, m, u in _QUANTITY.findall(text) if n == number]
-        if uses and not any(u == unit and (not m or not modifier or m == modifier) for m, u in uses):
+        # "Active" can be supplied by a workload table's column header.
+        # Business and calendar days, however, cannot be interchanged or inferred.
+        if uses and (modifier, unit) not in uses and not (
+                unit in ("loan", "file", "assignment") and any(
+                    u == unit and {m, modifier} == {"", "active"} for m, u in uses)):
             return "unsupported_unit"
     # Match the closest sentence rather than borrowing a negation elsewhere in a paragraph.
     words = set(re.findall(r"\w+", claim))
@@ -161,7 +170,7 @@ def _claim_error(statement: str, support: str) -> str | None:
             return "reversed_condition"
     if _QUALIFIER.search(clause) and re.search(
             r"\b(?:can|may|allow\w*|permit\w*|always|eligible)\b", claim) and not re.search(
-            r"\b(?:only if|unless|except|requires?|must|when|provided)\b", claim):
+            r"\b(?:if|unless|except|requires?|must|when|provided|as long as)\b", claim):
         return "missing_condition"
     return None
 
@@ -288,7 +297,8 @@ def routing_lookup(question: str, evidence: dict[str, dict]) -> tuple[str, dict 
 def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False,
             contexts: dict[str, dict[int, tuple[int, int]]] | None = None,
             selections: dict[str, Selection] | None = None, rule: Ceiling | None = None,
-            conditions: list[tuple[str, str]] | None = None) -> dict:
+            conditions: list[tuple[str, str]] | None = None,
+            rate: tuple[str, set[tuple[str, str]]] | None = None) -> dict:
     """Reject the entire answer if even one claim lacks verifiable provenance."""
     if not isinstance(content, str) or len(content) > 16000:
         return abstain("invalid_response")
@@ -309,6 +319,7 @@ def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False,
 
     sentences = []
     citations = []
+    rate_cited = False
     for index, claim in enumerate(draft.claims, start=1):
         if isinstance(claim, SelectedClaim):
             selection = selections.get(claim.id)
@@ -353,8 +364,19 @@ def resolve(content: str, evidence: dict[str, dict], *, use_lines: bool = False,
         error = _claim_error(statement, support)
         if error:
             return abstain("invalid_citation", detail=error)
+        if rate and "%" in statement:
+            # Validate the selected text, not the surrounding passage or an
+            # expanded table quotation that could include an unrelated fee.
+            value, sources = rate
+            values = set(re.findall(r"\d+(?:\.\d+)?%", statement))
+            if values != {value} or not any(label == source and sentence in _normalized(support)
+                                            for label, sentence in sources):
+                return abstain("missing_rate")
+            rate_cited = True
         sentences.append(f"{statement} [{index}]")
         citations.append(_citation(passage, source, index, quote))
+    if rate and not rate_cited:
+        return abstain("missing_rate")
     if rule:
         return _verify_ceiling(draft.claims, citations, evidence, rule, conditions or [])
     return {"status": "answered", "method": "generated", "answer": " ".join(sentences), "citations": citations}

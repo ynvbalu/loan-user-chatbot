@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-19 · PR #60 evidence review
+
+**Findings and fixes.** Offline regressions reproduced a current count treated as a ceiling, a neighboring role's exception applied after a comma, and down payments and APRs accepted as interest rates. The validator now binds the value to the explicit rule and checks the actual cited text. It also rejects clipped conditions, reversed participants, changed signs and altered time units. In the training PDF a second space between “senior” and “loan” selected the 20-loan row. Normalizing role spacing restored the correct 30-loan row. A request for a current count by role now asks for a username.
+
+**Verification on macOS.** All 557 Python tests passed in each of four configurations with scripted Mistral and OpenAI and retrieval details enabled and disabled. All 41 Chrome scenarios passed with each provider. All nine Spring tests, frontend lint, TypeScript and production build passed. Vite warned about bundles above 500 kB. All four financial previews passed. Offline replay reproduced the saved 60-row CSV exactly. A separate scripted check used the original LOAD-010 PDF with a higher-ranked worked example and a later condition. All five answer prompts (v2–v6) returned both required citations in one model call each.
+
+**Limits.** No Windows run or new paid calls during review. The [earlier live walkthrough](WEEK2_EVALUATION_PLAN.md#2026-12-19-evidence-and-clarification) predates these fixes. Use the [manual checks](../loan-user-agentic-python-service/README.md#validate-evidence-and-clarify-ambiguity) to exercise the updated behavior. Unrecognized rule wording can still cause a refusal.
+
 ## 2026-12-19 · W2.10.5.3 Validate evidence and clarify ambiguity
 
 The [policy tool](../loan-user-agentic-python-service/README.md#validate-evidence-and-clarify-ambiguity) asks for a missing role, date or transfer scope. An immediate role-only reply can complete a simple workload question in the same session. Direct limits require a governing rule and applicable conditions within the prompt budget. Conflicts and undocumented rates produce an explanation. Draft checks cover malformed responses, unsupported quantities, common reversals and claims of completed actions.

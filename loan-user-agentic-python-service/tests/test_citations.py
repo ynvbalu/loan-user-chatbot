@@ -133,6 +133,13 @@ class CitationTests(unittest.TestCase):
     def test_matching_quote_does_not_license_reversal_new_units_or_completed_actions(self):
         for quote, statement in (
             ("The owner must be out of office.", "The owner must be in office."),
+            ("The source must be out of office.", "The destination must be out of office."),
+            ("Transfer only if the source is away.", "Transfer unless the source is away."),
+            ("Transfer unless the source is away.", "Transfer only if the source is away."),
+            ("The mortgage interest rate is 4%.", "The APR is 4%."),
+            ("Allow 5 business days for review.", "Allow 5 days for review."),
+            ("Allow 5 days for review.", "Allow 5 business days for review."),
+            ("The balance is -5 loans.", "The balance is 5 loans."),
             ("Chat cannot split a group.", "Chat can split a group."),
             ("Approval is required before transfer.", "Approval is required after transfer."),
             ("The check is optional.", "The check is mandatory."),
@@ -156,6 +163,8 @@ class CitationTests(unittest.TestCase):
         for text, fragment in (
             ("You must not reassign loans without confirmation.", "reassign loans without confirmation."),
             ("You may transfer loans only if the source is away.", "You may transfer loans"),
+            ("You may transfer loans if the source is away.", "You may transfer loans"),
+            ("If the source is away, you may transfer loans.", "you may transfer loans."),
             ("Allow 15 minutes for review.", "5 minutes for review."),
             ("The limit is 30 loans.", "The limit is 3"),
         ):

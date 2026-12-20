@@ -604,6 +604,44 @@ class PolicyChatTests(unittest.TestCase):
         self.model.invoke.assert_not_called()
         self.http.get.assert_not_called()
 
+    def test_current_workload_and_spare_capacity_cannot_establish_a_maximum(self):
+        _, rule, _ = self.workload_fixture()
+        question = "What is the workload limit for a senior loan officer?"
+        for text in ("A senior loan officer has 27 active loans and is below the limit.",
+                     "A senior loan officer has capacity for more work and holds 27 active loans.",
+                     "The senior loan officer's previous limit was 27 active loans.",
+                     "Role | Remaining capacity\n---|---\nSenior loan officer | 27 loans"):
+            with self.subTest(text=text):
+                self.search.return_value["results"] = [dict(rule, text=text)]
+                self.model.invoke.return_value = AIMessage(content=json.dumps({"claims": [{
+                    "source": "E1", "quote": text, "statement": "The limit is 27 loans.",
+                }]}))
+                reply = self.send(question)
+                self.assertEqual(reply["status"], "NEEDS_INPUT")
+                self.assertIn("limit for that role", reply["message"])
+        self.model.invoke.assert_not_called()
+
+        direct = "The maximum workload for a senior loan officer is 32 active loans."
+        self.search.return_value["results"] = [dict(rule, text=direct)]
+        self.model.invoke.return_value = AIMessage(content=json.dumps({"claims": [
+            {"source": "E1", "quote": direct, "statement": direct},
+        ]}))
+        self.assertIn("32 active loans", self.send(question)["message"])
+
+    def test_conditions_bind_to_the_affected_role_not_the_person_to_consult(self):
+        _, rule, condition = self.workload_fixture()
+        question = "What is the workload limit for a senior loan officer?"
+        condition.update(heading="Temporary exception",
+                         text="During an outage, the workload limit for a loan officer is 10 active loans.")
+        reply = self.send(question)
+        self.assertEqual(reply["status"], "SUCCESS")
+        self.assertEqual([c["chunk_id"] for c in reply["data"]["citations"]], [rule["chunk_id"]])
+        self.assertNotIn("10 active loans", reply["message"])
+        self.assertIn("conditions", self.send(question + " Is there an exception?")["message"])
+        condition.update(heading="Applying the limit",
+                         text="If the projected count exceeds the limit, ask the operations lead to split coverage.")
+        self.assertIn(condition["text"], self.send(question)["message"])
+
     def test_role_clarification_is_local_one_turn_and_session_bound(self):
         self.workload_fixture()
         other = uuid4()
@@ -633,6 +671,8 @@ class PolicyChatTests(unittest.TestCase):
     def test_ambiguous_date_role_and_scope_ask_one_question_before_search(self):
         for text, topic in (("What is my maximum approval amount?", "role"),
                             ("What's the limit?", "approval limit"),
+                            ("How many active loans does a senior loan officer currently have?", "username"),
+                            ("How many active loans can I hold?", "role"),
                             ("What is the workload limit for a junior loan officer?", "role"),
                             ("Which transfer rules apply?", "selected loans"),
                             ("What policy applied back then?", "date"),
@@ -648,6 +688,14 @@ class PolicyChatTests(unittest.TestCase):
         self.http.get.assert_not_called()
         self.send("What was the transfer policy as of 2026-11-30?")
         self.assertEqual(self.search.call_args.kwargs["as_of"], "2026-11-30")
+
+    def test_role_followup_preserves_seniority_with_multiple_spaces(self):
+        self.workload_fixture()
+        self.assertIn("role", self.send("What’s the workload limit?")["message"])
+        self.assertIn("32 active loans", self.send("Senior  loan officer")["message"])
+        self.search.assert_called_once()
+        self.business.assert_not_called()
+        self.http.get.assert_not_called()
 
     def test_rate_requires_direct_evidence_and_never_uses_a_term_or_example(self):
         query = "What interest rate does the company offer on a 30-year mortgage?"
@@ -666,6 +714,26 @@ class PolicyChatTests(unittest.TestCase):
         self.assertIn("conflict", self.send(query)["message"])
         self.model.invoke.assert_not_called()
         self.http.get.assert_not_called()
+
+    def test_rate_cannot_come_from_a_down_payment_apr_or_a_different_sentence(self):
+        query = "What interest rate does the company offer on a 30-year mortgage?"
+        for text in ("The interest rate for a 30-year mortgage depends on a 20% down payment.",
+                     "The APR on a 30-year mortgage is 7%.",
+                     "The 30-year mortgage interest rate is reduced by 2%."):
+            with self.subTest(text=text):
+                self.hit["text"] = text
+                self.assertEqual(self.send(query)["status"], "NEEDS_INPUT")
+        self.model.invoke.assert_not_called()
+
+        rule = "The interest rate on a 30-year mortgage is 4%."
+        fee = "The application fee is 4%."
+        self.hit["text"] = f"{rule} {fee}"
+        for quote, expected in ((fee, "NEEDS_INPUT"), (rule, "SUCCESS")):
+            with self.subTest(quote=quote):
+                self.model.invoke.return_value = AIMessage(content=json.dumps({"claims": [
+                    {"source": "E1", "statement": "The interest rate is 4%.", "quote": quote},
+                ]}))
+                self.assertEqual(self.send(query)["status"], expected)
 
     def test_expired_search_stops_before_answer_generation(self):
         def expired(*args, **kwargs):

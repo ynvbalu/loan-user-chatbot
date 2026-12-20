@@ -238,6 +238,8 @@ In `tests/test_search.py` and `tests/test_retriever.py`, reproduce the [heading-
 
 ### W2.10.5.3 Validate evidence and clarify ambiguity
 
+**PR #60 review checks.** Require an explicit maximum for the requested role. Keep current counts and other roles' exceptions out of the answer. Test that a percentage belongs to the requested product, term and rate type in the cited text. Reject changed participants, reversed conditions and altered units. Preserve valid direct rules, next-turn clarification, deadlines and the existing provider budget.
+
 **Verified on macOS · 2026-12-19.** The [chatbot walkthrough](../loan-user-agentic-python-service/README.md#validate-evidence-and-clarify-ambiguity) and [live checks](WEEK2_EVALUATION_PLAN.md#2026-12-19-evidence-and-clarification) cover the current training PDFs and both public sources. Scripted cases cover contradictory rules, a later exception, a missing citation, clipped quantities and conditions, and an expired approval. The checks cover recognized wording within the selected passages. Table ingestion and the full strategy comparison remain separate work.
 
 **Implementation scope · 2026-12-19.** Keep the existing policy tool, prompt versions, five-passage limit and retrieval details. Verify workload ceilings against the requested role and governing rule, check later conditions and conflicting evidence, and withhold an entire draft on a reversal, false action or unsupported quantity. Distinguish a missing input from an undocumented rate. Check focused clarification, a role-only follow-up, replay, pending approvals, Spring reads and zero writes. Exercise the existing widget with the training and public document libraries.
