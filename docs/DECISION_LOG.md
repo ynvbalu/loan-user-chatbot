@@ -2,6 +2,10 @@
 
 Status as of 2026-12-21. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D61 · Keep the first graph local and scripted
+
+**Adopted · 2026-12-21.** [W3.1.2](WEEK3_IMPLEMENTATION_PLAN.md#w312--langgraph-foundation) implements the foundation of D60. Compile one graph per enabled FastAPI app, pass only a named example to each run and leave the chat routes untouched. This lets us test conditional execution, isolation and termination before exposing review inputs. The command-line demonstration uses the same factory and needs no credentials. The wider design remains proposed.
+
 ## D60 · Add a separate review workflow to the existing chatbot
 
 **Proposed · 2026-12-21.** A processor needs to resume a partially documented file and explain a changing deadline. Use an opt-in LangGraph supervisor and three specialists in the existing FastAPI service. Preserve Week 1 business tools and Week 2 search. Keep rule calculations in Python, require a human to accept the brief and exclude business writes. A separate app duplicates the widget. A simple checklist costs less but leaves staff to reconstruct the case after a correction.

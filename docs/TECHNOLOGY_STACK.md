@@ -45,8 +45,8 @@ Promotional access can expire. Keep claim links, codes, credit balances, renewal
 
 [W2.10.5.1B](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051b-incremental-embedding-and-indexing) keeps Mistral and Qdrant. Use Python SHA-256 fingerprints, validated local snapshots and a staged collection to reuse compatible embeddings. Check Qdrant storage headroom before staging. [W2.10.5.1C](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integration) adds reviewed PDF sections and regulatory HTML to the plan. Evaluate HTML parsing on saved fixtures before choosing a dependency. No new database or background service is planned.
 
-## Planned LangGraph workflow
+## LangGraph foundation
 
-[W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) reserves LangGraph for the conditional, read-only coverage recommendation workflow. LangChain Classic keeps the existing agent and tool interface. Spring supplies operational facts, the configured policy search supplies evidence, and Python checks capacity and eligibility. Review Windows compatibility and dependency locks before adding LangGraph. No new dependency or startup step is required today.
+[W3.1.2](WEEK3_IMPLEMENTATION_PLAN.md#w312--langgraph-foundation) uses LangGraph 1.3.5 alongside LangChain Classic 1.1.0, Core 1.9.4 and Pydantic 2.14.4. The [scripted graph](../loan-user-agentic-python-service/src/review/graph.py) uses conditional edges, a two-attempt policy limit and a separate execution limit. The LangSmith tracing context disables remote tracing during local runs. The existing agent keeps its tools. [Officer coverage](WEEK2_REASSIGNMENT_PLAN.md) remains deferred.
 
 See [production readiness](PRODUCTION_READINESS.md) for possible deployment components. MCP, Redis and AWS remain outside the current implementation scope.

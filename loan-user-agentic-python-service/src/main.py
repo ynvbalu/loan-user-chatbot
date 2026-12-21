@@ -10,6 +10,7 @@ from src.api.metrics import router as metrics_router
 from src.api.routes import router
 from src.config.settings import METRICS_DB_PATH, PROMPT_VERSION, setup_logging
 from src.core.metrics_store import MetricsStore
+from src.review import create_review_graph
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -66,6 +67,7 @@ def create_app(metrics_path: Path | None = METRICS_DB_PATH) -> FastAPI:
     )
 
     app.state.metrics = MetricsStore(metrics_path) if metrics_path is not None else None
+    app.state.review_graph = create_review_graph()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],  # Allows all origins

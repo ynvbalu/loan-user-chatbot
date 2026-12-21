@@ -10,13 +10,15 @@ The [financial document search](loan-user-agentic-python-service/README.md#finan
 
 Enable [View retrieval details](loan-user-agentic-python-service/README.md#view-retrieval-details) to inspect the original ranking, model inputs, citations and timings below a document reply. Expanding a saved reply makes no new request.
 
+Week 3 starts with an [offline LangGraph demonstration](loan-user-agentic-python-service/README.md#scripted-file-review). Try a complete business file, a missing cash-flow summary or a policy lookup that times out. The graph is off by default. Chat routing and the widget are unchanged.
+
 | Question | Where to look |
 | --- | --- |
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |
 | What shipped and how was it verified? | [Implementation progress](docs/IMPLEMENTATION_PROGRESS.md) · [Original Week 1 snapshot](docs/WEEK1_IMPLEMENTATION.md) |
 | Why did we choose this approach? | [Decision log](docs/DECISION_LOG.md) · [Brainstorming and open questions](docs/BRAINSTORMING.md) |
 | How did Week 2 retrieval perform? | [Implementation plan](docs/WEEK2_IMPLEMENTATION_PLAN.md) · [Evaluation plan](docs/WEEK2_EVALUATION_PLAN.md) · [Financial comparison](docs/WEEK2_FINANCIAL_EVALUATION_REPORT.md) |
-| What comes next? | [Cohort roadmap](docs/COHORT_ROADMAP.md) · [Week 3 loan file review proposal](docs/WEEK3_IMPLEMENTATION_PLAN.md) · [30 scenarios and business pilot](docs/WEEK3_EVALUATION_PLAN.md) |
+| What comes next? | [Cohort roadmap](docs/COHORT_ROADMAP.md) · [Week 3 loan file review plan](docs/WEEK3_IMPLEMENTATION_PLAN.md) · [30 scenarios and business pilot](docs/WEEK3_EVALUATION_PLAN.md) |
 | What would block a deployment? | [Production readiness](docs/PRODUCTION_READINESS.md) |
 | How should a contributor or coding assistant work here? | [Repository instructions](AGENTS.md) |
 

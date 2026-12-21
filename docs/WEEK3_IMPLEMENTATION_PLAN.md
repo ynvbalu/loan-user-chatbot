@@ -1,8 +1,8 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.1.1 · Proposed design · 21 December 2026**
+**W3.1.2 · Scripted foundation implemented locally · 21 December 2026**
 
-Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. Only the plan is complete. The new workflow, dependencies, live calls and deployment remain pending.
+Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
 **Goal.** Help a loan processor turn a sample application into a cited review brief in one conversation. The assistant identifies missing items, waits for evidence, then resumes the same file. A person checks the findings and decides how to proceed. The system never approves or declines credit.
 
@@ -93,11 +93,20 @@ Use the existing Mistral integration for extraction and explanation where needed
 - **Failure.** Retry a transient read at most once within the remaining deadline. On repeated failure, preserve the case and show the failed step with a retry or escalation option. Missing evidence prompts a question. Never substitute a cached answer for an unverified rule or repeat a business write.
 - **Evidence.** Keep the Consumer Financial Protection Bureau and archived U.S. Department of Veterans Affairs reference modes separate from training decisions. Show reviewed policy excerpts and case evidence separately. Record stage, timing, outcome and revision without raw prompts, private reasoning, credentials or personal data.
 
+## W3.1.2 · LangGraph foundation
+
+The FastAPI application factory and the [offline demo](../loan-user-agentic-python-service/README.md#scripted-file-review) use the same default-off graph. Leave HTTP routing for W3.1.3. The [foundation tests](../loan-user-agentic-python-service/tests/test_review_graph.py) and existing regression suites cover these acceptance checks.
+
+- Keep the service's Python 3.11, LangChain Classic, Core and Pydantic pins compatible. Update the project dependencies, requirements and Poetry lock together.
+- With the switch off, start without importing the graph or needing any review configuration. With it on, compile once per app and keep each run independent.
+- Exercise a complete file, missing cash-flow summary, successful retry and repeated timeout. Stop after at most two policy attempts. Bound the graph separately and never produce a draft after a failed check.
+- Use fixed local inputs only. Verify no model, tracing service, business tool, file upload, checkpoint or network access. The demonstration tests control flow. Document verification, policy arithmetic, human decisions and durable resume come later.
+
 ## Implementation sequence
 
 Deliver one independently testable change at a time. Proposed file locations are relative to the existing services. Use the outer Python `src/` tree. Preserve the [Week 2 baseline](WEEK2_FINANCIAL_EVALUATION_REPORT.md) throughout.
 
-**Start with the foundation.** W3.1.1 captures the plan. For W3.1.2, check LangGraph against the existing LangChain Classic and Pydantic versions, keep the lockfile and requirements aligned, and exercise a scripted graph without network access. In W3.1.3 add explicit routing. In W3.1.4 implement the supervisor's allowed transitions. In W3.1.5 validate shared state and each specialist's input and output before connecting any PDF or model.
+**Start with the foundation.** W3.1.1 captures the plan. W3.1.2 exercises a bounded graph with scripted nodes. In W3.1.3 add explicit routing. In W3.1.4 implement the supervisor's allowed transitions. In W3.1.5 validate shared state and each specialist's input and output before connecting any PDF or model.
 
 | Work | Scope and likely touchpoints | Acceptance check |
 | --- | --- | --- |

@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-21 · W3.1.2 LangGraph foundation
+
+**Implemented locally.** The [FastAPI factory](../loan-user-agentic-python-service/src/main.py) and [scripted demonstration](../loan-user-agentic-python-service/README.md#scripted-file-review) share a default-off LangGraph 1.3.5 graph. The initial limit allowed four updates but missed the final completion check, producing a second outcome after a retry. The graph now allows that check and discards provisional terminal output if the limit is reached. [Eight tests](../loan-user-agentic-python-service/tests/test_review_graph.py) cover the four scenarios, concurrent runs, the execution limit, disabled startup without LangGraph, unchanged API routes and offline execution.
+
+**Verification on macOS.** Poetry validated the lock. Existing locked versions were preserved. All 584 Python tests passed in each of eight configurations combining scripted OpenAI and Mistral, retrieval details off and on, and the review graph off and on. A separate clean environment using locked dependencies passed 584 tests. All 45 Chrome scenarios passed for each provider with the graph disabled and enabled. Nine Spring tests, frontend lint, TypeScript and the production build passed. Vite warned about bundles above 500 kB.
+
+**Offline checks and limits.** Reproduced all 330 policy chunks, the expected citations for five prompt versions, four financial previews and the exact 60-row financial CSV. Windows and live providers were not exercised. The four examples use scripted inputs and responses. The 30 end-to-end cases, PDF processing, durable resume and human decisions remain planned. W3.1.3 proposes explicit review routing.
+
 ## 2026-12-21 · W3.1.1 loan file review plan
 
 **Documentation only.** Confirmed that [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) and the starting `main` both point to `859b34e`. Added the [business and implementation plan](WEEK3_IMPLEMENTATION_PLAN.md) and [evaluation plan](WEEK3_EVALUATION_PLAN.md). Updated the project guide, vision, roadmap, open questions and decision log. W3.1.2 is the next proposed code change.

@@ -1,5 +1,33 @@
 # Loan chatbot service
 
+## Scripted file review
+
+W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.
+
+On macOS, run all four scenarios or name one. The switch applies to that command only.
+
+```zsh
+REVIEW_GRAPH_ENABLED=true .venv/bin/python -B -m src.review
+REVIEW_GRAPH_ENABLED=true .venv/bin/python -B -m src.review outage
+```
+
+In Windows PowerShell, use a child process to keep the switch local to the demo.
+
+```powershell
+cmd.exe /c "set REVIEW_GRAPH_ENABLED=true&& .venv\Scripts\python.exe -B -m src.review"
+```
+
+| Scenario | What the graph does |
+| --- | --- |
+| `complete` | Counts four sample documents, checks the scripted policy and reaches the draft step. |
+| `missing` | Finds three items and requests the cash-flow summary and its receipt date. Stops before policy lookup. |
+| `retry` | Times out once, succeeds on the second lookup and reaches the draft step. |
+| `outage` | Times out twice and stops for manual review. Produces no draft. |
+
+Each line comes from a node update. The document list and policy responses are scripted. A draft step only signals readiness for human review. There is no actual policy search, saved case, model call, loan decision or transfer.
+
+FastAPI reads `REVIEW_GRAPH_ENABLED` when it creates the app. Only `true` enables the graph. The default leaves `app.state.review_graph` empty and skips importing LangGraph. Enabling it compiles one graph per app, with fresh state per run. Neither mode adds an HTTP endpoint or a chat command. See the [implementation sequence](../docs/WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence) and [offline tests](tests/test_review_graph.py).
+
 ## Financial comparison
 
 See the [Week 2 report](../docs/WEEK2_FINANCIAL_EVALUATION_REPORT.md) and [60 scored rows](../docs/WEEK2_FINANCIAL_RESULTS.csv). Run from this service directory with the service virtual environment active. The preview needs the reviewed financial snapshot, saved chunks and cached o200k_base tokenizer. It uses no network or credentials.
