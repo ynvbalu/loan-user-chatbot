@@ -1,6 +1,12 @@
 # Decision log
 
-Status as of 2026-12-20. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-21. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D60 · Add a separate review workflow to the existing chatbot
+
+**Proposed · 2026-12-21.** A processor needs to resume a partially documented file and explain a changing deadline. Use an opt-in LangGraph supervisor and three specialists in the existing FastAPI service. Preserve Week 1 business tools and Week 2 search. Keep rule calculations in Python, require a human to accept the brief and exclude business writes. A separate app duplicates the widget. A simple checklist costs less but leaves staff to reconstruct the case after a correction.
+
+The [plan](WEEK3_IMPLEMENTATION_PLAN.md) adds checkpoint retention, dependency and failure-recovery work. Compare staff time and error rates in the [pilot](WEEK3_EVALUATION_PLAN.md#business-pilot) before expanding. [D33](#d33--plan-a-read-only-coverage-recommendation) remains a distinct follow-up. This planning decision authorizes no implementation or deployment.
 
 ## D59 · Show the issuing agency with the document
 

@@ -1,5 +1,11 @@
 # Implementation progress
 
+## 2026-12-21 · W3.1.1 loan file review plan
+
+**Documentation only.** Confirmed that [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) and the starting `main` both point to `859b34e`. Added the [business and implementation plan](WEEK3_IMPLEMENTATION_PLAN.md) and [evaluation plan](WEEK3_EVALUATION_PLAN.md). Updated the project guide, vision, roadmap, open questions and decision log. W3.1.2 is the next proposed code change.
+
+**Checks on macOS.** Ran `git diff --check` and a local Markdown and Python check for new links, anchors, table structure, 30 unique scenario IDs, four review dates and the illustrative capacity calculation. Checked the examples against the training PDFs. The scenarios are specifications. No application tests, Windows checks, provider calls, pilot, release or deployment were performed. Retention limits and independent pilot labels remain open.
+
 ## 2026-12-20 · PR #61 review and financial agency names
 
 **Chat source.** The [financial picker](../loan-user-agentic-python-service/README.md#financial-document-chat) now spells out Consumer Financial Protection Bureau (CFPB) and U.S. Department of Veterans Affairs (VA). Chrome exposed the options without their groups in the collapsed picker. Each choice now has a full accessible name. The full agency also appears below the selection and in each verified reply and retrieval panel. Reloading rebuilds the heading from the original source and edition.

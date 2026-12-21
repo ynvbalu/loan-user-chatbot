@@ -40,7 +40,13 @@ flowchart LR
 4. [Spring Boot](../loan-user-backend-service/src/main/java/com/loan/service/impl/LoanServiceImpl.java) owns the transaction. The chat path requests a fresh out-of-office check inside the transaction. Losing a reply can leave the outcome uncertain. Use [the original request ID](../README.md#recovering-a-lost-chat-reply) for recovery.
 5. The widget displays text. API clients can also inspect a [structured result](../README.md#structured-chat-responses). The metrics page shows usage, cost coverage and latency across requests.
 
-## What to demonstrate next
+## Proposed Week 3 business outcome
+
+A processor reviewing a business loan needs a clear answer to two questions. What is missing, and when does the review clock start? In the [proposed file review](WEEK3_IMPLEMENTATION_PLAN.md#worked-example), the same chatbot asks for a missing cash-flow summary, resumes when it arrives and explains how a documented hold changes the due date. A reviewer checks the cited brief and can correct it or escalate. No credit decision or loan transfer follows from accepting that brief.
+
+The [business pilot](WEEK3_EVALUATION_PLAN.md#business-pilot) will compare staff time, missed exceptions and rework against manual review. Any expected capacity gain is a hypothesis until measured.
+
+## Week 2 demonstration
 
 Ask the same question before and after a policy revision. A successful Week 2 demo identifies the applicable version, shows the supporting passage and declines to invent an answer when that passage is absent. A separate explicit business command must still pass the existing checks.
 
