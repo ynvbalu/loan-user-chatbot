@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**2026-12-21 · W3.1.1 documented.** The [Week 3 plan](WEEK3_IMPLEMENTATION_PLAN.md) follows a synthetic business application from missing evidence to a human-reviewed brief in the existing chatbot. The [30 proposed scenarios](WEEK3_EVALUATION_PLAN.md) cover success, clarification, exceptions, resume and failure. No Week 3 runtime changes have shipped.
+
 **PR #61 verified on macOS.** The [financial picker](../loan-user-agentic-python-service/README.md#financial-document-chat) identifies each agency on narrow screens and restored replies. The [review](IMPLEMENTATION_PROGRESS.md#2026-12-20--pr-61-review-and-financial-agency-names) covered incomplete notes, qualified roles, matching example values and altered PDF cells.
 
 **W2.10.5.4 verified locally on macOS.** The [live table checks](WEEK2_EVALUATION_PLAN.md#2026-12-19-policy-tables) covered all three workload roles, the separate over-limit rule and both public sources. The [source panel](../loan-user-agentic-python-service/README.md#preserve-policy-tables) shows the verified maximum and the original excerpt. Repeated headers, split rows and marked exceptions have offline regression coverage. Windows verification remains open.
@@ -40,19 +42,24 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 ## Six-week direction
 
-**Planning snapshot · 2026-12-16.** Continue in the same repository. Preserve weekly milestones through reviewed releases. Use the [project vision](PROJECT_VISION.md) for the end-to-end scenario and the [decision log](DECISION_LOG.md) for alternatives and approval status.
+**Planning snapshot · 2026-12-21.** Continue in the same repository. Preserve weekly milestones through reviewed tags. Use the [project vision](PROJECT_VISION.md) for the end-to-end scenario and the [decision log](DECISION_LOG.md) for alternatives and approval status.
 
 | Milestone | Focus | Evidence to retain |
 | --- | --- | --- |
 | Week 1 · Released | Agent tools, user context, approvals, reliability and measurement | [Merged baseline and test history](IMPLEMENTATION_PROGRESS.md). [Week 1 release v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) at `20104c8`. |
-| Week 2 · W2.10.5.1C financial validation follow-up | Trace policy answers from search to citation | [Implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md#implementation-sequence), [comparison plan](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison), ranked evidence and demo |
-| Weeks 3–4 · Open | Adapt the working application to new course material as it arrives | Reviewed scope, examples, tests and a release record for each week |
+| Week 2 · Tagged | Trace policy answers from search to citation | [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`, [financial comparison](WEEK2_FINANCIAL_EVALUATION_REPORT.md) and [implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md#implementation-sequence) |
+| Week 3 · Planned | Coordinate document intake, policy checks and exception review | [Implementation sequence](WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence), cited draft, human corrections and [workflow scorecard](WEEK3_EVALUATION_PLAN.md) |
+| Week 4 · Open | Evaluate reliability and operational performance | Review targets, traces and regression evidence after the Week 3 pilot |
 | Week 5 · Tentative | Revisit staging alongside the cohort work | Reproducible build, persistent test data, access controls and recovery rehearsal |
 | Week 6 · Tentative | Demonstrate the integrated product and review release risks | [Production evidence](PRODUCTION_READINESS.md). Defer deployment if critical checks remain unresolved. |
 
 ### Where to resume
 
-**Mac verification.** Check the restore instructions against the merged financial previews. Run the shared browser scenarios with Mac tools and native keyboard selection, preserving the Windows path and assertions.
+**W3.1.2 · Next proposed change.** Check LangGraph compatibility with the existing Python dependencies. Demonstrate a disabled-by-default graph using scripted nodes, bounded execution and no provider calls. Verify normal startup, existing chat contracts, policy routing and transfer confirmations before adding uploads. See [D60](DECISION_LOG.md#d60--add-a-separate-review-workflow-to-the-existing-chatbot).
+
+### Week 2 history and follow-ups
+
+**Mac verification.** Both scripted providers passed the shared browser scenarios with native keyboard selection on macOS. See [verification history](IMPLEMENTATION_PROGRESS.md). Windows verification remains open.
 
 **W2.10.6 · Historical benchmark.** Preserve the December 15 scripts as reference material. Keep the original sample separate from the planned 30-case evaluation. Verify the archive cannot start an experiment or write local reports in the tracked directory.
 
@@ -76,9 +83,9 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 4. [W2.10.5.2](WEEK2_IMPLEMENTATION_PLAN.md#w21052-view-retrieval-details) — Verified locally. Expand a reply to see ranking changes, selected, sent and cited passages, and timings without a second request.
 5. [W2.10.5.3](WEEK2_IMPLEMENTATION_PLAN.md#w21053-validate-evidence-and-clarify-ambiguity) — Verified locally. Check the applicable rule and its conditions, ask one focused question for missing details and withhold unsupported claims. Policy advice creates no proposal or write.
 6. [W2.10.5.4](WEEK2_IMPLEMENTATION_PLAN.md#w21054-preserve-policy-tables) — Verified locally. Preserve PDF and Markdown workload limits with their units, role, applicable exceptions and source location.
-7. [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) — Plan an opt-in LangGraph comparison of eligible coverage officers. Verify role data, projected workloads, exclusions and citations without proposing or executing a transfer.
-8. [W2.10.6](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) — Evaluate four modes on 30 cases against the [scorecard](WEEK2_EVALUATION_PLAN.md#scorecard). Report refresh, financial source and recommendation results separately.
-9. [W2.11](WEEK2_IMPLEMENTATION_PLAN.md#submission-package) — Prepare documentation, synthetic screenshots, demo and a reviewed release candidate.
+7. [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) — Deferred to [W3.8](WEEK3_IMPLEMENTATION_PLAN.md#follow-up-work). Verify officer roles and workload limits before comparing candidates.
+8. [W2.10.6](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) — The [30-case search scorecard](WEEK2_EVALUATION_PLAN.md#scorecard) measures retrieval. Keep it separate from the 60 financial runs and the 30 proposed Week 3 workflows.
+9. [W2.11](WEEK2_IMPLEMENTATION_PLAN.md#submission-package) — Use the reviewed Week 2 tag above for the code snapshot. Track submission separately.
 
 ### Earlier search milestones
 

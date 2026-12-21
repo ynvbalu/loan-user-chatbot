@@ -15,7 +15,8 @@ Enable [View retrieval details](loan-user-agentic-python-service/README.md#view-
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |
 | What shipped and how was it verified? | [Implementation progress](docs/IMPLEMENTATION_PROGRESS.md) · [Original Week 1 snapshot](docs/WEEK1_IMPLEMENTATION.md) |
 | Why did we choose this approach? | [Decision log](docs/DECISION_LOG.md) · [Brainstorming and open questions](docs/BRAINSTORMING.md) |
-| What comes next? | [Cohort roadmap](docs/COHORT_ROADMAP.md) · [Week 2 implementation plan](docs/WEEK2_IMPLEMENTATION_PLAN.md) · [Evaluation plan](docs/WEEK2_EVALUATION_PLAN.md) |
+| How did Week 2 retrieval perform? | [Implementation plan](docs/WEEK2_IMPLEMENTATION_PLAN.md) · [Evaluation plan](docs/WEEK2_EVALUATION_PLAN.md) · [Financial comparison](docs/WEEK2_FINANCIAL_EVALUATION_REPORT.md) |
+| What comes next? | [Cohort roadmap](docs/COHORT_ROADMAP.md) · [Week 3 loan file review proposal](docs/WEEK3_IMPLEMENTATION_PLAN.md) · [30 scenarios and business pilot](docs/WEEK3_EVALUATION_PLAN.md) |
 | What would block a deployment? | [Production readiness](docs/PRODUCTION_READINESS.md) |
 | How should a contributor or coding assistant work here? | [Repository instructions](AGENTS.md) |
 

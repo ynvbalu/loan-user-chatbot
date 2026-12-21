@@ -1,5 +1,14 @@
 # Brainstorming and open questions
 
+## 2026-12-21 · Which file review should we build first?
+
+Start with the [missing cash-flow summary](WEEK3_IMPLEMENTATION_PLAN.md#worked-example). It exercises evidence, a pause and a revised deadline using the existing training policies. A checklist alone would be simpler, so compare it with the proposed workflow on time, corrections and missed exceptions. A separate application would duplicate the current evidence and chat controls. [Officer coverage](WEEK2_REASSIGNMENT_PLAN.md) still lacks verified role data.
+
+- What file and page limits, checkpoint lifetime and deletion rules should the local exercise use?
+- Which reviewed policy editions and dated synthetic examples will serve as independent checks? Who adjudicates ambiguous cases?
+- What reduction in active review time would justify the extra calls and review effort? Which errors must stop the pilot?
+- Can a smaller deterministic check replace a model call without sacrificing useful explanations? Measure before adding long-term memory, caching or remote agents.
+
 ## 2026-12-20 · Where should the full agency name appear?
 
 The two CFPB choices need distinct document titles even on a narrow screen. A native dropdown can hide group names from accessibility tools when closed. Keep the short titles, name the agency on each accessible option and below the selection, and derive each saved reply's attribution from its own verified source.
