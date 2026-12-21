@@ -4,9 +4,10 @@
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.
 
-On macOS, run all four scenarios or name one. The switch applies to that command only.
+On macOS, preview the options, run all four scenarios or name one. Help works with the graph disabled. A disabled run or an unknown scenario exits with status 2. The switch applies to that command only.
 
 ```zsh
+.venv/bin/python -B -m src.review --help
 REVIEW_GRAPH_ENABLED=true .venv/bin/python -B -m src.review
 REVIEW_GRAPH_ENABLED=true .venv/bin/python -B -m src.review outage
 ```
@@ -24,7 +25,7 @@ cmd.exe /c "set REVIEW_GRAPH_ENABLED=true&& .venv\Scripts\python.exe -B -m src.r
 | `retry` | Times out once, succeeds on the second lookup and reaches the draft step. |
 | `outage` | Times out twice and stops for manual review. Produces no draft. |
 
-Each line comes from a node update. The document list and policy responses are scripted. A draft step only signals readiness for human review. There is no actual policy search, saved case, model call, loan decision or transfer.
+Each line comes from a node update. The document list and policy responses are scripted. A draft step only signals readiness for human review. There is no actual policy search, saved case, model call, loan decision or transfer. Each run isolates its node events from the caller's LangChain callbacks and disables LangSmith tracing.
 
 FastAPI reads `REVIEW_GRAPH_ENABLED` when it creates the app. Only `true` enables the graph. The default leaves `app.state.review_graph` empty and skips importing LangGraph. Enabling it compiles one graph per app, with fresh state per run. Neither mode adds an HTTP endpoint or a chat command. See the [implementation sequence](../docs/WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence) and [offline tests](tests/test_review_graph.py).
 

@@ -1,5 +1,6 @@
 """Exercise the review control flow with fixed examples and no external tools."""
 
+from contextvars import Context
 from typing import TypedDict
 
 from langgraph.errors import GraphRecursionError
@@ -7,18 +8,12 @@ from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 from pydantic import BaseModel
 
+from .fixtures import REQUIRED, SCENARIOS
+
 
 # LangGraph needs one more tick to detect END after the fourth node update.
 RECURSION_LIMIT = 5
 TERMINALS = ("needs_evidence", "draft", "manual_review")
-REQUIRED = ("application form", "income summary", "business profile", "cash-flow summary")
-# Each fixture supplies the available documents and the number of scripted timeouts.
-SCENARIOS = {
-    "complete": (REQUIRED, 0),
-    "missing": (REQUIRED[:-1], 0),
-    "retry": (REQUIRED, 1),
-    "outage": (REQUIRED, 2),
-}
 
 
 class Step(BaseModel, frozen=True):
@@ -85,6 +80,11 @@ class ReviewGraph:
             raise ValueError("Choose a known review scenario.")
         documents, timeouts = SCENARIOS[scenario]
         initial = _State(documents=documents, timeouts=timeouts, attempts=0)
+        # LangChain propagates callbacks and metadata through context variables
+        # independently of LangSmith tracing. Keep the entire stream local.
+        return Context().run(self._execute, initial)
+
+    def _execute(self, initial: _State) -> tuple[Step, ...]:
         steps = []
         # Derive the demonstration from actual node updates. Keep it offline
         # even on a developer machine with environment-based tracing enabled.

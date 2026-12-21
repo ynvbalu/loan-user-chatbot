@@ -1,5 +1,11 @@
 # Implementation progress
 
+## 2026-12-21 · PR #63 review
+
+**Isolation and command behavior.** A parent LangChain callback received the scripted graph's intermediate steps despite disabled tracing. Each run now starts in its own Python context. A 100-run concurrent check preserved all four outputs and kept node events with the graph. The command now shows help without importing LangGraph and returns exit status 2 for disabled runs or unknown scenarios. Three new [regression tests](../loan-user-agentic-python-service/tests/test_review_graph.py) reproduced both issues before the fixes.
+
+**Verification on macOS.** All 587 tests passed in each of the eight scripted Python configurations and in the separate environment matching the lockfile. All 45 Chrome scenarios passed for both providers with the graph off and on. Poetry verified the lock and built a wheel containing the review modules. Spring, frontend lint, TypeScript, production build and the offline regression checks below passed again. The existing Vite bundle warning remains. Windows and live provider checks remain unverified.
+
 ## 2026-12-21 · W3.1.2 LangGraph foundation
 
 **Implemented locally.** The [FastAPI factory](../loan-user-agentic-python-service/src/main.py) and [scripted demonstration](../loan-user-agentic-python-service/README.md#scripted-file-review) share a default-off LangGraph 1.3.5 graph. The initial limit allowed four updates but missed the final completion check, producing a second outcome after a retry. The graph now allows that check and discards provisional terminal output if the limit is reached. [Eight tests](../loan-user-agentic-python-service/tests/test_review_graph.py) cover the four scenarios, concurrent runs, the execution limit, disabled startup without LangGraph, unchanged API routes and offline execution.

@@ -101,6 +101,7 @@ The FastAPI application factory and the [offline demo](../loan-user-agentic-pyth
 - With the switch off, start without importing the graph or needing any review configuration. With it on, compile once per app and keep each run independent.
 - Exercise a complete file, missing cash-flow summary, successful retry and repeated timeout. Stop after at most two policy attempts. Bound the graph separately and never produce a draft after a failed check.
 - Use fixed local inputs only. Verify no model, tracing service, business tool, file upload, checkpoint or network access. The demonstration tests control flow. Document verification, policy arithmetic, human decisions and durable resume come later.
+- Run the graph inside another LangChain call and verify that the caller's callbacks receive only their own events. Make command help available with the switch off. Disabled runs and invalid arguments must exit with an error and no scenario output.
 
 ## Implementation sequence
 

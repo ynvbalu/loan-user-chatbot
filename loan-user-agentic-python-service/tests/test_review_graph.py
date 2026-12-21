@@ -5,10 +5,14 @@ import subprocess
 import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.runnables import RunnableLambda
+from langsmith import tracing_context
 
 from src.review import create_review_graph
 
@@ -53,6 +57,54 @@ class ReviewGraphTests(unittest.TestCase):
             results = list(pool.map(self.graph.run, names))
         self.assertEqual([steps[-1].node for steps in results],
                          ["draft", "needs_evidence", "draft", "manual_review"] * 4)
+
+    def test_parent_callbacks_cannot_observe_review_steps(self):
+        events = []
+
+        class Observer(BaseCallbackHandler):
+            def on_chain_start(self, serialized, inputs, **kwargs):
+                events.append(kwargs["name"])
+
+            def on_chain_end(self, outputs, **kwargs):
+                events.append("end")
+
+        def parent(scenario):
+            # The caller only returns a status, never the intermediate evidence.
+            return self.graph.run(scenario)[-1].node
+
+        with tracing_context(enabled=False):
+            result = RunnableLambda(parent, name="caller").invoke("retry", {"callbacks": [Observer()]})
+        self.assertEqual(result, "draft")
+        self.assertEqual(events, ["caller", "end"])
+
+    def test_cli_help_works_without_enabling_or_importing_langgraph(self):
+        output = run_python("""
+import sys
+sys.modules["langgraph"] = None
+sys.argv = ["src.review", "--help"]
+from src.review.__main__ import main
+main()
+""")
+        self.assertIn("python -m src.review", output)
+        self.assertIn("outage", output)
+        self.assertIn("REVIEW_GRAPH_ENABLED", output)
+
+    def test_disabled_cli_and_bad_choices_report_failure(self):
+        from src.review.__main__ import main
+
+        for flag, scenario, reason in (("false", "missing", "REVIEW_GRAPH_ENABLED"),
+                                       ("false", "typo", "invalid choice"),
+                                       ("true", "typo", "invalid choice")):
+            with (self.subTest(flag=flag, scenario=scenario),
+                  patch.dict(os.environ, REVIEW_GRAPH_ENABLED=flag),
+                  patch.object(sys, "argv", ["src.review", scenario]),
+                  patch.object(sys, "stdout", StringIO()) as stdout,
+                  patch.object(sys, "stderr", StringIO()) as stderr):
+                with self.assertRaises(SystemExit) as stopped:
+                    main()
+                self.assertEqual(stopped.exception.code, 2)
+                self.assertIn(reason, stderr.getvalue())
+                self.assertEqual(stdout.getvalue(), "")
 
     def test_disabled_startup_without_langgraph(self):
         run_python("""

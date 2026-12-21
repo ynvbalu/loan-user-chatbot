@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**W3.1.2 · PR #63 review.** Check that parent LangChain callbacks cannot observe the offline graph. Verify command help and exit codes without activating the graph or importing LangGraph.
+
 **2026-12-21 · W3.1.2 implemented locally.** The [scripted graph](../loan-user-agentic-python-service/README.md#scripted-file-review) demonstrates missing evidence, a successful check, one retry and manual review. The [30 proposed scenarios](WEEK3_EVALUATION_PLAN.md) still require the full workflow.
 
 **PR #61 verified on macOS.** The [financial picker](../loan-user-agentic-python-service/README.md#financial-document-chat) identifies each agency on narrow screens and restored replies. The [review](IMPLEMENTATION_PROGRESS.md#2026-12-20--pr-61-review-and-financial-agency-names) covered incomplete notes, qualified roles, matching example values and altered PDF cells.
