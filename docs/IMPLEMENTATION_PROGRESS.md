@@ -4,7 +4,11 @@
 
 **Documentation only.** Confirmed that [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) and the starting `main` both point to `859b34e`. Added the [business and implementation plan](WEEK3_IMPLEMENTATION_PLAN.md) and [evaluation plan](WEEK3_EVALUATION_PLAN.md). Updated the project guide, vision, roadmap, open questions and decision log. W3.1.2 is the next proposed code change.
 
-**Checks on macOS.** Ran `git diff --check` and a local Markdown and Python check for new links, anchors, table structure, 30 unique scenario IDs, four review dates and the illustrative capacity calculation. Checked the examples against the training PDFs. The scenarios are specifications. No application tests, Windows checks, provider calls, pilot, release or deployment were performed. Retention limits and independent pilot labels remain open.
+**PR #62 review.** Clarified which policy edition governs the review clock, how holds affect it and when missing flag evidence prevents a referral. The plan now covers revoking saved access after a restart, clearing pending transfers before file processing and rejecting conflicting retries. Require one full passing run of the 30 proposed cases on the same commit.
+
+**Checks on macOS.** Verified the Markdown links, anchors, tables, 30 unique case IDs, four review dates and capacity calculation. Checked the examples against the training PDFs. Initial runs missed the tokenizer and Maven caches. With the project caches, all 576 Python tests passed in each of four configurations using scripted Mistral and OpenAI with retrieval details off and on. Each provider passed 45 Chrome scenarios. All nine Spring tests, frontend lint, TypeScript and the production build passed. Vite warned about bundles above 500 kB.
+
+**Offline regression.** Reproduced 330 saved chunks, checked the two LOAD-010 citations across five answer prompts and ran four financial previews. Replay matched the published 60-row CSV byte for byte. These results cover the existing application. The Week 3 scenarios remain specifications. No live provider calls, Windows checks, pilot, release or deployment were performed. Retention limits and independent pilot labels remain open.
 
 ## 2026-12-20 · PR #61 review and financial agency names
 

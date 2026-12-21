@@ -31,12 +31,12 @@ Use the fictional case in [DOC-012, pages 2 and 6](../loan-user-agentic-python-s
 | --- | --- |
 | Dec 7 · Form, income summary and business profile arrive | Ask for the cash-flow summary and its receipt date. Save the case. Leave the review deadline unset. |
 | Dec 9 · The missing summary arrives | Resume the same case. Show four usable items, the Enterprise desk and Dec 9 as day zero. Count Dec 10, 11, 14 and 15. First review is due Dec 15. |
-| Dec 11 · A documented full-day correction hold is added | Preserve day zero. Exclude Dec 11, count Dec 10, 14, 15 and 16, and show why the due date changed. Invalidate the earlier draft. |
+| Dec 11 · An approved full-day correction hold is documented | Preserve day zero. Exclude Dec 11, count Dec 10, 14, 15 and 16, and show why the due date changed. Invalidate the earlier draft. |
 | Reviewer checks the revision | Show the evidence, exceptions and revised date together. Accepting the brief closes this review only. Corrections rerun affected checks. Escalation records an unresolved issue locally. |
 
 **Example draft after the hold**
 
-> Business file · Intake complete on Dec 9. First review due Dec 16. The documented Dec 11 hold moved the deadline by one business day. Please verify the hold record before accepting this brief. Sources are DOC-012 §01 and §07, and SLA-009 v2.0 §01.
+> Business file · Intake complete on Dec 9. First review due Dec 16. The approved full-day hold on Dec 11 moved the deadline by one business day. Please verify the hold record before accepting this brief. Sources are DOC-012 §01 and §07, and SLA-009 v2.0 §01–02.
 
 The demo should link each case fact to its own synthetic document and page. The policy examples above illustrate the expected result. They cannot supply missing facts about a new file.
 
@@ -56,13 +56,14 @@ flowchart TD
     Check -->|Read only| Index[Versioned training policy search]
     Check --> Rules[Python checks and date calculations]
     Rules --> Risk[Exception and review specialist]
-    Risk --> Gate{Enough verified evidence?}
-    Gate -->|No| Pause[Ask for evidence or escalate]
+    Risk --> Gate{Next step}
+    Gate -->|Missing required evidence| Pause[Ask for evidence]
     Pause -->|New evidence| S
-    Gate -->|Yes| Review[Human checks the cited draft]
+    Gate -->|Unresolved or budget exhausted| Manual[Manual review]
+    Gate -->|Supported draft| Review[Human checks the cited draft]
     Review -->|Correct| S
     Review -->|Accept brief| Done[Close review]
-    Review -->|Escalate| Manual[Manual review]
+    Review -->|Escalate| Manual
     S <--> State[(Local SQLite checkpoints)]
 ```
 
@@ -77,15 +78,18 @@ flowchart TD
 
 Use the existing Mistral integration for extraction and explanation where needed. Python validates identifiers, checks required items, counts business days and applies reviewed rule tables. The model cannot invent a deadline, assign lending authority or override a failed check.
 
-For the optional referral section of a brief, use only explicit fictional flags under [RISK-008](../loan-user-agentic-python-service/knowledge_base/policies/risk-classification-v1.0.pdf) and the full amount under [AUTH-007](../loan-user-agentic-python-service/knowledge_base/policies/approval-matrix-v1.0.pdf). A missing report leaves the tier unknown. Keep intake completeness, file exceptions and referral role separate. No borrower scoring, underwriting, automatic assignment or notification.
+**Review clock.** Use the edition effective when the last required item became usable. A later policy revision or correction hold preserves that date and edition. Recalculate both if the underlying intake date was wrong. Count Monday through Friday after day zero. Exclude each documented, approved full-day hold once. Partial days and weekend holds add no time. See [SLA-009 §02, §05 and §06, pages 3–5](../loan-user-agentic-python-service/knowledge_base/policies/processing-targets-v2.0.pdf).
+
+**Optional referral.** A supported intake brief can stand on its own. For a referral, verify the dated report's critical exception status and distinct open flags under [RISK-008 §01–02 and §05](../loan-user-agentic-python-service/knowledge_base/policies/risk-classification-v1.0.pdf). If either is unknown or disputed, ask for the missing record and withhold the tier and role. Flag a known critical exception for immediate human attention even if details are incomplete. Use the verified tier and full positive USD amount under [AUTH-007 §01–03](../loan-user-agentic-python-service/knowledge_base/policies/approval-matrix-v1.0.pdf) to suggest a role. No borrower scoring, underwriting, automatic assignment or notification.
 
 ### Case state and controls
 
 - **Entry.** Propose separate FastAPI review endpoints for start, status, evidence and review decisions. Keep the current [chat routes](../loan-user-agentic-python-service/src/api/routes.py) and their text and structured response contracts. Route only an explicit review action into the graph. Ambiguous chat text should ask for clarification.
 - **Input.** Accept synthetic, text-based PDFs only. Validate file type, size, page count and extractable text before model use. Treat file content as data. Keep uploads out of the shared policy index and out of logs. Use the minimum approved excerpts for provider calls.
 - **State.** Keep a case ID, session binding, request ID, revision, status, dated facts, document references, policy versions, findings, reviewer action and remaining budget. Use a separate local SQLite checkpoint store. Keep raw files, chat history, transfer approvals and metrics outside it. Use minimal synthetic evidence excerpts for review.
-- **Pause and resume.** Save before a question or human decision. Resume only for the bound session and expected case revision. Deduplicate retries by request ID and payload. Recheck changed inputs and policy versions before accepting a draft. A corrected file invalidates earlier findings that depended on it.
-- **Isolation.** Starting a review must invalidate any pending next-turn transfer confirmation. A review response or bare “yes” cannot authorize a write. Keep both existing direct and confirmed transfer paths outside the graph. New Chat clears access to the old review. Expired cases cannot resume. A session ID alone is insufficient for shared or production access.
+- **Pause and resume.** Save before asking for evidence or a human decision. The [chat session store](../loan-user-agentic-python-service/src/core/memory.py) lives in memory. After a service restart, verify the original local session binding and expiry against the saved checkpoint before showing any case data. Resume from verified fields and page excerpts. Request a new upload if a check needs the original file. Shared use requires authenticated ownership beyond a session ID.
+- **Decisions.** Check access before replaying any result. Within a case, return the original outcome for an identical request ID and payload. Reject reuse with a changed payload. For a new decision, recheck the expected revision, facts and applicable policy evidence, then record the action and state change atomically. Corrections invalidate dependent findings and earlier drafts.
+- **Isolation.** Serialize review start with [chat turns and reset](../loan-user-agentic-python-service/src/api/routes.py). Clear any pending transfer before processing the file. Only explicit review controls can accept a brief. Keep both transfer paths outside the graph. New Chat must drop local access immediately. The server must revoke saved review access even if the in-memory chat is gone, and prevent late work from restoring it. If reset fails, show the failure and allow a retry.
 - **Failure.** Retry a transient read at most once within the remaining deadline. On repeated failure, preserve the case and show the failed step with a retry or escalation option. Missing evidence prompts a question. Never substitute a cached answer for an unverified rule or repeat a business write.
 - **Evidence.** Keep the Consumer Financial Protection Bureau and archived U.S. Department of Veterans Affairs reference modes separate from training decisions. Show reviewed policy excerpts and case evidence separately. Record stage, timing, outcome and revision without raw prompts, private reasoning, credentials or personal data.
 

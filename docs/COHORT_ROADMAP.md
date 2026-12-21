@@ -57,9 +57,9 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 **W3.1.2 · Next proposed change.** Check LangGraph compatibility with the existing Python dependencies. Demonstrate a disabled-by-default graph using scripted nodes, bounded execution and no provider calls. Verify normal startup, existing chat contracts, policy routing and transfer confirmations before adding uploads. See [D60](DECISION_LOG.md#d60--add-a-separate-review-workflow-to-the-existing-chatbot).
 
-### Week 2 follow-ups
+### Week 2 history and follow-ups
 
-**Mac verification.** Check the restore instructions against the merged financial previews. Run the shared browser scenarios with Mac tools and native keyboard selection, preserving the Windows path and assertions.
+**Mac verification.** Both scripted providers passed the shared browser scenarios with native keyboard selection on macOS. See [verification history](IMPLEMENTATION_PROGRESS.md). Windows verification remains open.
 
 **W2.10.6 · Historical benchmark.** Preserve the December 15 scripts as reference material. Keep the original sample separate from the planned 30-case evaluation. Verify the archive cannot start an experiment or write local reports in the tracked directory.
 
@@ -83,9 +83,9 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 4. [W2.10.5.2](WEEK2_IMPLEMENTATION_PLAN.md#w21052-view-retrieval-details) — Verified locally. Expand a reply to see ranking changes, selected, sent and cited passages, and timings without a second request.
 5. [W2.10.5.3](WEEK2_IMPLEMENTATION_PLAN.md#w21053-validate-evidence-and-clarify-ambiguity) — Verified locally. Check the applicable rule and its conditions, ask one focused question for missing details and withhold unsupported claims. Policy advice creates no proposal or write.
 6. [W2.10.5.4](WEEK2_IMPLEMENTATION_PLAN.md#w21054-preserve-policy-tables) — Verified locally. Preserve PDF and Markdown workload limits with their units, role, applicable exceptions and source location.
-7. [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) — Plan an opt-in LangGraph comparison of eligible coverage officers. Verify role data, projected workloads, exclusions and citations without proposing or executing a transfer.
-8. [W2.10.6](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) — Evaluate four modes on 30 cases against the [scorecard](WEEK2_EVALUATION_PLAN.md#scorecard). Report refresh, financial source and recommendation results separately.
-9. [W2.11](WEEK2_IMPLEMENTATION_PLAN.md#submission-package) — Prepare documentation, synthetic screenshots, demo and a reviewed release candidate.
+7. [W2.10.5.5](WEEK2_REASSIGNMENT_PLAN.md) — Deferred to [W3.8](WEEK3_IMPLEMENTATION_PLAN.md#follow-up-work). Verify officer roles and workload limits before comparing candidates.
+8. [W2.10.6](WEEK2_EVALUATION_PLAN.md#w2106-search-strategy-comparison) — The [30-case search scorecard](WEEK2_EVALUATION_PLAN.md#scorecard) measures retrieval. Keep it separate from the 60 financial runs and the 30 proposed Week 3 workflows.
+9. [W2.11](WEEK2_IMPLEMENTATION_PLAN.md#submission-package) — Use the reviewed Week 2 tag above for the code snapshot. Track submission separately.
 
 ### Earlier search milestones
 

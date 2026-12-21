@@ -2,7 +2,7 @@
 
 A loan operations employee covering for an absent colleague needs three things. Who is out today? Which loans need coverage? What can I do about them? This project uses that workflow to learn how an AI agent can look up current facts, explain a rule and carry out a permitted action.
 
-The six-week goal is a single application that can demonstrate those steps end to end. The current application runs on Windows with synthetic users and loans. It has no underwriting or money movement capability. Keep real customer data out of the demo.
+The six-week goal is a single application that can demonstrate those steps end to end. The current application runs locally on Windows and macOS with synthetic users and loans. It has no underwriting or money movement capability. Keep real customer data out of the demo.
 
 ## Follow one conversation
 
@@ -12,10 +12,10 @@ The six-week goal is a single application that can demonstrate those steps end t
 | How many loans does he have? | Resolve the reference and read the current count. A fresh sample database gives Alex two loans. | Week 1 |
 | Transfer his loans to Linda. | Show the resolved source and destination. Wait for the next reply in this session. | Week 1 |
 | Yes | Consume the proposal once. Check current eligibility and request the transfer through Spring. | Week 1 |
-| What rule applies when a loan owner is away? | Find the applicable policy and cite the document version and section. Explain when evidence is missing. | Week 2 proposal |
-| Given that rule, could Alex's loans go to Linda? | Combine policy evidence and fresh read-only facts. Explain any missing conditions. Leave ownership unchanged. | Week 2 proposal |
-| How does the historical VA absence procedure differ from our training policy? | Cite each source and edition separately. Keep reference material outside operational decisions. | [Week 2 planned](WEEK2_KNOWLEDGE_BASE_PLAN.md#w21051c-financial-document-integration) |
-| Alex is away. Who could take all his loans? | Compare available officers against verified workload limits, explain gaps and cite the rules. Make no transfer proposal. | [Week 2 planned](WEEK2_REASSIGNMENT_PLAN.md) |
+| What rule applies when a loan owner is away? | Select a training policy search. Cite the applicable version and section or explain missing evidence. | [Week 2 · Opt-in policy chat](../loan-user-agentic-python-service/README.md#read-only-policy-chat) |
+| Given that rule, could Alex's loans go to Linda? | Combine policy evidence and fresh read-only facts. Explain any missing conditions. Leave ownership unchanged. | Proposed coverage check |
+| How does the historical VA absence procedure differ from our training policy? | Look up each source separately in Week 2. A combined, cited comparison remains a proposal. | [Week 2 · Separate searches](../loan-user-agentic-python-service/README.md#financial-document-chat) |
+| Alex is away. Who could take all his loans? | Compare available officers against verified workload limits, explain gaps and cite the rules. Make no transfer proposal. | [W3.8 · Deferred](WEEK3_IMPLEMENTATION_PLAN.md#follow-up-work) |
 
 Run the last example on fresh data or expect different facts after the transfer. See [manual scenarios](WEEK1_IMPLEMENTATION.md#local-regression-scenarios). A direct, fully specified command such as **Transfer all loans from Alex to Linda** can execute immediately. Use a question for advice.
 
