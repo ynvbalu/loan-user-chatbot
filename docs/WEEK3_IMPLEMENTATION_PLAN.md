@@ -118,13 +118,16 @@ The [Review file action](../loan-user-agentic-python-service/README.md#explicit-
 
 ## W3.1.4 · Supervisor transitions
 
+**PR #65 review checks.** An empty sample worker update should end in manual review. A mixed or malformed public shortlist must stop before assessment, including when only the unselected passage is invalid. Verify that inconsistent decision histories and contradictory usage on fresh and replayed results cannot appear as successful reviews.
+
 The [supervisor](../loan-user-agentic-python-service/src/review/supervisor.py) is a LangGraph node in both workflows. Only it chooses the next step. A terminal node ends the run. The [widget](../loan-user-frontend/src/components/EvidenceReview.tsx) shows the path and the reasons for each public decision.
 
 | Observation | Next step |
 | --- | --- |
 | Public source selected | Retrieve passages from that source |
 | No passages returned | Stop and ask for a narrower question or a different source |
-| Passages returned | Assess the question against those passages once |
+| Any passage fails the source, edition or location checks | Stop for manual review before the paid assessment and withhold the shortlist |
+| All returned passages pass the checks | Assess the question against those passages once |
 | Selection and citations verified | Show the cited extracts |
 | Question only partly supported or unsupported | Ask for clarification without a citation |
 | Invalid selection, stale result or budget exhausted | Stop for manual review |

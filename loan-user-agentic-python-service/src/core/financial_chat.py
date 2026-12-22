@@ -9,6 +9,7 @@ from src.core import retrieval_details
 from src.core.models import ChatResponse, FinancialCitation, FinancialData, FinancialSource
 from src.core.token_usage import measure_tool
 from src.rag import chat, financial_evidence, financial_search
+from src.rag.financial import VA_LOCATIONS
 
 logger = logging.getLogger(__name__)
 TOOL = "search_financial_documents"
@@ -35,6 +36,31 @@ def _citation(hit: dict, scope: FinancialSource) -> FinancialCitation:
     url = f"{doc.edition_url}#page={page}" if doc.historical else f'{doc.url}#{ref["anchor"]}'
     return FinancialCitation(document_id=doc.identifier, title=doc.title, edition=doc.edition,
                              anchor=ref["anchor"], page=page, url=url, quote=hit["text"])
+
+
+def valid_review_passages(hits: object, scope: FinancialSource) -> bool:
+    """Check every passage before sending the shortlist to the evidence model."""
+    if not isinstance(hits, list) or len(hits) > 5:
+        return False
+    try:
+        for hit in hits:
+            citation = _citation(hit, scope)
+            ref = hit["citation"]
+            if not citation.quote.strip() or ref["historical"] is not (scope == "historical_manual"):
+                return False
+            if scope == "historical_manual":
+                if type(ref["page"]) is not int or (citation.page, citation.anchor) not in VA_LOCATIONS:
+                    return False
+            else:
+                commentary = "-Interp-" in citation.anchor
+                section = citation.document_id.split(".")[-1]
+                if (ref.get("page") is not None or "." in citation.anchor
+                        or commentary != (scope == "official_interpretation")
+                        or (commentary and not citation.anchor.startswith(section + "-"))):
+                    return False
+    except (ValueError, TypeError, KeyError):
+        return False
+    return True
 
 
 def _location(hit: dict) -> tuple:

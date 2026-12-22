@@ -142,18 +142,56 @@ class FinancialChatTests(unittest.TestCase):
         self.assertEqual(result["supervisor"][-1]["reason"], "no_progress")
         self.model.invoke.assert_not_called()
 
-    def test_untrusted_selection_or_wrong_edition_goes_to_manual_review(self):
+    @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
+    def test_invalid_passage_in_shortlist_blocks_assessment_before_any_selection(self):
+        api = self.review_client()
+        stale = hit()
+        stale["citation"]["edition"] = "2020-01-01"
+        for other in (stale, hit("historical_manual", "2.06"), hit(quote="   "),
+                      hit(anchor="40-b-Interp-1"), {}, None):
+            with self.subTest(kind=type(other).__name__), patch("src.core.retrieval_details.RetrievalTrace.finish") as finish:
+                self.search.return_value = {"candidates": [hit(), other]}
+                result = api.post(REVIEW, json=self.question()).json()
+                finish.assert_not_called()
+                self.assertEqual(result["steps"], ["retrieve", "manual_review"])
+                self.assertEqual(result["supervisor"][-1]["reason"], "invalid_passages")
+                self.assertIsNone(result["data"])
+                self.assertIsNone(result.get("retrieval"))
+        self.model.invoke.assert_not_called()
+
+    def test_invalid_va_page_section_pair_is_not_sent_to_the_model(self):
+        self.search.return_value = {"candidates": [hit("historical_manual", "2.05")]}  # Page 19 belongs to 2.06.
+        api = self.review_client()
+        body = dict(self.question(), financial_source="historical_manual")
+        result = api.post(REVIEW, json=body).json()
+        self.assertEqual(result["steps"], ["retrieve", "manual_review"])
+        replay = api.post(REVIEW, json=dict(body, replay_only=True)).json()
+        self.assertEqual(replay["supervisor"], result["supervisor"])
+        self.assertTrue(replay["replayed"])
+        self.search.assert_called_once()
+        self.model.invoke.assert_not_called()
+
+    def test_untrusted_selection_goes_to_manual_review(self):
         api = self.review_client()
         for decision, chosen in [("supported", [-1]), ("supported", [True]), ("supported", [0, 0]),
-                                 ("supported", []), ("transfer_loan", [0]), ("supported", [0])]:
-            if chosen == [0] and decision == "supported":
-                self.search.return_value["candidates"][0]["citation"]["edition"] = "unknown"
+                                 ("supported", []), ("transfer_loan", [0])]:
             with patch("src.core.financial_chat.assess", return_value=(decision, chosen)):
                 result = api.post(REVIEW, json=self.question()).json()
             self.assertEqual(result["steps"], ["retrieve", "assess", "manual_review"])
             self.assertEqual(result["supervisor"][-1]["reason"], "unverified")
             self.assertEqual(result["status"], "MESSAGE")
             self.assertIsNone(result["data"])
+
+    def test_selection_edition_is_rechecked_before_citing(self):
+        def alter_edition(question, hits, *_):
+            hits[0]["citation"]["edition"] = "unknown"
+            return "supported", [0]
+
+        with patch("src.core.financial_chat.assess", side_effect=alter_edition):
+            result = self.review_client().post(REVIEW, json=self.question()).json()
+        self.assertEqual(result["steps"], ["retrieve", "assess", "manual_review"])
+        self.assertEqual(result["supervisor"][-1]["reason"], "unverified")
+        self.assertIsNone(result["data"])
 
     def test_lost_reply_recovery_cannot_restart_paid_work_after_reset_or_eviction(self):
         api, body = self.review_client(), self.question()
@@ -179,7 +217,7 @@ class FinancialChatTests(unittest.TestCase):
         api = self.review_client()
         self.model.invoke.return_value = AIMessage(content='{"parts":[[]]}')
         body = dict(self.question(), financial_source="historical_manual")
-        self.search.return_value = {"candidates": [hit("historical_manual")]}
+        self.search.return_value = {"candidates": [hit("historical_manual", "2.06")]}
         result = api.post(REVIEW, json=body).json()
         self.assertEqual(result["steps"], ["retrieve", "assess", "insufficient"])
         self.assertEqual(result["supervisor"][-1]["reason"], "unsupported")

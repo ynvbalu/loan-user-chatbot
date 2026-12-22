@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #65 review.** Verify manual stops on missing updates and invalid public passages. Check the recorded calls against the supervisor path before showing a citation, including after recovery.
+
 **2026-12-21 · W3.1.4 implemented locally.** Open **Supervisor decisions** in a [live review](../loan-user-agentic-python-service/README.md#explicit-file-review) to inspect why it cited a passage, asked for clarification or stopped for manual review. Paid searches require a new start.
 
 **PR #64 review.** Verify that recovery cannot bill a second search, changing review availability cannot silently replace an open panel, and VA citations distinguish both orders of default and reinstatement.

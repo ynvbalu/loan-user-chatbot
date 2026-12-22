@@ -27,9 +27,9 @@ class _State(Control, total=False):
 def _retrieve(state: _State):
     remaining()
     report = financial_chat.retrieve(state["text"], state["source"])
-    hits = report["candidates"]
-    if not isinstance(hits, list) or len(hits) > 5:
-        raise ValueError("Unexpected retrieval result")
+    hits = report.get("candidates") if isinstance(report, dict) else None
+    if not financial_chat.valid_review_passages(hits, state["source"]):
+        return {"observation": Observation("retrieve", "invalid_passages")}
     return {"report": report, "observation": Observation("retrieve", "passages_found" if hits else "no_passages")}
 
 

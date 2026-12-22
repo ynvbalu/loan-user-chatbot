@@ -33,6 +33,21 @@ class SupervisorTests(unittest.TestCase):
             with self.subTest(step=step), self.assertRaises(ValueError):
                 self.public.decide((Decision(step=step, reason="verified"),), self.found)
 
+    def test_inconsistent_start_or_previous_over_budget_call_cannot_authorize_success(self):
+        wrong_start = Decision(step="retrieve", reason="sample_selected")
+        self.assertEqual(self.public.decide((wrong_start,), self.found).step, "manual_review")
+        sample = Supervisor("intake", max_steps=4, max_calls=1)
+        history = (sample.decide((), None), Decision(step="policy", reason="file_complete"),
+                   Decision(step="policy", reason="policy_timeout"))
+        self.assertEqual(sample.decide(history, Observation("policy", "policy_ready", 2)).step, "manual_review")
+
+    def test_empty_sample_update_stops_without_crashing_or_drafting(self):
+        for worker in ("intake", "policy"):
+            with self.subTest(worker=worker), patch("src.review.graph._" + worker, lambda _: {}):
+                steps = ReviewGraph().run("complete")
+                self.assertEqual([s.node for s in steps][-2:], [worker, "manual_review"])
+                self.assertIn("reviewer", steps[-1].detail)
+
     def test_no_progress_or_stale_attempt_stops_instead_of_repeating_work(self):
         sample = Supervisor("intake", max_steps=4)
         history = (sample.decide((), None),)

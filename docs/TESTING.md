@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+For PR #65, mix a valid passage with one from the wrong edition and verify that the evidence model receives neither passage. A sample worker returning an empty update must end in manual review. Reject a fresh citation with zero model calls, a replay reporting a new search, an unexpected second search or a citation from another edition. The public [API tests](../loan-user-agentic-python-service/tests/test_financial_chat.py) and [browser checks](../e2e/tests/chatbot.spec.ts) cover these cases.
+
 The [supervisor tests](../loan-user-agentic-python-service/tests/test_review_supervisor.py) cover skipped steps, wrong workflows, stale attempts, closed deadlines, exhausted budgets and final states. The public API checks empty retrieval, invalid selections and receipt replay. The browser tests include keyboard access to **Supervisor decisions**, a short path without assessment, unsupported evidence, a manual stop and rejection of inconsistent steps and reasons. Opening the explanation must make no review request.
 
 Run each provider once with the graph off and once with it on. Start with the normal [setup](#windows-setup) on Windows or the Mac checks above. The isolated servers inherit the graph switch. On macOS, run the following from the repository root, with `E2E_LIVE` unset.

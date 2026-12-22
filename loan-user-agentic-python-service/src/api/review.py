@@ -95,7 +95,7 @@ async def review_evidence(body: EvidenceStart, request: Request) -> EvidenceRepl
             except Exception as exc:
                 raise HTTPException(503, "Could not verify public evidence.") from exc
             details = None
-            if trace:
+            if trace and decisions[-1].reason != "invalid_passages":
                 try:
                     details = trace.finish(result)
                 except ValueError:

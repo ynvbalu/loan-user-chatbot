@@ -11,7 +11,7 @@ from src.core.turn_deadline import remaining
 Worker = Literal["intake", "policy", "retrieve", "assess"]
 Terminal = Literal["needs_evidence", "draft", "cite", "insufficient", "manual_review"]
 Finding = Literal["missing_items", "file_complete", "policy_timeout", "policy_ready",
-                  "no_passages", "passages_found", "verified", "unsupported", "unverified"]
+                  "no_passages", "invalid_passages", "passages_found", "verified", "unsupported", "unverified"]
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,7 @@ _NEXT: dict[tuple[Worker, Finding], Worker | Terminal] = {
     ("policy", "policy_ready"): "draft",
     ("policy", "policy_timeout"): "policy",
     ("retrieve", "no_passages"): "insufficient",
+    ("retrieve", "invalid_passages"): "manual_review",
     ("retrieve", "passages_found"): "assess",
     ("assess", "unsupported"): "insufficient",
     ("assess", "verified"): "cite",
@@ -55,23 +56,25 @@ class Supervisor:
     def decide(self, history: tuple[Decision, ...], observation: Observation | None) -> Decision:
         """Reserve a step before it runs. A safety stop never consumes a call."""
         remaining()
+        calls = sum(d.step in _CALLS for d in history)
+        first_reason = "sample_selected" if self.start == "intake" else "source_selected"
         if not history:
             if observation is not None:
                 return Decision(step="manual_review", reason="invalid_transition")
             step = self.start
-            reason = "sample_selected" if step == "intake" else "source_selected"
+            reason = first_reason
         else:
             last = history[-1].step
             if last not in ("intake", "policy", "retrieve", "assess"):
                 raise ValueError("A terminal review cannot resume")
-            if history[0].step != self.start or any(
+            if history[0].step != self.start or history[0].reason != first_reason or any(
                 _NEXT.get((before.step, after.reason)) != after.step
                 for before, after in zip(history, history[1:])
             ):
                 return Decision(step="manual_review", reason="invalid_transition")
             attempts = sum(d.step == last for d in history)
-            if (observation is None or observation.worker != last
-                    or observation.attempt != attempts):
+            if (not isinstance(observation, Observation) or observation.worker != last
+                    or type(observation.attempt) is not int or observation.attempt != attempts):
                 return Decision(step="manual_review", reason="no_progress")
             reason = observation.finding
             step = _NEXT.get((last, reason))
@@ -82,7 +85,7 @@ class Supervisor:
 
         if len(history) >= self.max_steps:
             return Decision(step="manual_review", reason="step_limit")
-        if step in _CALLS and sum(d.step in _CALLS for d in history) >= self.max_calls:
+        if calls + int(step in _CALLS) > self.max_calls:
             return Decision(step="manual_review", reason="call_limit")
         return Decision(step=step, reason=reason)
 

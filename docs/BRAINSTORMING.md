@@ -2,6 +2,8 @@
 
 ## 2026-12-21 · Who decides what runs next?
 
+Checking only the selected citation leaves the rest of the model input unchecked. Silently dropping bad candidates could change evidence labels or remove a required lead-in. [D64](DECISION_LOG.md#d64--let-the-supervisor-authorize-each-step) stops that review before assessment.
+
 An extra model call could choose a route, but the available evidence already tells us which actions are permitted. A fixed [transition table](DECISION_LOG.md#d64--let-the-supervisor-authorize-each-step) keeps a bad selection from authorizing another search. When saved cases arrive, decide which changed facts require new checks before accepting a draft.
 
 ## 2026-12-21 · What should start a file review?

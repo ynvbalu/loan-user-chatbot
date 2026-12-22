@@ -98,7 +98,10 @@ class ReviewGraph:
                 for update in self._graph.stream(initial, config, stream_mode="updates"):
                     for node, data in update.items():
                         if node != "supervisor":
-                            steps.append(Step(node=node, detail=data["detail"]))
+                            # LangGraph streams None for an empty update. Let the
+                            # supervisor detect the stale observation and stop.
+                            detail = (data or {}).get("detail") or "No result returned."
+                            steps.append(Step(node=node, detail=detail))
             except GraphRecursionError:
                 # A streamed terminal update is provisional until END is confirmed.
                 if steps and steps[-1].node in TERMINALS:

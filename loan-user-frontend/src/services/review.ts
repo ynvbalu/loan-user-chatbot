@@ -51,6 +51,7 @@ const explanations = {
   verified: 'Show the extracts that passed the evidence and source checks.',
   unsupported: 'The passages did not support the full question. No citation was issued.',
   no_passages: 'The search returned no passages, so the model check was skipped.',
+  invalid_passages: 'The retrieved passages failed the source checks. Assessment was skipped.',
   unverified: 'The evidence selection could not be verified.',
   call_limit: 'The review reached its call limit.',
   step_limit: 'The review reached its step limit.',
@@ -71,16 +72,16 @@ function readPath(steps: unknown, supervisor: unknown) {
   // Older servers only reported the two three-step paths. Never infer their reasons.
   if (supervisor === undefined && assessed && end !== 'manual_review') return { labels, end };
   if (!Array.isArray(supervisor) || supervisor.length !== path.length) return;
+  const allowed = {
+    retrieve: ['source_selected'], assess: ['passages_found'], cite: ['verified'],
+    insufficient: [assessed ? 'unsupported' : 'no_passages'],
+    manual_review: ['step_limit', 'invalid_transition', ...(assessed ? ['unverified'] : ['call_limit']),
+      ...(path.length > 1 ? ['no_progress'] : []), ...(path.length === 2 ? ['invalid_passages'] : [])],
+  };
   const reasons = [];
   for (const [index, step] of path.entries()) {
     const decision = supervisor[index];
     const reason = decision?.reason;
-    const allowed = {
-      retrieve: ['source_selected'], assess: ['passages_found'], cite: ['verified'],
-      insufficient: [assessed ? 'unsupported' : 'no_passages'],
-      manual_review: ['step_limit', 'invalid_transition', ...(assessed ? ['unverified'] : ['call_limit']),
-        ...(index > 0 ? ['no_progress'] : [])],
-    };
     if (decision?.step !== step || !allowed[step].includes(reason)) return;
     reasons.push(explanations[reason as keyof typeof explanations]);
   }
@@ -97,13 +98,21 @@ export function readEvidence(value: unknown, source: FinancialSource, id: string
       !metadata || typeof metadata !== 'object') return;
   const path = readPath(steps, body.supervisor);
   if (!path) return;
-  const { model_calls: calls, latency_ms: ms } = metadata as Record<string, unknown>;
+  const { model_calls: calls, tool_calls: tools, latency_ms: ms } = metadata as Record<string, unknown>;
   if (typeof calls !== 'number' || !Number.isSafeInteger(calls) || calls < 0 || calls > 1 ||
       ((body.replayed || path.labels.length < 3) && calls !== 0) ||
       typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return;
+  if (path.reasons) {
+    const expectedSearches = body.replayed || path.labels.length === 1 ? 0 : 1;
+    // An assessment can stop before the model call on a context limit.
+    if (tools !== expectedSearches ||
+        (!body.replayed && path.labels.length === 3 && path.end !== 'manual_review' && calls !== 1)) return;
+  }
   const reply = chatReply(body, source);
   if (body.status === 'SUCCESS') {
-    if (path.end !== 'cite' || !reply.financial) return;
+    const edition = source === 'historical_manual' ? '2017-06-09' : '2023-04-19';
+    if (path.end !== 'cite' || !reply.financial ||
+        reply.financial.citations.some(citation => citation.edition !== edition)) return;
   } else {
     if (body.status !== 'MESSAGE' || path.end === 'cite' || body.data != null) return;
     reply.text = path.end === 'manual_review'
