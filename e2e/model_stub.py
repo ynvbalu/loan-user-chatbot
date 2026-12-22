@@ -71,10 +71,19 @@ def install(provider):
                     ("asset_cost", 1, "USD 75,000", "Costs USD 75,000"),
                     ("amount", 1, "USD 48,000", "we seek USD 48,000"),
                     ("reference", 2, "JW-021", "Dossier JW-021"),
-                    ("amount", 2, "USD 49,000", "Financing sought USD 49,000"),
                 ]
+                has_terms = "36 months at 6.5%" in pages[0]["text"]
+                if "Financing sought" in pages[1]["text"]:
+                    examples.append(("amount", 2, "USD 49,000", "Financing sought USD 49,000"))
+                if has_terms:
+                    examples.extend([
+                        ("term", 1, "36 months", "36 months at 6.5%"),
+                        ("rate", 1, "6.5%", "36 months at 6.5%"),
+                        ("received", 1, "7 December 2026", "Received 7 December 2026"),
+                    ])
                 assert all(quote in pages[page - 1]["text"] for _, page, _, quote in examples)
-                fields = {"facts": [dict(field=field, page=page, value=value, quote=quote, uncertain=field == "amount" and page == 2)
+                fields = {"facts": [dict(field=field, page=page, value=value, quote=quote,
+                                         uncertain=not has_terms and field == "amount" and page == 2)
                                     for field, page, value, quote in examples]}
             else:
                 fields = extract(messages[-1]["content"])

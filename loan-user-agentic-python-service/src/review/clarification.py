@@ -25,12 +25,20 @@ class Answer(Contract):
     page: int | None
 
 
+class IntakeCheck(Contract):
+    """Partition the current fields with Clarifications.remaining, without copying PDF text."""
+    status: Literal["needs_clarification", "needs_evidence", "ready_for_policy"]
+    cited: tuple[FieldName, ...]
+    needs_evidence: tuple[FieldName, ...]
+
+
 class Clarifications(Contract):
     extraction_id: UUID
     validation_id: UUID
     revision: int
     answers: tuple[Answer, ...] = Field(repr=False)
     remaining: tuple[FieldName, ...]
+    intake: IntakeCheck
     model_calls: Literal[0] = 0
     transfer_cancelled: bool = False
 
@@ -88,6 +96,33 @@ def _answer(field: ApplicationField, change: Change) -> Answer:
     return Answer(key=field.key, value=value, evidence_index=None, page=None)
 
 
+def _validate_intake(source: ExtractionResult, answers: tuple[Answer, ...],
+                     remaining: tuple[FieldName, ...]) -> IntakeCheck:
+    # Only the immutable extraction and this revision's saved choices are authoritative.
+    saved = {answer.key: answer for answer in answers}
+    cited, gaps = [], []
+    for field in source.fields:
+        if field.key in remaining:
+            continue
+        answer = saved.get(field.key)
+        if answer:
+            index = answer.evidence_index
+            if index is None:
+                gaps.append(field.key)
+                continue
+            if not 0 <= index < len(field.evidence):
+                raise ValueError("Invalid intake selection")
+            proof = field.evidence[index]
+            if field.status != "conflict" or (answer.page, answer.value) != (proof.page, proof.value):
+                raise ValueError("Mismatched intake selection")
+        elif field.status != "supported" or not field.evidence:
+            raise ValueError("Missing intake evidence")
+        # Choosing between verified quotes cannot resolve a separate unreadable value.
+        (gaps if field.invalid_pages else cited).append(field.key)
+    status = "needs_clarification" if remaining else "needs_evidence" if gaps else "ready_for_policy"
+    return IntakeCheck(status=status, cited=tuple(cited), needs_evidence=tuple(gaps))
+
+
 @dataclass(frozen=True)
 class ClarificationState:
     revision: int = 1
@@ -100,6 +135,7 @@ class ClarificationState:
                           for f in source.fields if f.status == status and f.key not in done)
         return Clarifications(extraction_id=source.request_id, validation_id=source.validation_id,
                               revision=self.revision, answers=self.answers, remaining=remaining,
+                              intake=_validate_intake(source, self.answers, remaining),
                               transfer_cancelled=cancelled)
 
     def apply(self, source: ExtractionResult, change: Change) -> "ClarificationState":

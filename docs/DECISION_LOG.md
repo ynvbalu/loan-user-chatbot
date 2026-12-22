@@ -2,6 +2,10 @@
 
 Status as of 2026-12-22. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D73 · Check evidence on every intake revision
+
+**Adopted · 2026-12-22.** Derive the intake check from the verified extraction and revision-bound answers on each read or save. An explicit choice can resolve a cited conflict. A typed value or an unresolved page check still needs evidence. Show readiness only for the fields represented in this extraction. Reuse the session receipt to avoid a second model call, duplicate storage and stale completion flags.
+
 ## D72 · Validate related answers together
 
 **Adopted · 2026-12-22.** Keep an explicit currency with its amount in the local evidence. Reject a contradictory currency in either edit order. A successful save may update only the chosen field. A stale or inconsistent reply requires a fresh read of the same receipt.

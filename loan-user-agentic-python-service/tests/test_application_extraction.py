@@ -198,6 +198,90 @@ class ExtractionTests(unittest.TestCase):
         return self.api.put(CLARIFY, json=change,
                             headers={**self.headers, "Content-Type": "application/json", **headers})
 
+    def extract_for_intake(self, *extra, omit_rate=False):
+        data = document(*PAGES, "36 months at 6.5% on 7 December 2026", "USD 49,000", "USD 50,000")
+        self.assertEqual(self.validate(data), "valid")
+
+        def fields(job):
+            result = proposed(job)
+            facts = (*result.facts, fact("received", "7 December 2026", page=5),
+                     fact("term", "36 months", page=5), *extra)
+            if not omit_rate:
+                facts += (fact("rate", "6.5%", page=5),)
+            return result.model_copy(update={"facts": facts})
+
+        self.worker.side_effect = fields
+        response = self.post(data)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_complete_intake_without_questions_is_read_only_and_expires(self):
+        original = self.extract_for_intake(fact("item:Application form", "7 December 2026", page=5))
+        chat = memory.conversation(self.session)
+        pending = chat.pending = memory.Transfer("alex", "jack")
+        response = self.questions()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        check = response.json()
+        self.assertEqual(check["intake"], dict(status="ready_for_policy",
+                         cited=[field["key"] for field in original["fields"]], needs_evidence=[]))
+        self.assertEqual((check["remaining"], check["answers"], check["model_calls"]), ([], [], 0))
+        self.assertEqual(self.answer(dict(revision=1, key="rate", action="enter", value="7%")).status_code, 422)
+        self.assertEqual(self.questions().json(), check)
+        self.assertIs(chat.pending, pending)
+        self.assertEqual(self.questions(**{"X-Review-Session": str(uuid4())}).status_code, 410)
+        self.api.delete(self.reset)
+        self.assertEqual(self.questions().status_code, 410)
+        self.worker.assert_called_once()
+
+    def test_intake_uses_current_selection_and_reopening_revokes_readiness(self):
+        original = self.extract_for_intake(fact("amount", "USD 49,000", page=6))
+        before = self.questions().json()
+        self.assertEqual(before["intake"]["status"], "needs_clarification")
+        self.assertEqual(before["remaining"], ["amount"])
+        self.assertNotIn("amount", before["intake"]["cited"])
+        select = dict(revision=1, key="amount", action="select", evidence_index=1)
+        ready = self.answer(select).json()
+        self.assertEqual(ready["intake"]["status"], "ready_for_policy")
+        self.assertEqual(len(ready["intake"]["cited"]), 7)
+        self.assertEqual(ready["answers"][0]["page"], 6)
+        self.assertEqual(self.answer(select).json(), ready)
+        self.assertEqual(self.answer(dict(select, evidence_index=0)).status_code, 409)
+        self.assertEqual(self.questions().json(), ready)
+        changed = self.answer(dict(select, revision=2, evidence_index=0)).json()
+        self.assertEqual(changed["answers"][0]["page"], 2)
+        self.assertEqual(changed["intake"], ready["intake"])
+        opened = self.answer(dict(revision=3, key="amount", action="reopen")).json()
+        self.assertEqual(opened, dict(before, revision=4))
+        self.assertEqual(self.api.get(EXTRACT + "/receipt", headers=self.headers).json(),
+                         dict(original, replayed=True, model_calls=0))
+        self.worker.assert_called_once()
+
+    def test_answered_intake_still_needs_evidence_for_reviewer_entries(self):
+        self.extract_for_intake(fact("purpose", "Equipment loan", uncertain=True), omit_rate=True)
+        first = self.answer(dict(revision=1, key="purpose", action="enter", value="Equipment purchase")).json()
+        self.assertEqual(first["remaining"], ["rate"])
+        self.assertEqual(first["intake"]["needs_evidence"], ["purpose"])
+        self.assertEqual(first["intake"]["status"], "needs_clarification")
+        self.assertEqual(self.answer(dict(revision=2, key="rate", action="enter", value="6.5%",
+                                          intake={"status": "ready_for_policy"})).status_code, 422)
+        answered = self.answer(dict(revision=2, key="rate", action="enter", value="6.5%")).json()
+        self.assertEqual(answered["remaining"], [])
+        self.assertEqual(answered["intake"]["status"], "needs_evidence")
+        self.assertEqual(answered["intake"]["needs_evidence"], ["rate", "purpose"])
+        self.assertNotIn("rate", answered["intake"]["cited"])
+        self.assertEqual(self.questions().json(), answered)
+        self.worker.assert_called_once()
+
+    def test_cited_choice_cannot_clear_an_additional_unverified_page(self):
+        self.extract_for_intake(fact("amount", "USD 49,000", page=6),
+                                fact("amount", "USD 50,000", "Failed context USD 50,000", page=7))
+        result = self.answer(dict(revision=1, key="amount", action="select", evidence_index=1)).json()
+        self.assertEqual(result["remaining"], [])
+        self.assertEqual(result["intake"]["status"], "needs_evidence")
+        self.assertEqual(result["intake"]["needs_evidence"], ["amount"])
+        self.assertNotIn("amount", result["intake"]["cited"])
+
     def test_amount_and_currency_must_agree_in_both_orders_and_after_edits(self):
         data = document(*PAGES, "We seek CAD 49,000 from you.")
         self.validate(data)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Radio, Stack, TextField, Typography } from '@mui/material';
 import { entryHint, matchesChange, matchesReload, readAnswers, type Answer, type Answers, type Change } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
+import ApplicationIntake from './ApplicationIntake';
 
 type Props = {
   url: string; sessionId: string; validationId: string; extractionId: string; fields: ExtractedField[];
@@ -143,19 +144,24 @@ export default function ApplicationClarifications({
     setSelected(next);
   }
 
+  function reload() {
+    // A rejected stale edit requires a newer receipt, even across failed reads.
+    setAttempt(data ? { previous: data, stale: error === 'stale' } : { ...attempt });
+    setData(undefined);
+    setError(undefined);
+  }
+
   if (error === 'expired') return <Alert severity="warning">This review expired. Replace and validate the PDF again.</Alert>;
   if (error === 'retry' || error === 'stale') return <Alert severity="warning">
     {error === 'stale' ? 'Answers have changed.' : 'Could not verify the latest answers.'}
-    <Button size="small" disabled={busy} onClick={() => {
-      // A rejected stale edit requires a newer receipt, even across failed reads.
-      setAttempt(data ? { previous: data, stale: error === 'stale' } : { ...attempt });
-      setData(undefined); setError(undefined);
-    }}>Reload answers</Button>
+    <Button size="small" disabled={busy} onClick={reload}>Reload answers</Button>
   </Alert>;
-  if (!data) return <LinearProgress aria-label="Loading questions" />;
+  if (!data) return <LinearProgress aria-label="Checking intake" />;
 
   const next = data.remaining[data.remaining.indexOf(key ?? '') + 1] ?? '';
-  return <Stack ref={top} component="section" aria-label="Clarify application" spacing={1.25}
+  const intake = <ApplicationIntake data={data} fields={fields} busy={busy} onRefresh={field ? undefined : reload} />;
+  if (!data.remaining.length && !data.answers.length) return intake;
+  const questions = <Stack ref={field ? top : undefined} component="section" aria-label="Clarify application" spacing={1.25}
     sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2, overflowWrap: 'anywhere' }}>
     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap' }}>
       <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>Clarify application</Typography>
@@ -170,8 +176,8 @@ export default function ApplicationClarifications({
       invalid={error} onSave={save} onSkip={() => choose(previous ? data.remaining[0] ?? '' : next)} />
       : data.remaining.length ? <Button size="small" disabled={busy}
         onClick={() => choose(data.remaining[0])}>Resume open questions</Button>
-      : <Typography role="status" variant="body2" color="success.dark">
-        All questions answered. Check your answers against the original evidence before proceeding.
+      : <Typography role="status" variant="body2">
+        All questions answered. Review the intake check above.
       </Typography>}
     {!!data.answers.length && <Stack spacing={0.5}>
       <Typography variant="caption" sx={{ fontWeight: 700 }}>Your answers</Typography>
@@ -190,4 +196,5 @@ export default function ApplicationClarifications({
       Local session only · No new AI calls. Saving clears any pending transfer.
     </Typography>
   </Stack>;
+  return <Stack ref={field ? undefined : top} spacing={1}>{intake}{questions}</Stack>;
 }

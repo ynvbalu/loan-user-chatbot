@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.2.3 · Clarification of missing and conflicting information · 22 December 2026**
+**W3.2.4 · Complete intake validation · 22 December 2026**
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -177,6 +177,12 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.2.4 · Complete intake validation
+
+**Scope.** After extraction, validate the current application fields and reviewer answers together. Show the result in the existing widget, even when there were no questions. Use the seven core fields and any additional fields returned by the specialist. Leave product-specific document requirements to W3.3.
+
+**Acceptance checks.** Display unresolved questions first. Identify typed entries without PDF support and any unresolved page checks even when every question has an answer. Show readiness for policy review only when every displayed field has usable evidence. Keep the original PDF results and trace each selection to the exact page. Recompute on edit, reopen and read-only recovery. Exercise mismatched receipts, stale revisions, replacement, reset, keyboard navigation and narrow screens. Use live Mistral for extraction only. No intake action starts a policy search, sets a deadline, creates a durable case or changes a loan.
 
 ## Implementation sequence
 
