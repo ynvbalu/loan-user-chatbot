@@ -32,6 +32,7 @@ import FinancialSources from './FinancialSources';
 import RetrievalDetails from './RetrievalDetails';
 import FileReview from './FileReview';
 import EvidenceReview from './EvidenceReview';
+import ReviewPanel from './ApplicationReview';
 import { readSamples, type Sample } from '../services/review';
 import { readRetrieval } from '../services/retrieval';
 import {
@@ -472,9 +473,11 @@ const ChatbotWidget: React.FC = () => {
             </IconButton>
           </Box>
           {reviewing ? (
-            reviewing === 'live'
-              ? <EvidenceReview key={sessionId} choices={reviewSources} {...reviewProps} />
-              : <FileReview key={sessionId} choices={samples} {...reviewProps} />
+            <ReviewPanel key={sessionId} live={reviewing === 'live'} busy={reviewBusy} {...reviewProps}>
+              {reviewing === 'live'
+                ? <EvidenceReview choices={reviewSources} {...reviewProps} />
+                : <FileReview choices={samples} {...reviewProps} />}
+            </ReviewPanel>
           ) : <>
           {(sources.length > 0 || source) && (
             <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>

@@ -1,6 +1,8 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { statSync } from 'node:fs';
 import { ask, openChat } from './chat';
 import { backend, chatbot } from '../playwright.config';
+import * as application from '../../loan-user-frontend/src/services/application';
 
 const api = backend + '/api';
 const status = 'Is Alex out of office?';
@@ -802,6 +804,158 @@ test('review never sends drafts or falls back to chat on a mismatched or lost re
 });
 
 if (reviewEnabled) {
+  const applicationUrl = '**/api/v1/review/application';
+  const examplePdf = '../loan-user-agentic-python-service/knowledge_base/policies/file-requirements-v1.0.pdf';
+
+  async function openApplication(page: Page) {
+    await reviewButton(page).press('Enter');
+    await page.getByRole('button', { name: 'Application PDF' }).press('Enter');
+    return page.getByRole('region', { name: 'Application document check' });
+  }
+
+  test('application upload requires confirmation and validates locally without sending the draft', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await openChat(page);
+    const draft = page.getByPlaceholder(/Type your message/);
+    await draft.fill('Keep this draft');
+    let uploads = 0;
+    const unexpected: string[] = [];
+    page.on('request', req => {
+      if (req.method() !== 'POST') return;
+      if (req.url().endsWith('/review/application')) uploads++;
+      else unexpected.push(req.method());
+    });
+    const panel = await openApplication(page);
+    const chooser = page.waitForEvent('filechooser');
+    await panel.getByRole('button', { name: 'Choose PDF' }).press('Enter');
+    await (await chooser).setFiles(examplePdf);
+    const validate = panel.getByRole('button', { name: 'Upload and validate' });
+    await expect(validate).toBeDisabled();
+    await panel.getByRole('checkbox').press('Space');
+    expect(uploads).toBe(0);
+    const sent = page.waitForResponse(res => res.request().method() === 'POST' && res.url().endsWith('/review/application'));
+    await validate.press('Enter');
+    const response = await sent;
+    const upload = response.request();
+    expect(upload.headers()['content-type']).toBe('application/pdf');
+    expect(response.status()).toBe(200);
+    expect(upload.url()).not.toContain('file-requirements');
+    await expect(panel.getByRole('status')).toContainText('PDF passed validation');
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => JSON.stringify(sessionStorage).includes('file-requirements'))).toBe(false);
+    await panel.getByRole('button', { name: 'Remove' }).click();
+    await expect(panel.getByRole('status')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Back to chat' }).click();
+    await expect(draft).toHaveValue('Keep this draft');
+    expect(uploads).toBe(1);
+    expect(unexpected).toEqual([]);
+  });
+
+  test('application picker blocks unsupported files and the server rejects a renamed file', async ({ page }) => {
+    await openChat(page);
+    const panel = await openApplication(page);
+    const picker = panel.locator('input[type=file]');
+    let uploads = 0;
+    page.on('request', req => {
+      if (req.method() === 'POST' && req.url().endsWith('/review/application')) uploads++;
+    });
+    await picker.setInputFiles({ name: 'sample.txt', mimeType: 'text/plain', buffer: Buffer.from('Text') });
+    await expect(panel.getByRole('alert')).toContainText('.pdf extension');
+    await picker.setInputFiles({ name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) });
+    await expect(panel.getByRole('alert')).toContainText('empty');
+    await picker.setInputFiles({ name: 'large.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(5242881) });
+    await expect(panel.getByRole('alert')).toContainText('5 MiB');
+    expect(uploads).toBe(0);
+    await picker.setInputFiles({ name: 'sample.pdf', mimeType: 'application/pdf', buffer: Buffer.from('Invalid') });
+    await panel.getByRole('checkbox').check();
+    await panel.getByRole('button', { name: 'Upload and validate' }).click();
+    await expect(panel.getByRole('alert')).toContainText('damaged or invalid');
+    expect(uploads).toBe(1);
+    await picker.setInputFiles(examplePdf);
+    await expect(panel.getByRole('checkbox')).not.toBeChecked();
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+    await page.getByRole('button', { name: 'New Chat' }).click();
+    await expect(panel).toHaveCount(0);
+    await openApplication(page);
+    await expect(panel.getByRole('button', { name: 'Choose PDF' })).toBeVisible();
+    await expect(panel.getByRole('checkbox')).toHaveCount(0);
+  });
+
+  test('application settings restrict file checks to local endpoints and bounded limits', () => {
+    const origin = 'http://localhost:3001';
+    for (const base of ['https://example.org/api', '//example.org/api', 'https://localhost.example.org/api',
+      'http://localhost@example.org/api', 'file:///api', 'http://[', '/api?redirect=other']) {
+      expect(application.localApplicationEndpoint(base, origin)).toBeUndefined();
+    }
+    for (const base of ['/api/v1', 'http://127.0.0.1:8000/api/v1', 'https://[::1]/api/v1']) {
+      expect(application.localApplicationEndpoint(base, origin)).toBe(new URL(base, origin).href + '/review/application');
+    }
+    expect(application.localApplicationEndpoint('/api', 'https://example.org')).toBeUndefined();
+    expect(application.readLimits({ max_pages: 21, max_bytes: 5242880 })).toBeUndefined();
+    expect(application.readLimits({ max_pages: 20, max_bytes: 5242881 })).toBeUndefined();
+  });
+
+  test('application recovery gets the saved result without uploading a second time', async ({ page }) => {
+    await openChat(page);
+    const panel = await openApplication(page);
+    let uploads = 0;
+    let recoveries = 0;
+    let requestId: string | undefined;
+    await page.route(applicationUrl, async route => {
+      uploads++;
+      requestId = route.request().headers()['x-review-request'];
+      const original = await route.fetch();
+      expect(original.status()).toBe(200);
+      await route.abort();
+    });
+    await page.route(applicationUrl + '/receipt', async route => {
+      recoveries++;
+      expect(route.request().method()).toBe('GET');
+      expect(route.request().postData()).toBeNull();
+      expect(route.request().headers()['x-review-request'] === requestId).toBeTruthy();
+      await route.continue();
+    });
+    await panel.locator('input[type=file]').setInputFiles(examplePdf);
+    await panel.getByRole('checkbox').check();
+    await panel.getByRole('button', { name: 'Upload and validate' }).click();
+    await expect(panel.getByRole('alert')).toContainText('Could not verify');
+    expect(recoveries).toBe(0);
+    await panel.getByRole('button', { name: 'Recover result' }).click({ timeout: 3000 });
+    await expect(panel.getByRole('status')).toContainText('PDF passed validation');
+    expect(uploads).toBe(1);
+    expect(recoveries).toBe(1);
+  });
+
+  test('application receipt mismatches and eviction require a new confirmation', async ({ page }) => {
+    await openChat(page);
+    const panel = await openApplication(page);
+    let count = 0;
+    await page.route(/\/review\/application(?:\/receipt)?$/, route => {
+      count++;
+      expect(route.request().method()).toBe(count === 1 ? 'POST' : 'GET');
+      if (count === 4) return route.fulfill({ status: 410 });
+      return route.fulfill({ json: {
+        request_id: count === 1 ? 'wrong' : route.request().headers()['x-review-request'],
+        byte_count: statSync(examplePdf).size + (count === 2 ? 1 : 0),
+        transfer_cancelled: false, replayed: count === 2,
+        check: { outcome: 'valid', pages: 1, unreadable_pages: [] } } });
+    });
+    await panel.locator('input[type=file]').setInputFiles(examplePdf);
+    await panel.getByRole('checkbox').check();
+    for (const attempt of [1, 2, 3]) {
+      await panel.getByRole('button', { name: attempt === 1 ? 'Upload and validate' : 'Recover result' }).click();
+      await expect(panel.getByRole('alert')).toContainText('Could not verify');
+      await expect(panel.getByRole('button', { name: 'Recover result' })).toBeEnabled();
+      await expect(panel.getByText('PDF passed validation')).toHaveCount(0);
+      expect(count).toBe(attempt);
+    }
+    await panel.getByRole('button', { name: 'Recover result' }).click();
+    await expect(panel.getByRole('alert')).toContainText('No saved result');
+    await expect(panel.getByRole('checkbox')).not.toBeChecked();
+    await expect(panel.getByRole('button', { name: 'Upload and validate' })).toBeDisabled();
+    expect(count).toBe(4);
+  });
+
   test('review starts only on an explicit action and shows each real graph path', async ({ page }) => {
     let starts = 0;
     page.on('request', req => { if (req.url().endsWith('/review/start')) starts++; });

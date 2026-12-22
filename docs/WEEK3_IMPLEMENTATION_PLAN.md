@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.1.5 · Shared state and specialist validation implemented locally · 22 December 2026**
+**W3.2.1 · Application document upload and validation implemented locally · 22 December 2026**
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -147,6 +147,16 @@ Each run has its own [in-memory case](../loan-user-agentic-python-service/src/re
 The [public workflow](../loan-user-agentic-python-service/src/review/evidence.py) keeps an immutable copy of the verified shortlist. The assessor can select positions or abstain. A changed passage, invalid position or unexpected field stops the review without a citation. The [offline workflow](../loan-user-agentic-python-service/src/review/graph.py) checks the sample checklist and each policy attempt before allowing a draft. The widget shows the outcome under **Validation checks** for public reviews and on individual steps for offline examples.
 
 **Acceptance checks.** Exercise intake and policy in the offline graph and retrieval and assessment in the public graph. Check isolation between concurrent runs, invalid input before dispatch, malformed output, a valid abstention and replay without another charge. Show a compact validation record in the widget without identifiers or private data. Verify the current CFPB and archived VA paths with live Mistral. SQLite resume, PDF intake and new specialist capabilities are separate increments.
+
+## W3.2.1 · Application document upload and validation
+
+**PR #67 review checks.** Offer the file picker only when the chat API resolves to a loopback address. Accept limits up to the documented caps. A lost response must be recoverable without re-uploading bytes, starting a new check or consuming a later transfer. If no receipt survives, require a new confirmation.
+
+See the [widget and API guide](../loan-user-agentic-python-service/README.md#application-pdf-check), [narrated demo with generated samples](W3.2.1_DEMO.md) and [regression tests](../loan-user-agentic-python-service/tests/test_application.py). Only the file check runs in this increment. Reusing evidence for field extraction requires a later explicit intake step.
+
+**Scope.** Add an **Application PDF** choice inside **Loan assistant → Review file** for one fictional training file. Require explicit confirmation and submission. Check the file locally in FastAPI before any model, index or business operation. Keep the existing public and sample reviews available. Use a 5 MiB limit and up to 20 pages for this training workflow.
+
+**Acceptance checks.** Enforce the byte limit while reading. Check PDF type, structure, encryption, actual page count and extractable text on each page. Identify unreadable pages and request a text-based replacement. Keep filenames, document text and file bytes out of logs, storage, providers, chat and shared indexes. Bind a compact validation receipt to the session and request. Exercise replay, transfer cancellation, reset, disabled mode, keyboard navigation and narrow screens. Demonstrate a readable and an image-only PDF in Chrome. Checking a file makes no lending decision. Extracting fields and asking for missing evidence follow in later intake steps.
 
 ## Implementation sequence
 

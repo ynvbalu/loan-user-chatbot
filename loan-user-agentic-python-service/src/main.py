@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from pathlib import Path
 from textwrap import dedent
@@ -6,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from src.api.application import router as application_router
 from src.api.metrics import router as metrics_router
 from src.api.review import router as review_router
 from src.api.routes import router
@@ -69,6 +71,7 @@ def create_app(metrics_path: Path | None = METRICS_DB_PATH) -> FastAPI:
 
     app.state.metrics = MetricsStore(metrics_path) if metrics_path is not None else None
     app.state.review_graph = create_review_graph()
+    app.state.upload_slots = asyncio.Semaphore(2)
     app.state.evidence_graph = None
     if app.state.review_graph is not None:
         from src.core import financial_chat
@@ -86,6 +89,7 @@ def create_app(metrics_path: Path | None = METRICS_DB_PATH) -> FastAPI:
     # Include API routes
     app.include_router(router, prefix="/api/v1", tags=["process"])
     app.include_router(review_router, prefix="/api/v1")
+    app.include_router(application_router, prefix="/api/v1")
     app.include_router(metrics_router, prefix="/api/v1", tags=["metrics"])
     app.add_exception_handler(RequestValidationError, invalid_request)
     app.get("/health", tags=["health"])(health_check)

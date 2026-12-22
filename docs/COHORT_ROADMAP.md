@@ -1,5 +1,9 @@
 # Cohort roadmap
 
+**PR #67 review.** Verify local upload destinations, bounded limits and recovery after a lost validation response. Keep the original transfer cancellation separate from any later proposal.
+
+**2026-12-22 · W3.2.1 implemented locally.** Open **Review file → Application PDF** to check a fictional training document. The [local checker](../loan-user-agentic-python-service/README.md#application-pdf-check) identifies unreadable pages before field extraction.
+
 **PR #66 review.** Check collection and source metadata, reject duplicate passages and preserve distinct extracts from the same location. Keep rejected rankings out of the widget and show a manual stop when a worker returns no update before searching.
 
 **2026-12-22 · W3.1.5 implemented locally.** Each review has separate working state. Expand **Validation checks** to inspect what passed between retrieval and assessment. See the [live and automated results](IMPLEMENTATION_PROGRESS.md).
@@ -67,7 +71,9 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 ### Where to resume
 
-**Next · W3.2.1.** Start [application intake](WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence) with an explicit attachment action and upload checks. Preserve the separation between public sources, application evidence and loan operations.
+**Next · W3.2.2.** Extract application fields with page references from a validated training file. Keep missing values and conflicts visible.
+
+**W3.2.1 · Application intake.** Validate one training PDF in the [existing review panel](WEEK3_IMPLEMENTATION_PLAN.md#w321--application-document-upload-and-validation). Check byte and page limits, readability, safe failure, replay and reset. Keep the file out of public search, model requests and loan operations.
 
 **W3.1.3 · Live check.** Exercise the [explicit review](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) with the existing CFPB and archived VA collections. Check fresh Mistral calls, scoped citations, unsupported questions, replay and isolation before advancing. The public sources cannot determine an applicant's eligibility.
 

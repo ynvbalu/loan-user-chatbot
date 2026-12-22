@@ -21,7 +21,7 @@ The [supervisor](src/review/supervisor.py) allows three public steps including t
 
 If the source becomes unavailable while the widget is closed, reopening it preserves your draft and disables the start button. Use **Back to chat** and choose **Review file** again to open the currently available mode.
 
-Try “According to Regulation X section 1024.40(a)(1), when must personnel be assigned to a delinquent borrower?” Then choose the VA manual and ask “In the archived VA manual, who is assigned the case if the loan defaults again after reinstatement?” Check the cited edition and location for each. The sources are pinned historical copies. The graph does not fetch new editions, accept uploads or assess a borrower.
+Try “According to Regulation X section 1024.40(a)(1), when must personnel be assigned to a delinquent borrower?” Then choose the VA manual and ask “In the archived VA manual, who is assigned the case if the loan defaults again after reinstatement?” Check the cited edition and location for each. The sources are pinned historical copies. The public document search does not fetch new editions, accept application uploads or assess a borrower.
 
 The widget discovers live choices through `GET /api/v1/review/sources`. The [live endpoint](src/api/routes.py) at `POST /api/v1/review/evidence` requires `session_id` and `request_id` as UUIDs, `financial_source` and `text`. The response includes the observed steps, request identity, replay and cancellation flags, validated extracts when supported, and usage for this request. An error never automatically resends a paid question or switches to samples.
 
@@ -30,6 +30,22 @@ Without a configured public review, the enabled graph offers [offline examples](
 **Retry review** on a live review sends the original request with `replay_only: true`. It can recover a saved answer without another search. The server returns 410 if the result is gone and 503 if the original review stopped. A fresh paid attempt requires **Start live review**. API clients should also set the flag when recovering lost replies. Omitting it can start a new search after a server restart or cache eviction.
 
 The [session lock](src/core/memory.py) orders reviews with chat and reset. Review receipts stay in memory for up to one hour, at most 128 per session, separate from business replies. Reset or restart clears them. They provide no case history or resume. Disabled, conflicting and invalid starts return 404, 409 and 422 respectively. Unavailable or timed-out runs return 503 or 504 without switching to ordinary chat. See the [routing tests](tests/test_review_routing.py) and [public review checks](tests/test_financial_chat.py).
+
+## Application PDF check
+
+W3.2.1 adds **Application PDF** to **Loan assistant → Review file** when `REVIEW_GRAPH_ENABLED=true`. It works alongside the sample or public panel with no additional provider or index configuration. Use only fictional training files. The confirmation is a user declaration. The checker cannot determine whether personal data is real.
+
+1. Choose one unencrypted text-based PDF up to 5 MiB and 20 pages. Selecting it sends nothing.
+2. Confirm it contains only training data and click **Upload and validate**. Starting a file check clears a pending transfer. No model, loan API, chat history or index receives the document.
+3. If a page lacks usable text, replace the file with a text-based export. Switching away from the application panel, removing the file or starting a new chat clears the selection. A pass confirms basic readability only. No loan fields are extracted and no resumable case is created.
+
+The [application API](src/api/application.py) exposes limits via `GET /api/v1/review/application`. Send raw bytes to the same path with POST, content type `application/pdf`, UUID headers `X-Review-Session` and `X-Review-Request`, and `X-Training-Only: true`. The browser checks the extension and sends no filename. FastAPI limits the stream even without Content-Length. The [local parser](src/review/pdf_check.py) has eight seconds to check structure, encryption, page count and text. Every page needs at least three alphabetic characters. This simple threshold can miss a scan with a text header or reject a numeric-only page. There is no OCR or malware scan.
+
+Completed checks report the request ID, byte count, outcome, page count when available, unreadable page numbers, transfer cancellation and replay status. The server discards bytes and text. It keeps a digest and compact result in the existing session receipt cache for up to an hour. Repeating the same request returns the receipt without consuming a newer transfer. Reusing the ID with different bytes returns 409. **New Chat** clears the session. Treat uploaded content as data only.
+
+The browser offers uploads only for HTTP or HTTPS chat endpoints on `localhost`, `127.0.0.1` or `[::1]`. Redirects and limits above the training caps disable the picker. Keep the local service on loopback without forwarding uploads. Each upload slot stays occupied until its parser exits, including during cancellation.
+
+If the reply is lost, choose **Recover result**. The browser sends a bodyless `GET /api/v1/review/application/receipt` with the original session and request headers. Only a matching completed PDF result can return with `replayed=true`. A 410 means the result is unavailable. Confirm again before starting a new upload. Recovery cannot run the parser, create a session or cancel a subsequent transfer.
 
 ## Scripted file review
 
