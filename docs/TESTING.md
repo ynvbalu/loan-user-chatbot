@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+For PR #70, test an amount where the model returns only the digits from a CAD quote, and rates that share the same percentage but differ between fixed and variable. Keep the unit when the same quote includes it. Verify that a shortened quote or two possible matches in one quote leave the affected field open. In Chrome, enter the missing rate manually and confirm that the page still needs evidence. Run these tests with the simulated provider before any live checks.
+
 For W3.2.4 run the [application API tests](../loan-user-agentic-python-service/tests/test_application_extraction.py) and the [Chrome tests](../e2e/tests/chatbot.spec.ts) with review enabled and Mistral selected. Use the scripted provider first. Verify a fully cited PDF without questions, a disputed citation, a separate unverified page and a typed entry with no citation. Check that the receipt changes on edit and reopen, remains stable on recheck and disappears after expiration or reset. Reject a forged ready status and an altered field list. Verify mobile layout, keyboard controls and removal of the earlier result on replacement. Run the [live demo](W3.2.4_DEMO.md) separately with consent.
 
 For PR #69, try choosing CAD 49,000 with USD in both orders, including after a valid selection. Verify the API rejects the mismatch and keeps the prior answers, revision and any pending transfer. Check that a bare dollar sign makes no currency assumption. In Chrome, substitute a different valid citation for an earlier answer while saving a new one. Reject the changed answer, a lower revision and a different selection at the same revision before recovering the current state.

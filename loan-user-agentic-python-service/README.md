@@ -76,6 +76,8 @@ The [application API](src/api/application.py) exposes `GET` and `PUT` on `/api/v
 
 ## Intake validation
 
+An amount or rate can lose meaning if the model copies only the number. The [citation check](src/review/application_fields.py) looks at the text immediately beside the value. For example, a quoted `CAD 49,000` retains its currency even when the model selects `49,000`. A quote that omits an adjacent currency or rate type, or that repeats the selected number ambiguously, requires verification. Typed entries do not repair a missing citation.
+
 After every successful application extraction, including one with no questions, the widget requests the current revision from the [clarification endpoint](#application-clarification). The [service](src/review/clarification.py) derives an `intake` object on GET and PUT. Its `cited` and `needs_evidence` lists and the existing `remaining` list partition the fields for that revision. The client checks the lists against the extracted fields and saved answers before showing a result.
 
 | Status | Meaning | Next action |

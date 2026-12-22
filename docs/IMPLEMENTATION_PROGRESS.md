@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-22 · W3.2.4 review of PR #70
+
+**Findings and fixes.** A numeric-only model value could pair CAD 49,000 with USD from another page or hide a difference between fixed and variable rates. Using the first match in a quote could also select the wrong occurrence of a repeated number. Five new Python tests and one Chrome scenario reproduced these problems. [D74](DECISION_LOG.md#d74--preserve-units-in-intake-evidence) keeps adjacent qualifiers only when the quote supports them. Incomplete or ambiguous citations now flag the affected page and prevent a ready result.
+
+**Live recheck.** Each of the [three fictional applications](W3.2.4_DEMO.md#follow-up-verification-for-pr-70) used one fresh Mistral call through the API. The disputed application still needed its file reference. The letter still needed evidence for the typed rate. The fully cited term sheet retained CAD 64,000 and 7.25% fixed. All rechecks and edits ran locally. The [original walkthrough PDF](W3.2.4_INTAKE_EVIDENCE.pdf) remains unchanged.
+
+**Verification on macOS.** All 55 focused application tests and nine focused Chrome scenarios passed. The 682 Python tests passed in each of eight configurations and again with locked dependencies. Chrome passed 257 scripted checks (75 and 66 with review enabled, 58 per provider disabled) plus the separate live Mistral smoke test. All nine Spring tests, frontend lint, TypeScript, production build, Poetry lock and wheel checks passed. Four financial previews passed, 330 policy chunks matched and all 60 saved financial rows verified offline. Vite still warns about bundle size. Windows and a fresh paid benchmark were outside this run.
+
 ## 2026-12-22 · W3.2.4 complete intake validation
 
 The [live demo evidence (PDF)](W3.2.4_INTAKE_EVIDENCE.pdf) shows the missing rate, the selected amount and the fully cited term sheet.

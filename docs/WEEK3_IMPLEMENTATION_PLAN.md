@@ -180,6 +180,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.2.4 · Complete intake validation
 
+**PR #70 review checks.** A numeric match alone must not hide an adjacent currency or rate type. Keep a qualifier only when the cited text supports it. If the quote cuts it off, flag that page for review and keep intake open. Exercise a competing currency, equal percentages with different rate types and a shortened quote in Chrome.
+
 **Scope.** After extraction, validate the current application fields and reviewer answers together. Show the result in the existing widget, even when there were no questions. Use the seven core fields and any additional fields returned by the specialist. Leave product-specific document requirements to W3.3.
 
 **Acceptance checks.** Display unresolved questions first. Identify typed entries without PDF support and any unresolved page checks even when every question has an answer. Show readiness for policy review only when every displayed field has usable evidence. Keep the original PDF results and trace each selection to the exact page. Recompute on edit, reopen and read-only recovery. Exercise mismatched receipts, stale revisions, replacement, reset, keyboard navigation and narrow screens. Use live Mistral for extraction only. No intake action starts a policy search, sets a deadline, creates a durable case or changes a loan.

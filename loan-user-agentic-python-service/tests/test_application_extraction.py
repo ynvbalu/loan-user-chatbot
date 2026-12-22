@@ -44,6 +44,39 @@ def parse(pages, *facts):
 
 
 class FieldTests(unittest.TestCase):
+    def test_cited_currency_survives_a_numeric_only_model_value(self):
+        for raw, expected in (("CAD 49,000", "CAD"), ("49,000 cad", "CAD"),
+                              ("€49,000", "EUR"), ("49,000 €", "EUR"), ("£ 49,000", "GBP"),
+                              ("₹49,000", "INR")):
+            with self.subTest(raw=raw):
+                line = "Financing sought " + raw
+                fields = parse((line,), fact("amount", "49,000", line))
+                self.assertEqual(fields["currency"].status, "supported")
+                self.assertEqual(fields["currency"].evidence[0].value, expected)
+                proof = fields["amount"].evidence[0]
+                self.assertEqual((proof.value, proof.amount_currency, proof.quote), ("49,000.00", expected, line))
+        fields = parse(("Borrow $49,000",), fact("amount", "49,000", "Borrow $49,000"))
+        self.assertEqual(fields["currency"].status, "missing")
+
+    def test_unquoted_units_and_rate_types_require_evidence(self):
+        for key, raw, part in (("amount", "CAD 49,000", "49,000"), ("amount", "49,000 USD", "49,000"),
+                               ("amount", "€49,000", "49,000"), ("rate", "6.5% variable", "6.5%"),
+                               ("rate", "fixed 6.5%", "6.5%")):
+            with self.subTest(raw=raw):
+                field = parse((raw,), fact(key, part))[key]
+                self.assertEqual((field.status, field.invalid_pages, field.evidence), ("verify", (1,), ()))
+
+    def test_numeric_match_does_not_choose_between_two_readings_in_one_quote(self):
+        for key, quote, number in (("rate", "6.5% fixed or 6.5% variable", "6.5%"),
+                                   ("amount", "CAD 49,000 or USD 49,000", "49,000")):
+            with self.subTest(key=key):
+                field = parse((quote,), fact(key, number, quote))[key]
+                self.assertEqual((field.status, field.invalid_pages, field.evidence), ("verify", (1,), ()))
+        quote = "Fixed 6.5% or 6.5% variable"
+        field = parse((quote,), fact("rate", "6.5%", "Fixed 6.5%"),
+                      fact("rate", "6.5%", "6.5% variable"))["rate"]
+        self.assertEqual([v.value for v in field.evidence], ["6.5% fixed", "6.5% variable"])
+
     def test_incomplete_amounts_rates_and_durations_are_not_supported(self):
         for field, text, part in (
             ("amount", "We seek USD 50 000", "USD 50"),
@@ -198,8 +231,8 @@ class ExtractionTests(unittest.TestCase):
         return self.api.put(CLARIFY, json=change,
                             headers={**self.headers, "Content-Type": "application/json", **headers})
 
-    def extract_for_intake(self, *extra, omit_rate=False):
-        data = document(*PAGES, "36 months at 6.5% on 7 December 2026", "USD 49,000", "USD 50,000")
+    def extract_for_intake(self, *extra, omit_rate=False, rate="6.5%", next_page="USD 49,000"):
+        data = document(*PAGES, f"36 months at {rate} on 7 December 2026", next_page, "USD 50,000")
         self.assertEqual(self.validate(data), "valid")
 
         def fields(job):
@@ -214,6 +247,34 @@ class ExtractionTests(unittest.TestCase):
         response = self.post(data)
         self.assertEqual(response.status_code, 200)
         return response.json()
+
+    def test_intake_keeps_competing_currency_even_if_model_only_returns_digits(self):
+        self.extract_for_intake(fact("amount", "49,000", "Request CAD 49,000", page=6),
+                                next_page="Request CAD 49,000")
+        saved = self.answer(dict(key="amount", revision=1, action="select", evidence_index=1)).json()
+        self.assertEqual(saved["intake"]["status"], "needs_clarification")
+        self.assertEqual(saved["remaining"], ["currency"])
+        change = dict(key="currency", revision=2, action="select", evidence_index=0)
+        self.assertEqual(self.answer(change).status_code, 422)
+        self.assertEqual(self.questions().json(), saved)
+        ready = self.answer(dict(change, evidence_index=1)).json()
+        self.assertEqual(ready["intake"]["status"], "ready_for_policy")
+        self.assertEqual(ready["answers"][-1]["value"], "CAD")
+        self.worker.assert_called_once()
+
+    def test_intake_does_not_merge_fixed_and_variable_at_the_same_percentage(self):
+        result = self.extract_for_intake(
+            fact("rate", "6.5%", "6.5% fixed", page=5),
+            fact("rate", "6.5%", "Revised to 6.5% variable", page=6),
+            omit_rate=True, rate="6.5% fixed", next_page="Revised to 6.5% variable")
+        rate = next(field for field in result["fields"] if field["key"] == "rate")
+        self.assertEqual(rate["status"], "conflict")
+        self.assertEqual([v["value"] for v in rate["evidence"]], ["6.5% fixed", "6.5% variable"])
+        self.assertEqual(self.questions().json()["remaining"], ["rate"])
+        ready = self.answer(dict(key="rate", revision=1, action="select", evidence_index=1)).json()
+        self.assertEqual(ready["intake"]["status"], "ready_for_policy")
+        self.assertEqual(ready["answers"][0]["value"], "6.5% variable")
+        self.worker.assert_called_once()
 
     def test_complete_intake_without_questions_is_read_only_and_expires(self):
         original = self.extract_for_intake(fact("item:Application form", "7 December 2026", page=5))

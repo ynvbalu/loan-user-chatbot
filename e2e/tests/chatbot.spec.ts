@@ -899,6 +899,20 @@ if (reviewEnabled) {
     }
 
     const terms = ' 36 months at 6.5% Received 7 December 2026';
+    test('intake stays blocked when the extracted quote omits the rate type', async ({ page }) => {
+      // The test provider quotes only "36 months at 6.5%" and misses the next word.
+      const panel = await extractApplication(page, disputedFile(terms.replace('6.5%', '6.5% fixed'), false));
+      const check = panel.getByRole('region', { name: 'Intake check' });
+      await expect(check).toContainText('Clarification needed');
+      await expect(check).toContainText('7 of 8 fields cited');
+      await panel.getByRole('textbox', { name: 'Annual rate' }).fill('6.5% fixed');
+      await panel.getByRole('button', { name: 'Save answer' }).click();
+      await expect(check).toContainText('PDF evidence needed');
+      await check.locator('summary').press('Enter');
+      await expect(check.getByText('Reviewer entry · No citation · Check page 1')).toBeVisible();
+      await expect(check).not.toContainText('Ready for policy review');
+    });
+
     test('intake checks a complete PDF without questions and rechecks without resubmitting it', async ({ page }) => {
       const writes: string[] = [];
       page.on('request', request => {

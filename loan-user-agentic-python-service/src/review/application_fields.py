@@ -20,10 +20,19 @@ FieldName = Literal[
     "item:Cash-flow summary", "item:Property summary", "item:Valuation", "item:Expense summary",
 ]
 MAX_FACTS = 48
-_MONEY = re.compile(r"(?:(USD|CAD|EUR|GBP|INR|\$|€|£|₹)\s*)?"
+_CURRENCIES = r"USD|CAD|EUR|GBP|INR"
+_UNIT = rf"{_CURRENCIES}|[$€£₹]"
+_MONEY = re.compile(rf"(?:({_UNIT})\s*)?"
                     r"([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?: [0-9]{3})+|[0-9]{1,15})"
-                    r"(\.[0-9]{1,2})?(?:\s+(USD|CAD|EUR|GBP|INR))?", re.I)
+                    r"(\.[0-9]{1,2})?"
+                    rf"(?:\s*({_UNIT}))?", re.I)
 _CODES = {"€": "EUR", "£": "GBP", "₹": "INR"}
+_QUALIFIERS = {
+    "amount": (re.compile(rf"(?:\b(?:{_CURRENCIES})\s+|[$€£₹]\s*)$", re.I),
+               re.compile(rf"\s*(?:\b(?:{_CURRENCIES})\b|[$€£₹])", re.I)),
+    "rate": (re.compile(r"\b(?:fixed|variable)\s+$", re.I),
+             re.compile(r"\s*(?:fixed|variable)\b", re.I)),
+}
 
 
 class PageText(Contract):
@@ -135,6 +144,18 @@ def _proof(fact: Fact, pages: tuple[str, ...]) -> tuple[str, str] | None:
             raise ValueError("Partial duration")
     if fact.field == "reference" and (re.search(r"\w[-_]$", before) or re.match(r"[-_]\w", after)):
         raise ValueError("Partial reference")
+    if fact.field in _QUALIFIERS:
+        # A bare number can omit its currency or hide a fixed/variable disagreement.
+        # Only extend the value inside the exact quote, never the citation itself.
+        if _span(quote[match.end():], value):
+            return None  # The quote does not identify which occurrence the model meant.
+        left, right = _QUALIFIERS[fact.field]
+        prefix, suffix = left.search(before), right.match(after)
+        start = prefix.start() if prefix else len(before)
+        end = cited.start() + match.end() + (suffix.end() if suffix else 0)
+        if start < cited.start() or end > cited.end():
+            return None
+        value = page[start:end]
     return quote, value
 
 
@@ -191,6 +212,8 @@ def normalize_value(key: str, raw: str) -> dict[str, str]:
         return {key: raw}
     if key == "term":
         return {key: _duration(raw)}
+    if key == "rate" and (prefix := re.fullmatch(r"(fixed|variable) (.+%)", raw.lower())):
+        raw = f"{prefix[2]} {prefix[1]}"
     if key == "rate" and (m := re.fullmatch(
             r"([0-9]{1,3}(?:\.[0-9]{1,5})?|\.[0-9]{1,5})\s*%( fixed| variable)?", raw.lower())):
         if Decimal(m[1]) <= 100:
