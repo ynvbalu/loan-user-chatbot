@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## PR #68 · When is a literal match incomplete?
+
+The text “five years” occurs inside “twenty-five years”. A copied substring alone is insufficient. Check the characters around the selected value on the physical page, while leaving the choice of field to the model. Verify the original workflow before saving its receipt, since a read-only recovery cannot establish how many calls the first run made.
+
 ## 2026-12-22 · How can a new layout work without adding aliases?
 
 Classifying known labels duplicates work. Redacting every number would remove the evidence needed to distinguish principal from purchase price. [D69](DECISION_LOG.md#d69--extract-cited-facts-from-fictional-page-text) permits an explicit, training-only call with page text. Keep the model away from tools, enforce the input budget and verify citations independently. A quote can be authentic yet describe the wrong concept, so keep the underlying words available for human review.

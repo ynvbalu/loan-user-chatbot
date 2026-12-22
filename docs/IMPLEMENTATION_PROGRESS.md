@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-22 · W3.2.2 review of PR #68
+
+**Findings and fixes.** Seven new Python tests initially reported 15 failures, including subtests. A short quote could turn `USD 50 000` into 50, `.75%` into 75% or `twenty-five years` into five years. The checker now inspects the surrounding page text before accepting a value. A run with fields must record one model call and a consistent supervisor decision before the service saves a receipt. The application routes reject nonlocal browser origins. Oversized page text and prompts stop before model contact. Chrome now asks for a shorter file without offering recovery. See [D70](DECISION_LOG.md#d70--check-complete-values-before-saving-extraction-results).
+
+**Live extraction.** Regenerated all five fictional demo PDFs. The PDF renderer reported font cache warnings and the generator's checks passed. One Mistral call through the application API extracted USD 50,000 requested, USD 75,000 purchase price and a 60-month term from the request letter. The rate stayed missing. Receipt recovery returned the same fields with zero new calls. The [original Chrome evidence](W3.2.2_EXTRACTION_EVIDENCE.pdf) remains available.
+
+**Verification on macOS.** All 38 focused application tests passed. All 665 Python tests passed in each of eight configurations and again in the locked environment. Chrome passed 250 scripted checks across four configurations (68 and 66 with review enabled, 58 per provider disabled) plus the separate read-only live Mistral smoke test. Nine Spring tests, frontend lint, TypeScript, production build, Poetry lock and wheel inspection passed. Four financial previews passed, 330 policy chunks matched and all 60 saved evaluation rows verified offline. Vite still warns about large bundles. Windows and a fresh paid 60-run evaluation were outside this run.
+
 ## 2026-12-22 · W3.2.2 model-driven extraction
 
 The [three-page demo evidence (PDF)](W3.2.2_EXTRACTION_EVIDENCE.pdf) shows the final Chrome results and the fields a reviewer still needs to check.

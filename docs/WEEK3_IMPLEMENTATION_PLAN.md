@@ -160,6 +160,8 @@ See the [widget and API guide](../loan-user-agentic-python-service/README.md#app
 
 ## W3.2.2 · Application extraction specialist with page references
 
+**PR #68 review.** Check that the cited span covers the whole number or repayment term, including grouping, decimal points and scale. Reject inconsistent call counts and supervisor outcomes before caching a result. Check that an oversized PDF text layer or model prompt stops locally with an actionable message and that browser uploads originate on loopback.
+
 The [service guide](../loan-user-agentic-python-service/README.md#application-extraction) describes the implemented contracts and the [demo](W3.2.2_DEMO.md) covers a request letter, a term sheet and a conflict across two pages.
 
 **Scope.** After local validation require separate consent to send the fictional PDF's page text and values to Mistral. Recheck the selected bytes, session and receipt in the isolated upload flow. The LangGraph specialist asks for cited facts in one call across prose and tables. Define the output fields without a dictionary of input headings. Check each quoted value on the specified physical page before displaying it.

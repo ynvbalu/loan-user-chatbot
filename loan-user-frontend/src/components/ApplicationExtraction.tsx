@@ -88,6 +88,16 @@ export default function ApplicationExtraction({ endpoint, validationId, sessionI
           ...headers, 'Content-Type': 'application/pdf', 'X-Training-Only': 'true', 'X-Share-Page-Text': 'mistral',
         } });
       if (active.current !== controller) return;
+      if (response.status === 413) {
+        setStopped(true);
+        setError('Too much text for extraction. No model call was made. Choose a shorter training PDF and validate it again.');
+        return;
+      }
+      if (response.status === 403) {
+        setStopped(true);
+        setError('Open the chatbot on localhost to review training files.');
+        return;
+      }
       if ([404, 409, 410, 422].includes(response.status)) {
         setStopped(true);
         setError('No matching result. Replace the PDF and validate again before starting another extraction.');
@@ -121,7 +131,7 @@ export default function ApplicationExtraction({ endpoint, validationId, sessionI
         {!retry && <>
           <Typography variant="body2" color="text.secondary">
             Mistral reads the text on every page to find fields in paragraphs and tables.
-            Use fictional files only. One paid call clears any pending transfer.
+            Use fictional files only. Starting extraction clears any pending transfer and can make one paid call.
           </Typography>
           <FormControlLabel control={<Checkbox checked={shareText} disabled={busy}
             onChange={event => setShareText(event.target.checked)} />}

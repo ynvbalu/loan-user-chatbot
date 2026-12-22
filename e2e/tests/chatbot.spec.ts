@@ -814,9 +814,9 @@ if (reviewEnabled) {
   }
 
   // Tiny ASCII PDF with a different requested amount on each physical page.
-  function disputedFile() {
+  function disputedFile(extraText = '') {
     const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>'];
-    for (const rows of [['Facility: Equipment loan', 'Costs USD 75,000 and we seek USD 48,000'],
+    for (const rows of [['Facility: Equipment loan' + extraText, 'Costs USD 75,000 and we seek USD 48,000'],
       ['Dossier JW-021', 'Financing sought USD 49,000']]) {
       const stream = 'BT /F1 12 Tf 20 450 Td (' + rows.join(') Tj 0 -20 Td (') + ') Tj ET\n';
       objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /Resources << /Font << /F1 7 0 R >> >>' +
@@ -880,6 +880,18 @@ if (reviewEnabled) {
   });
 
   if (process.env.E2E_PROVIDER !== 'openai') {
+    test('oversized application text stops locally without offering recovery', async ({ page }) => {
+      await openChat(page);
+      const panel = await openApplication(page);
+      await panel.locator('input[type=file]').setInputFiles(disputedFile(' training'.repeat(8000)));
+      await panel.getByRole('checkbox').check();
+      await panel.getByRole('button', { name: 'Upload and validate' }).click();
+      await panel.getByRole('checkbox', { name: /Send all page text/ }).check();
+      await panel.getByRole('button', { name: 'Extract fields with Mistral' }).click();
+      await expect(panel.getByText(/No model call was made.*shorter training PDF/)).toBeVisible();
+      await expect(panel.getByRole('button', { name: 'Recover extraction' })).toHaveCount(0);
+    });
+
     test('application extraction recovers a lost reply without a second model request', async ({ page }) => {
       await openChat(page);
       const panel = await openApplication(page);

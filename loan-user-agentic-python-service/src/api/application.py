@@ -1,7 +1,9 @@
 """A local file check. Never pass file content or a filename to the chat agent."""
 
 import asyncio
+import json
 import os
+import re
 import subprocess
 import sys
 from hashlib import sha256
@@ -12,6 +14,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from starlette.requests import ClientDisconnect
 
 from src.config.settings import TURN_TIMEOUT_SECONDS
+from src.core.context import ContextLimitExceeded
 from src.core.memory import conversation, retained_review
 from src.core.turn_deadline import Deadline
 from src.review import pdf_check
@@ -26,6 +29,12 @@ def _require_enabled(request: Request, response: Response):
     response.headers.update(NO_STORE)
     if request.app.state.review_graph is None:
         raise HTTPException(404, "File review is disabled.", headers=NO_STORE)
+    # The chat API allows cross-origin requests. Only local browser pages may
+    # upload training files, initiate paid extraction or retrieve evidence.
+    origins = request.headers.getlist("origin")
+    if origins and (len(origins) != 1 or not re.fullmatch(
+            r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?", origins[0], re.I)):
+        raise HTTPException(403, "Use the local application.", headers=NO_STORE)
 
 
 @router.get("/application")
@@ -86,7 +95,13 @@ def _check_pdf(content: bytes) -> PdfCheck:
 
 
 def _read_pages(content: bytes) -> PageText:
-    return PageText.model_validate_json(_parse(content, "--extract"))
+    payload = _parse(content, "--extract")
+    try:
+        return PageText.model_validate_json(payload)
+    except ValueError:
+        if json.loads(payload) == {"outcome": "text_limit"}:
+            raise ContextLimitExceeded from None
+        raise
 
 
 async def _parse_in_slot(worker, content: bytes):
@@ -219,11 +234,7 @@ async def extract_application(
                 del content
             state = await asyncio.to_thread(graph.run, source, x_review_session, x_review_request, limit)
             case = state["case"]
-            if (case.session_id != x_review_session or case.request_id != x_review_request
-                    or case.revision != 1 or len(case.decisions) != 2 or len(case.checks) != 1
-                    or case.decisions[0].step != "extract" or case.checks[0].worker != "extract"
-                    or case.decisions[-1].step not in ("show_fields", "needs_evidence", "manual_review")
-                    or (case.decisions[-1].step == "manual_review") != (not state["fields"])):
+            if case.session_id != x_review_session or case.request_id != x_review_request:
                 raise ValueError("Unexpected extraction result")
             result = ExtractionResult(request_id=x_review_request, validation_id=x_validation_request,
                                       byte_count=check.result.byte_count, pages=pages, fields=state["fields"],
@@ -233,6 +244,8 @@ async def extract_application(
             return result
     except HTTPException:
         raise
+    except ContextLimitExceeded:
+        raise HTTPException(413, "Too much text. Use a shorter training PDF.", headers=NO_STORE) from None
     except (TimeoutError, subprocess.TimeoutExpired):
         raise HTTPException(504, "Extraction timed out.", headers=NO_STORE) from None
     except ClientDisconnect:

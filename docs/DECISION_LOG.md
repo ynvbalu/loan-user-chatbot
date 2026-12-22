@@ -2,6 +2,10 @@
 
 Status as of 2026-12-22. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D70 · Check complete values before saving extraction results
+
+**Adopted · 2026-12-22.** Check value boundaries in the cited page, including when the quote itself is short. Save fields only after verifying a single observed model call and a consistent supervisor decision. Limit browser application requests to local origins. Report text and prompt limits before provider contact so the user can shorten the training file.
+
 ## D69 · Extract cited facts from fictional page text
 
 **Adopted · 2026-12-22.** A heading dictionary already decided what each label meant. Replace D68 with one structured Mistral call using all bounded, numbered training pages and no tools. Require fresh page-text consent. Reject a label-only client. Verify literal evidence, normalize values locally and show conflicts. Meaning and completeness still require a reviewer. Never use real applicant records in this training workflow.

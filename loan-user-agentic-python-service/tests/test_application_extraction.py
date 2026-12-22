@@ -12,6 +12,8 @@ from test_application import document
 from src.config import settings
 from src.config.provider import Provider
 from src.core import memory
+from src.core.context import ContextLimitExceeded
+from src.core.token_usage import TokenCallback
 from src.main import create_app
 from src.review import extraction
 from src.review.application_fields import MAX_FACTS, Fact, PageText, bind
@@ -28,6 +30,8 @@ def fact(field, value, quote=None, page=1, uncertain=False):
 
 
 def proposed(job):
+    # Exercise the same usage boundary as the real client.
+    TokenCallback().on_chat_model_start({}, [], run_id=uuid4())
     return extraction.Extraction(task=job.task, facts=(
         fact("product", "Equipment loan", PAGES[0]), fact("amount", "USD 48,000", PAGES[1], 2),
         fact("reference", "JW-021", PAGES[2], 3),
@@ -39,6 +43,28 @@ def parse(pages, *facts):
 
 
 class FieldTests(unittest.TestCase):
+    def test_incomplete_amounts_rates_and_durations_are_not_supported(self):
+        for field, text, part in (
+            ("amount", "We seek USD 50 000", "USD 50"),
+            ("asset_cost", "Costs 12\u202f345.00", "345.00"),
+            ("rate", "Annual rate .75%", "75%"),
+            ("cash_flow", "Balance 1,500-", "1,500"),
+            ("amount", "Funding USD 2 mn", "USD 2"),
+            ("term", "Over twenty-five years", "five years"),
+            ("term", "Over twenty five years", "five years"),
+            ("term", "Term 2 years and 6 months", "2 years"),
+            ("term", "Term 2 years and 6 months", "6 months"),
+        ):
+            with self.subTest(text=text, value=part), self.assertRaises(ValueError):
+                parse((text,), fact(field, part))
+
+    def test_complete_numbers_and_terms_survive_normalization(self):
+        fields = parse(("We seek USD 50\u00a0000 over twenty-five years at .75%.",),
+                       fact("amount", "USD 50 000"), fact("term", "twenty-five years"), fact("rate", ".75%"))
+        for field, value in (("amount", "50,000.00"), ("term", "300 months"), ("rate", "0.75%")):
+            self.assertEqual(fields[field].status, "supported")
+            self.assertEqual(fields[field].evidence[0].value, value)
+
     def test_empty_and_oversize_pages_never_reach_model(self):
         for texts in ((), ("",), ("Hello", "\t"), ("é" * 32769,)):
             with self.assertRaises(ValueError):
@@ -242,11 +268,64 @@ class ExtractionTests(unittest.TestCase):
     def test_unfamiliar_prose_is_sent_and_no_facts_leaves_every_core_field_missing(self):
         data = document("Unrelated notes with no application labels")
         self.validate(data)
-        self.worker.side_effect = lambda job: extraction.Extraction(task=job.task, facts=())
+        self.worker.side_effect = lambda job: proposed(job).model_copy(update={"facts": ()})
         body = self.post(data).json()
         self.assertEqual(body["decisions"][-1]["step"], "needs_evidence")
         self.assertTrue(all(field["status"] == "missing" for field in body["fields"]))
         self.worker.assert_called_once()
+
+    def test_no_recoverable_fields_without_a_recorded_model_call(self):
+        self.validate()
+        self.worker.side_effect = lambda job: extraction.Extraction(
+            task=job.task, facts=(fact("product", "Equipment loan", PAGES[0]),))
+        self.assertEqual(self.post().status_code, 503)
+        self.assertEqual(self.api.get(EXTRACT + "/receipt", headers=self.headers).status_code, 410)
+        self.assertEqual(self.post().status_code, 410)
+        self.worker.assert_called_once()
+
+    def test_invalid_supervisor_result_is_not_cached(self):
+        self.validate()
+        graph = self.api.app.state.extraction_graph
+        run = graph.run
+
+        def inconsistent(*args):
+            state = run(*args)
+            case = state["case"]
+            wrong = case.decisions[1].model_copy(update={"step": "show_fields", "reason": "fields_ready"})
+            state["case"] = case.model_copy(update={"decisions": (case.decisions[0], wrong)})
+            return state
+
+        with patch.object(graph, "run", side_effect=inconsistent):
+            self.assertEqual(self.post().status_code, 503)
+            self.assertEqual(self.api.get(EXTRACT + "/receipt", headers=self.headers).status_code, 410)
+
+    def test_browser_origin_must_be_local_even_with_consent(self):
+        self.validate()
+        for origin in ("null", "https://example.invalid", "http://localhost.example.invalid"):
+            self.assertEqual(self.post(Origin=origin).status_code, 403)
+        self.worker.assert_not_called()
+        self.assertEqual(self.post(Origin="http://127.0.0.1:3001").status_code, 200)
+        self.assertEqual(self.api.get(EXTRACT + "/receipt", headers={
+            **self.headers, "Origin": "https://example.invalid"}).status_code, 403)
+
+    def test_text_limit_is_local_and_does_not_offer_a_receipt(self):
+        data = document("Training " * 8000)
+        self.assertEqual(self.validate(data), "valid")
+        response = self.post(data)
+        self.assertEqual(response.status_code, 413)
+        self.assertEqual(self.api.get(EXTRACT + "/receipt", headers=self.headers).status_code, 410)
+        self.worker.assert_not_called()
+
+    def test_prompt_limit_stops_before_model_and_does_not_leak_details(self):
+        self.validate()
+        model, budget = Mock(), Mock()
+        budget.remaining_tokens.side_effect = ContextLimitExceeded("private text")
+        self.worker.side_effect = self.original
+        with patch.object(extraction.chat, "client", return_value=(model, budget)):
+            response = self.post()
+        self.assertEqual(response.status_code, 413)
+        self.assertNotIn("private text", response.text)
+        model.invoke.assert_not_called()
 
     def test_timeout_is_sanitized_without_repeating_work(self):
         self.validate()

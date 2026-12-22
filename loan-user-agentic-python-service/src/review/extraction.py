@@ -9,6 +9,7 @@ from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 from pydantic import Field
 
+from src.core.context import ContextLimitExceeded
 from src.core.token_usage import track_usage, usage_context
 from src.core.turn_deadline import Deadline, deadline, remaining
 from src.rag import chat
@@ -101,7 +102,7 @@ def _extract(state: State) -> dict:
         fields = bind(job.source, answer.facts)
         finding = "fields_ready" if all(f.status == "supported" for f in fields) else "fields_incomplete"
         return {"fields": fields, "case": case.complete(task, finding)}
-    except TimeoutError:
+    except (TimeoutError, ContextLimitExceeded):
         raise
     except Exception:
         # Do not surface or log PDF values, validation errors or provider replies.

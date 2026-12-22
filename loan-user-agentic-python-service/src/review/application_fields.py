@@ -6,7 +6,7 @@ import re
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from .pdf_check import MAX_BYTES, MAX_PAGES, MAX_TEXT
 from .supervisor import Contract, Decision, ValidationSummary
@@ -20,7 +20,8 @@ FieldName = Literal[
     "item:Cash-flow summary", "item:Property summary", "item:Valuation", "item:Expense summary",
 ]
 MAX_FACTS = 48
-_MONEY = re.compile(r"(?:(USD|CAD|EUR|GBP|INR|\$|€|£|₹)\s*)?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,15})"
+_MONEY = re.compile(r"(?:(USD|CAD|EUR|GBP|INR|\$|€|£|₹)\s*)?"
+                    r"([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?: [0-9]{3})+|[0-9]{1,15})"
                     r"(\.[0-9]{1,2})?(?:\s+(USD|CAD|EUR|GBP|INR))?", re.I)
 _CODES = {"€": "EUR", "£": "GBP", "₹": "INR"}
 
@@ -69,6 +70,26 @@ class ExtractionResult(Contract):
     transfer_cancelled: bool
     replayed: bool = False
 
+    @model_validator(mode="after")
+    def verified_run(self):
+        # A receipt can replay with zero calls only after the original run was checked.
+        checks = self.validation.checks
+        if (self.validation.revision != 1 or len(checks) != 1 or checks[0].worker != "extract"
+                or checks[0].output_valid != bool(self.fields) or (self.replayed and self.model_calls)):
+            raise ValueError("Unexpected extraction checks")
+        stop = Decision(step="manual_review", reason="unverified")
+        if self.fields:
+            keys = {field.key for field in self.fields}
+            if (not checks[0].input_valid or (not self.replayed and self.model_calls != 1)
+                    or len(keys) != len(self.fields) or not keys.issuperset(CORE)):
+                raise ValueError("Unverified extraction result")
+            stop = (Decision(step="show_fields", reason="fields_ready")
+                    if all(field.status == "supported" for field in self.fields)
+                    else Decision(step="needs_evidence", reason="fields_incomplete"))
+        if self.decisions != (Decision(step="extract", reason="application_validated"), stop):
+            raise ValueError("Inconsistent extraction route")
+        return self
+
 
 def _words(text: str) -> str:
     return " ".join(text.split())
@@ -99,8 +120,17 @@ def _proof(fact: Fact, pages: tuple[str, ...]) -> tuple[str, str] | None:
     if fact.field in ("amount", "asset_cost", "cash_flow", "rate"):
         # Do not turn a signed number, percentage or scaled amount into a smaller positive sum.
         if (re.search(r"[-−(]\s*(?:(?:[A-Z]{3}|[$£€₹])\s*)?$", before)
-                or re.match(r"\s*(?:%|(?:hundred|thousand|million|billion)\b)", after, re.I)):
+                or (value[0].isdigit() and before.endswith("."))
+                or (re.search(r"\d $", before) and re.match(r"\d{3}(?!\d)", value))
+                or (value[-1].isdigit() and re.match(r" \d{3}(?!\d)", after))
+                or re.match(r"\s*(?:%|[-−]|(?:hundred|thousand|million|billion|k|m|mn|bn)\b)", after, re.I)):
             raise ValueError("Partial numeric value")
+    if fact.field == "term":
+        # Check the page, since a shortened quote can hide part of a duration.
+        if (re.search(r"\b(?:" + "|".join(_TENS) + r")[ -]$", before, re.I)
+                or re.search(r"\byears?,? (?:and )?$", before, re.I)
+                or re.match(r",? (?:and )?(?:\d+|[a-z-]+) months?\b", after, re.I)):
+            raise ValueError("Partial duration")
     if fact.field == "reference" and (re.search(r"\w[-_]$", before) or re.match(r"[-_]\w", after)):
         raise ValueError("Partial reference")
     return quote, value
@@ -146,7 +176,7 @@ def _values(key: str, raw: str) -> dict[str, str]:
         m = _MONEY.fullmatch(raw)
         if m:
             prefix, whole, cents, suffix = m.groups()
-            amount = Decimal(whole.replace(",", "") + (cents or ""))
+            amount = Decimal(whole.replace(",", "").replace(" ", "") + (cents or ""))
             if (amount > 0 or key == "cash_flow") and amount < 10**15 and not (prefix and suffix):
                 values = {key: f"{amount:,.2f}"}
                 code = (prefix or suffix or "").upper()
@@ -159,7 +189,8 @@ def _values(key: str, raw: str) -> dict[str, str]:
         return {key: raw}
     if key == "term":
         return {key: _duration(raw)}
-    if key == "rate" and (m := re.fullmatch(r"([0-9]{1,3}(?:\.[0-9]{1,5})?)\s*%( fixed| variable)?", raw.lower())):
+    if key == "rate" and (m := re.fullmatch(
+            r"([0-9]{1,3}(?:\.[0-9]{1,5})?|\.[0-9]{1,5})\s*%( fixed| variable)?", raw.lower())):
         if Decimal(m[1]) <= 100:
             return {key: f"{Decimal(m[1]).normalize():f}%{m[2] or ''}"}
     if key == "reference" and re.fullmatch(r"(?=.*[0-9])[A-Za-z0-9_-]{2,40}", raw):

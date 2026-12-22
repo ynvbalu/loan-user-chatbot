@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #68 review.** Test partial figures and terms, consent from local browser origins, extraction input limits and recovery of verified results. Keep the model responsible for interpreting the layout.
+
 **2026-12-22 · W3.2.2 revised locally.** Mistral now selects fields in letters, tables and forms after explicit page-sharing consent. Python verifies each value against its cited page and retains conflicting evidence. Validation and recovery stay local. See the [live results](IMPLEMENTATION_PROGRESS.md#2026-12-22--w322-model-driven-extraction).
 
 **2026-12-22 · W3.2.2 implemented locally.** The [application extraction specialist](W3.2.2_DEMO.md) shows evidence for each supported field. The next intake step is clarification of gaps and disagreements. Policy checks and persistent cases remain separate.
