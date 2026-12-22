@@ -859,6 +859,9 @@ const financeReply = {
   }] },
 };
 
+const retrieveDecision = { step: 'retrieve', reason: 'source_selected' };
+const assessDecision = { step: 'assess', reason: 'passages_found' };
+
 test('explicit public review isolates the draft, binds the evidence and retries the same request', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
@@ -873,7 +876,8 @@ test('explicit public review isolates the draft, binds the evidence and retries 
     if (starts.length === 1) return route.abort();
     return route.fulfill({ json: { ...financeReply, financial_source: 'regulation', request_id: body.request_id,
       replayed: true, transfer_cancelled: false, steps: ['retrieve', 'assess', 'cite'],
-      metadata: { model_calls: 0, latency_ms: 5 } } });
+      supervisor: [retrieveDecision, assessDecision, { step: 'cite', reason: 'verified' }],
+      metadata: { model_calls: 0, tool_calls: 0, latency_ms: 5 } } });
   });
   await openChat(page);
   await page.getByPlaceholder(/Type your message/).fill('Keep this private draft');
@@ -888,6 +892,10 @@ test('explicit public review isolates the draft, binds the evidence and retries 
   await start.click();
   await panel.getByRole('button', { name: 'Retry review' }).click();
   await expect(panel.getByRole('blockquote')).toContainText('Example extract');
+  await expect(panel.getByText(/Replayed result · 0 Mistral model calls/)).toBeVisible();
+  await panel.getByText('Supervisor decisions').press('Enter');
+  await expect(panel.getByText(/passed the evidence and source checks/)).toBeVisible();
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
   expect(starts).toHaveLength(2);
   expect(starts[1]).toEqual({ ...starts[0], replay_only: true });
   expect(starts[0].text).toBe('Which records?');
@@ -900,6 +908,90 @@ test('explicit public review isolates the draft, binds the evidence and retries 
   expect(unexpected).toBe(0);
   await page.getByRole('button', { name: 'Back to chat' }).click();
   await expect(page.getByPlaceholder(/Type your message/)).toHaveValue('Keep this private draft');
+});
+
+test('supervisor explains skipped assessment, unsupported questions and manual stops without new calls', async ({ page }) => {
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
+  const outcomes = [
+    [retrieveDecision, { step: 'insufficient', reason: 'no_passages' }],
+    [retrieveDecision, assessDecision, { step: 'insufficient', reason: 'unsupported' }],
+    [retrieveDecision, assessDecision, { step: 'manual_review', reason: 'unverified' }],
+    [retrieveDecision, { step: 'manual_review', reason: 'call_limit' }],
+    [retrieveDecision, { step: 'manual_review', reason: 'invalid_passages' }],
+  ];
+  let starts = 0;
+  await page.route('**/api/v1/review/evidence', route => {
+    const supervisor = outcomes[starts++];
+    return route.fulfill({ json: { ...financeReply, data: null, status: 'MESSAGE', financial_source: 'regulation',
+      request_id: route.request().postDataJSON().request_id, replayed: false, transfer_cancelled: false,
+      steps: supervisor.map(d => d.step), supervisor,
+      metadata: { model_calls: supervisor.length === 3 ? 1 : 0, tool_calls: 1, latency_ms: 150 } } });
+  });
+  await openChat(page);
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  const reasons = [/model check was skipped/, /did not support the full question/,
+    /selection could not be verified/, /reached its call limit/, /failed the source checks/];
+  for (const [i, reason] of reasons.entries()) {
+    await panel.getByRole('textbox').fill('Which section ' + (i + 1) + '?');
+    await panel.getByRole('button', { name: 'Start live review' }).click();
+    await panel.getByText('Supervisor decisions').click();
+    await expect(panel.getByText(reason)).toBeVisible();
+    await expect(panel.getByText(i < 2 ? /Which section or event/ : /Check the selected source manually/)).toBeVisible();
+    await expect(panel.getByRole('blockquote')).toHaveCount(0);
+    if (i === 0) await expect(panel.getByText('Retrieve → Insufficient evidence')).toBeVisible();
+    expect(starts).toBe(i + 1);
+  }
+});
+
+test('the widget suppresses citations when supervisor decisions disagree with the path', async ({ page }) => {
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
+  await page.route('**/api/v1/review/evidence', route => route.fulfill({ json: {
+    ...financeReply, request_id: route.request().postDataJSON().request_id, financial_source: 'regulation',
+    replayed: false, transfer_cancelled: false, steps: ['retrieve', 'assess', 'cite'],
+    supervisor: [retrieveDecision, assessDecision, { step: 'cite', reason: 'unsupported' }],
+    metadata: { model_calls: 1, tool_calls: 1, latency_ms: 15 },
+  } }));
+  await openChat(page);
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  await panel.getByRole('textbox').fill('Which records?');
+  await panel.getByRole('button', { name: 'Start live review' }).click();
+  await expect(panel.getByRole('alert')).toContainText('No verified result');
+  await expect(panel.getByRole('blockquote')).toHaveCount(0);
+  await expect(panel.getByText('Supervisor decisions')).toHaveCount(0);
+});
+
+test('supervised reviews reject contradictory usage or a citation from a different edition', async ({ page }) => {
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
+  const inconsistent = [
+    { replayed: false, model_calls: 0, tool_calls: 1 },
+    { replayed: true, model_calls: 0, tool_calls: 1 },
+    { replayed: false, model_calls: 1, tool_calls: 2 },
+    { replayed: false, model_calls: 1, tool_calls: 1, edition: '2021-01-01' },
+  ];
+  let count = 0;
+  await page.route('**/api/v1/review/evidence', route => {
+    const { replayed, model_calls, tool_calls, edition } = inconsistent[count++];
+    const citation = financeReply.data.citations[0];
+    return route.fulfill({ json: {
+      ...financeReply, request_id: route.request().postDataJSON().request_id, financial_source: 'regulation',
+      data: { ...financeReply.data, citations: [{ ...citation, edition: edition ?? citation.edition }] },
+      replayed, transfer_cancelled: false, steps: ['retrieve', 'assess', 'cite'],
+      supervisor: [retrieveDecision, assessDecision, { step: 'cite', reason: 'verified' }],
+      metadata: { model_calls, tool_calls, latency_ms: 15 },
+    } });
+  });
+  await openChat(page);
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  for (const i of inconsistent.keys()) {
+    await panel.getByRole('textbox').fill('Which records? ' + i);
+    await panel.getByRole('button', { name: 'Start live review' }).click();
+    await expect(panel.getByRole('alert')).toContainText('No verified result', { timeout: 3000 });
+    await expect(panel.getByRole('blockquote')).toHaveCount(0);
+  }
+  expect(count).toBe(inconsistent.length);
 });
 
 test('a gateway error can only recover an existing review before a new paid start', async ({ page }) => {

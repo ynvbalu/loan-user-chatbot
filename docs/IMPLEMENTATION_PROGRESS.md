@@ -1,5 +1,23 @@
 # Implementation progress
 
+## 2026-12-21 · PR #65 review
+
+**Findings and fixes.** Regression tests reproduced a crash on an empty sample update, acceptance of inconsistent supervisor history, assessment of mixed or stale passages and display of citations with contradictory usage. The [supervisor](../loan-user-agentic-python-service/src/review/supervisor.py) checks the starting reason and prior call budget. The [review graph](../loan-user-agentic-python-service/src/review/evidence.py) stops before sending an invalid shortlist to Mistral. The [widget](../loan-user-frontend/src/services/review.ts) checks the recorded calls and the pinned edition. All 73 passages in the current index passed validation.
+
+**Live checks.** At `ba1488f`, three Mistral API checks reproduced the original frontend outcomes. Each replay returned the same supervisor decisions with zero model and tool calls. Reset made all three receipts unavailable. The separate live browser smoke test passed. Page 4 of the [evidence report](W3.1.4_SUPERVISOR_EVIDENCE.pdf) records the rerun.
+
+**Verification on macOS.** All 614 Python tests passed in each of eight scripted configurations and the locked environment. Each provider passed 55 Chrome tests with reviews enabled and 53 disabled. Nine Spring tests, lint, TypeScript, build, Poetry lock validation, wheel inspection and four offline financial previews passed. The 330 policy chunks and 60 stored evaluation rows matched. Vite still warns about bundles over 500 kB. Windows and a fresh paid 60-run comparison were outside this review.
+
+## 2026-12-21 · W3.1.4 supervisor transitions
+
+[Review evidence (PDF)](W3.1.4_SUPERVISOR_EVIDENCE.pdf) includes the transition diagram, live frontend results, citation links and test matrix for commit `312ba6d`.
+
+Both review graphs now return to a [supervisor](../loan-user-agentic-python-service/src/review/supervisor.py) before each step. Empty searches skip model assessment, unsupported questions prompt clarification and an unverified selection stops for manual inspection. The [public panel](../loan-user-frontend/src/components/EvidenceReview.tsx) displays the actual route and **Supervisor decisions**, including on replay. Only a sample policy lookup can retry automatically. See the [widget guide](../loan-user-agentic-python-service/README.md#explicit-file-review).
+
+**Live Mistral on macOS.** Three new frontend reviews each recorded one search and one model call. The CFPB review cited § 1024.40(a)(1) in 1.29 s. The archived VA manual could not establish current staffing and the supervisor requested clarification in 0.98 s. A question about default after reinstatement cited § 2.05 on page 17 in 1.19 s. Both supported reviews selected one of five passages. The separate read-only Mistral browser smoke test also passed.
+
+**Regression checks.** All 609 Python tests passed in eight scripted configurations and again with locked dependencies. Chrome passed 54 tests with reviews enabled and 52 disabled for each of Mistral and OpenAI. Nine Java tests, lint, TypeScript, the production build, lockfile validation, wheel inspection and four offline financial previews passed. The 330 policy chunks and 60 saved evaluation rows matched. Vite still warns about bundles over 500 kB. Windows and a new paid 60-run comparison were not run. Shared case contracts, uploads and persisted human review remain future work.
+
 ## 2026-12-21 · PR #64 review
 
 **Findings and fixes.** A question about reinstatement after default could select a passage about the reverse sequence. The [assignment check](../loan-user-agentic-python-service/src/rag/financial_clauses.py) now distinguishes both sequences, and the [evidence guard](../loan-user-agentic-python-service/src/rag/financial_guards.py) requires the requested order. A lost reply could trigger another paid lookup after receipt eviction. [Recovery](../loan-user-agentic-python-service/src/api/review.py) now checks for the original receipt before consuming a turn. Reopening the panel after a source disappeared could switch to offline samples and lose the question. The [widget](../loan-user-frontend/src/components/ChatbotWidget.tsx) keeps the chosen mode and disables submission until the source is available. Regression tests reproduced all three problems before the fixes.

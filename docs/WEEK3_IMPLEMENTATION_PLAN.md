@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.1.3 · Explicit workflow routing implemented locally · 21 December 2026**
+**W3.1.4 · Supervisor transitions implemented locally · 21 December 2026**
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -116,11 +116,33 @@ The [Review file action](../loan-user-agentic-python-service/README.md#explicit-
 - Show the actual steps and outcome in the widget. Preserve unsent drafts, policy strategy and source boundaries. Distinguish missing evidence, a draft and manual review. Never pass review results into model history, refresh Spring data or fall back to a chat turn after an error.
 - Test the four samples, disabled mode, malformed input, replay, pending transfers, concurrent turns, keyboard controls, narrow screens and New Chat. File uploads, real policy retrieval inside reviews and saved cases remain later milestones.
 
+## W3.1.4 · Supervisor transitions
+
+**PR #65 review checks.** An empty sample worker update should end in manual review. A mixed or malformed public shortlist must stop before assessment, including when only the unselected passage is invalid. Verify that inconsistent decision histories and contradictory usage on fresh and replayed results cannot appear as successful reviews.
+
+The [supervisor](../loan-user-agentic-python-service/src/review/supervisor.py) is a LangGraph node in both workflows. Only it chooses the next step. A terminal node ends the run. The [widget](../loan-user-frontend/src/components/EvidenceReview.tsx) shows the path and the reasons for each public decision.
+
+| Observation | Next step |
+| --- | --- |
+| Public source selected | Retrieve passages from that source |
+| No passages returned | Stop and ask for a narrower question or a different source |
+| Any passage fails the source, edition or location checks | Stop for manual review before the paid assessment and withhold the shortlist |
+| All returned passages pass the checks | Assess the question against those passages once |
+| Selection and citations verified | Show the cited extracts |
+| Question only partly supported or unsupported | Ask for clarification without a citation |
+| Invalid selection, stale result or budget exhausted | Stop for manual review |
+| Sample intake complete or missing items | Check sample policy or request the missing items |
+| Sample policy ready or timed out | Draft on success, retry once after timeout, then stop for manual review |
+
+Use a deterministic supervisor in both review graphs. Allow only the next step justified by the last completed operation. Count steps and calls before dispatch, enforce the turn deadline and stop safely if nothing changed. A sample policy timeout can retry once. A paid operation must never retry automatically.
+
+**Acceptance checks.** Keep the four sample paths. In public reviews skip assessment on an empty search, cite only verified selections and ask for clarification when support is missing. Show the actual path and reasons in the widget, including on receipt replay. Test invalid transitions, exhausted budgets, repeated state, timeout, reset and isolation from loan actions. Check both existing public collections with fresh Mistral calls. Shared specialist contracts and uploads remain separate steps.
+
 ## Implementation sequence
 
 Deliver one independently testable change at a time. Proposed file locations are relative to the existing services. Use the outer Python `src/` tree. Preserve the [Week 2 baseline](WEEK2_FINANCIAL_EVALUATION_REPORT.md) throughout.
 
-**Start with the foundation.** W3.1.1 captures the plan. W3.1.2 exercises a bounded graph with scripted nodes. In W3.1.3 add explicit routing. In W3.1.4 implement the supervisor's allowed transitions. In W3.1.5 validate shared state and each specialist's input and output before connecting any PDF or model.
+**Start with the foundation.** W3.1.1 captures the plan. W3.1.2 exercises a bounded graph with scripted nodes. W3.1.3 adds explicit routing and W3.1.4 enforces allowed transitions. In W3.1.5 validate shared state and each specialist's input and output before connecting application PDFs or new specialists.
 
 | Work | Scope and likely touchpoints | Acceptance check |
 | --- | --- | --- |

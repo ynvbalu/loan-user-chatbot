@@ -125,7 +125,8 @@ async def review_public_document(body: EvidenceStart, request: Request, response
     reply, usage = await _measured_request(body, request)
     return EvidenceResponse(**reply.structured.model_dump(), metadata=usage, retrieval=reply.retrieval,
                             request_id=body.request_id, financial_source=body.financial_source,
-                            steps=reply.steps, transfer_cancelled=reply.transfer_cancelled, replayed=reply.replayed)
+                            steps=tuple(d.step for d in reply.supervisor), supervisor=reply.supervisor,
+                            transfer_cancelled=reply.transfer_cancelled, replayed=reply.replayed)
 
 
 async def _measured_request(user_input: UserInput | EvidenceStart, request: Request | None) -> tuple[Reply, RequestMetrics]:

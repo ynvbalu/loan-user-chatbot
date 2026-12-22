@@ -19,6 +19,7 @@ HOME = SERVICE / "var" / "financial"
 CFPB = "https://www.consumerfinance.gov/rules-policy/regulations/1024/"
 VA = "https://www.benefits.va.gov/WARMS/docs/admin26/m26_03/Manual_26_3.pdf"
 VA_CAPTURE = "https://web.archive.org/web/20220707225024id_/" + VA
+VA_LOCATIONS = ((16, "2.05"), (17, "2.05"), (17, "2.06"), (18, "2.06"), (19, "2.06"), (20, "2.06"))
 
 
 @dataclass(frozen=True)
@@ -170,9 +171,7 @@ def manual(source, data):
                         or code != {None: "2.05", "2.05": "2.06", "2.06": "2.07"}.get(section)):
                     raise IngestionError("Unexpected VA section boundary")
                 if code == "2.07":
-                    if number != 20 or [(r["page"], r["anchor"]) for r in rows] != [
-                        (16, "2.05"), (17, "2.05"), (17, "2.06"), (18, "2.06"), (19, "2.06"), (20, "2.06")
-                    ]:
+                    if number != 20 or tuple((r["page"], r["anchor"]) for r in rows) != VA_LOCATIONS:
                         raise IngestionError("Incomplete VA section range")
                     return rows
                 section = code
