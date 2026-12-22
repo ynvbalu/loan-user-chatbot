@@ -43,5 +43,5 @@ export function readApplication(value: unknown, requestId: string, size: number,
           (i > 0 && p <= unreadable_pages[i - 1]))) return;
   } else if (!['invalid_pdf', 'encrypted', 'too_many_pages'].includes(outcome) ||
              pages !== null || unreadable_pages.length) return;
-  return { outcome, pages, unreadable_pages, cancelled: result.transfer_cancelled };
+  return { requestId, outcome, pages, unreadable_pages, cancelled: result.transfer_cancelled };
 }

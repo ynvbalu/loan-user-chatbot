@@ -11,6 +11,8 @@ from src.api.application import router as application_router
 from src.api.metrics import router as metrics_router
 from src.api.review import router as review_router
 from src.api.routes import router
+from src.config import settings
+from src.config.provider import Provider
 from src.config.settings import METRICS_DB_PATH, PROMPT_VERSION, setup_logging
 from src.core.metrics_store import MetricsStore
 from src.review import create_review_graph
@@ -72,8 +74,12 @@ def create_app(metrics_path: Path | None = METRICS_DB_PATH) -> FastAPI:
     app.state.metrics = MetricsStore(metrics_path) if metrics_path is not None else None
     app.state.review_graph = create_review_graph()
     app.state.upload_slots = asyncio.Semaphore(2)
+    app.state.extraction_graph = None
     app.state.evidence_graph = None
     if app.state.review_graph is not None:
+        if settings.LLM_PROVIDER == Provider.MISTRAL:
+            from src.review.extraction import ExtractionGraph
+            app.state.extraction_graph = ExtractionGraph()
         from src.core import financial_chat
         if financial_chat.sources():
             from src.review.evidence import EvidenceGraph

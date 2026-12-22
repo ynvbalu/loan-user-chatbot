@@ -1,5 +1,13 @@
 # Brainstorming and open questions
 
+## 2026-12-22 · How can a new layout work without adding aliases?
+
+Classifying known labels duplicates work. Redacting every number would remove the evidence needed to distinguish principal from purchase price. [D69](DECISION_LOG.md#d69--extract-cited-facts-from-fictional-page-text) permits an explicit, training-only call with page text. Keep the model away from tools, enforce the input budget and verify citations independently. A quote can be authentic yet describe the wrong concept, so keep the underlying words available for human review.
+
+## 2026-12-22 · Which parts of the application does the model need?
+
+Sending whole pages would expose names and unrelated instructions. Keeping the PDF after validation would also change retention. [D68](DECISION_LOG.md#d68--classify-labels-and-bind-values-locally) sends only recognized field labels and rereads the selected training copy when the user requests extraction.
+
 ## 2026-12-22 · How do we recover a lost PDF response?
 
 Resubmitting the file with a new request ID can repeat the work and consume a newer pending transfer. Reusing the ID still sends all the PDF bytes. [D67](DECISION_LOG.md#d67--recover-a-completed-pdf-check-without-resubmitting-the-file) reads the compact receipt instead. Expired or missing results require a fresh confirmation.

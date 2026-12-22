@@ -1,5 +1,9 @@
 # Cohort roadmap
 
+**2026-12-22 · W3.2.2 revised locally.** Mistral now selects fields in letters, tables and forms after explicit page-sharing consent. Python verifies each value against its cited page and retains conflicting evidence. Validation and recovery stay local. See the [live results](IMPLEMENTATION_PROGRESS.md#2026-12-22--w322-model-driven-extraction).
+
+**2026-12-22 · W3.2.2 implemented locally.** The [application extraction specialist](W3.2.2_DEMO.md) shows evidence for each supported field. The next intake step is clarification of gaps and disagreements. Policy checks and persistent cases remain separate.
+
 **PR #67 review.** Verify local upload destinations, bounded limits and recovery after a lost validation response. Keep the original transfer cancellation separate from any later proposal.
 
 **2026-12-22 · W3.2.1 implemented locally.** Open **Review file → Application PDF** to check a fictional training document. The [local checker](../loan-user-agentic-python-service/README.md#application-pdf-check) identifies unreadable pages before field extraction.
@@ -71,7 +75,7 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 ### Where to resume
 
-**Next · W3.2.2.** Extract application fields with page references from a validated training file. Keep missing values and conflicts visible.
+**W3.2.2 · Application extraction.** Add the [document specialist](WEEK3_IMPLEMENTATION_PLAN.md#w322--application-extraction-specialist-with-page-references) to the existing review panel. Require a matching validation receipt, verify each field against its page, surface gaps and conflicts and recover a lost result without calling the model again.
 
 **W3.2.1 · Application intake.** Validate one training PDF in the [existing review panel](WEEK3_IMPLEMENTATION_PLAN.md#w321--application-document-upload-and-validation). Check byte and page limits, readability, safe failure, replay and reset. Keep the file out of public search, model requests and loan operations.
 

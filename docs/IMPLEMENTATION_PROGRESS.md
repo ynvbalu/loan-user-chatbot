@@ -1,5 +1,31 @@
 # Implementation progress
 
+## 2026-12-22 · W3.2.2 model-driven extraction
+
+The [three-page demo evidence (PDF)](W3.2.2_EXTRACTION_EVIDENCE.pdf) shows the final Chrome results and the fields a reviewer still needs to check.
+
+**What changed.** [D69](DECISION_LOG.md#d69--extract-cited-facts-from-fictional-page-text) replaces the initial heading classifier. [The specialist](../loan-user-agentic-python-service/src/review/extraction.py) gives Mistral numbered fictional page text after separate consent. It returns literal field candidates, uncertainty and citations for a fixed business schema, including purchase price and purpose. No heading or product lookup selects values. Local checks validate spans and normalize typed evidence, including terms written in words. The [walkthrough](W3.2.2_DEMO.md) explains how to reproduce the examples.
+
+**Live Chrome results.** Each of the three final extractions made one successful Mistral request. The letter returned eight supported fields including USD 50,000 requested, USD 75,000 purchase price, 60 months and the purpose. It correctly left the rate missing. The table returned eight supported fields including CAD 64,000 requested, CAD 92,000 invoice and a 7.25% fixed rate. It left the intake date missing on the final run. The two-page case showed 11 supported fields plus a conflict, retaining both USD 48,000 on page 1 and USD 49,000 on page 2. Expanding evidence and supervisor details added no submissions. Chrome evicted some diagnostic response bodies, so verification used rendered values, HTTP status, provider request counts and independent API tests.
+
+**Findings.** An early letter omitted purpose. A second amount marked uncertain was hidden. Another run combined noncontiguous text into a citation. The prompt now requests use of proceeds and separates named document receipts. A value on the correct page with a mismatched quote is withheld and flagged for review. A nonexistent value or wrong page stops the extraction. Alternative cited values survive a disagreement even if one is uncertain. Tests cover those cases, partial numbers, duplicate keys and reset of sharing consent when a file changes.
+
+**Verification on macOS.** All 658 Python tests passed in each of eight provider, review and retrieval-detail configurations and again in the locked environment. Chrome passed 67 scripted Mistral and 66 scripted OpenAI checks with review enabled and 58 per provider with it disabled. A separate read-only live Mistral smoke test passed. Nine Spring tests, frontend lint, TypeScript, production build, Poetry lock and wheel inspection passed. The first wheel build could not fetch a build dependency. Reusing the project cache succeeded. Vite still reports large chunks. Four offline financial previews, 330 policy chunks and all 60 recorded version 8 evaluations passed. Windows and a new paid financial benchmark were not run.
+
+**Limits.** Only fictional, text-based applications are in scope. A valid citation does not prove semantic accuracy. The table's intake date varied between live runs. Output may omit information, especially on complex layouts. The app makes no lending decision, saves no durable case and has no OCR.
+
+## 2026-12-22 · W3.2.2 initial heading classifier, superseded by D69
+
+**What changed.** The [code walkthrough](W3.2.2_DEMO.md#how-the-code-creates-the-specialist) follows the explicit React action through FastAPI, the LangGraph supervisor, the specialist and the local evidence checks. A matching successful validation is required. Only approved headings reach Mistral. Short supported rows, physical pages and field statuses remain in the local session receipt. Recovery uses no new upload or model request. [D68](DECISION_LOG.md#d68--classify-labels-and-bind-values-locally) records the privacy and layout trade-off.
+
+**Live narrated Chrome demo.** Two separate fictional applications each used one fresh Mistral classification. The first displayed 13 supported fields. The requested amount was USD 48,000 on page 1 and net operating cash flow was 5,150 on page 2. The disputed copy showed 12 supported fields plus a conflict between USD 48,000 and USD 49,000. Both quotes remained visible without choosing a value. Expanding references and supervisor details made no additional submissions. The two runs used four local POSTs in total, including validation. Chrome evicted the diagnostic copies of response bodies. The rendered results and automated API checks provided verification.
+
+**Findings.** An initial live check classified the cash-flow summary as a numeric figure. The specialist withheld the result. Clarifying the difference between document titles and cash amounts fixed the rerun. A browser assertion initially matched the same quote under both amount and currency. It now checks the expanded row only.
+
+**Verification on macOS.** All 654 Python tests passed in each of eight configurations and the locked environment. Chrome passed 67 scripted checks with Mistral and 66 with OpenAI when review was enabled, plus 58 per provider disabled. The separate live Mistral smoke test passed. Nine Spring tests, lint, TypeScript, production build, Poetry lock and wheel inspection passed. Four offline financial previews passed, 330 policy chunks matched and all 60 saved rows reproduced. Vite still warns about chunks over 500 kB. Windows and a fresh paid 60-run comparison were outside this step.
+
+**Limits.** Extraction supports short labeled training rows, up to 48 recognized rows and 64 KiB of extracted text. There is no OCR or free-form document understanding. Missing labels stay unknown. Clarification, policy checks and persistent cases remain future steps.
+
 ## 2026-12-22 · PR #67 review
 
 **Findings.** The widget offered a local upload even for a remote chat API. A lost response let the user repeat the entire upload with a new ID, potentially cancelling a newer pending transfer. Cancelling a request released the upload slot while its parser was still running. New regression tests failed before the changes. [D67](DECISION_LOG.md#d67--recover-a-completed-pdf-check-without-resubmitting-the-file) records the recovery decision.

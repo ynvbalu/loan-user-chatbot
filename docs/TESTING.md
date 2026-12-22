@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+For W3.2.2, run the [application extraction tests](../loan-user-agentic-python-service/tests/test_application_extraction.py) with the service suite. Exercise cross-session rejection, stale assignments, skipped calls on scans, field conflicts, unsupported spans, unfamiliar layouts, partial numbers, model and parser failures, matching receipt recovery, reset and transfer isolation. The Chrome suite uses a two-page disputed amount and a simulated provider. It checks separate page-text consent, expandable citations on a narrow screen, consent reset after replacement and recovery without resubmission. The [live walkthrough](W3.2.2_DEMO.md) uses real Mistral calls with fictional files. A form, a letter and a table exercise the same schema.
+
 For PR #67, check that the picker rejects nonlocal API addresses and excessive limits. The browser test drops a completed validation reply and recovers the receipt with one bodyless GET. Wrong IDs, byte counts or replay flags must never show success. A missing receipt requires fresh confirmation. The API suite checks session isolation, reset, preserving a later transfer and retaining an upload slot until a cancelled worker stops.
 
 For the [narrated application demo](W3.2.1_DEMO.md), generate two fictional files outside the checkout. The [generator](../e2e/generate_application_pdfs.py) checks that only one second page contains selectable text. Automated tests run independently of these files. The browser suite uses a checked-in training policy PDF and the API suite builds PDFs in memory.

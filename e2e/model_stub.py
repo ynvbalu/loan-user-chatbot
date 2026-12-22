@@ -63,7 +63,21 @@ def install(provider):
         assert request.url.host == host and request.url.path == "/v1/chat/completions"
         messages = body["messages"]
         if not body.get("stream"):
-            fields = extract(messages[-1]["content"])
+            if body.get("response_format", {}).get("json_schema", {}).get("name") == "application_facts":
+                pages = json.loads(messages[-1]["content"])
+                assert provider == "mistral" and "tools" not in body
+                examples = [
+                    ("product", 1, "Equipment loan", "Facility: Equipment loan"),
+                    ("asset_cost", 1, "USD 75,000", "Costs USD 75,000"),
+                    ("amount", 1, "USD 48,000", "we seek USD 48,000"),
+                    ("reference", 2, "JW-021", "Dossier JW-021"),
+                    ("amount", 2, "USD 49,000", "Financing sought USD 49,000"),
+                ]
+                assert all(quote in pages[page - 1]["text"] for _, page, _, quote in examples)
+                fields = {"facts": [dict(field=field, page=page, value=value, quote=quote, uncertain=field == "amount" and page == 2)
+                                    for field, page, value, quote in examples]}
+            else:
+                fields = extract(messages[-1]["content"])
             message = {"role": "assistant", "content": json.dumps(fields)}
             usage = {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10}
             return httpx2.Response(200, json={"usage": usage, "choices": [

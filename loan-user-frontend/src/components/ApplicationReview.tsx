@@ -4,6 +4,7 @@ import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import TaskAltOutlinedIcon from '@mui/icons-material/TaskAltOutlined';
 import { localApplicationEndpoint, readApplication, readLimits, type Limits } from '../services/application';
 import { chatApiUrl } from '../services/metrics';
+import ApplicationExtraction from './ApplicationExtraction';
 
 const endpoint = localApplicationEndpoint(chatApiUrl, window.location.origin);
 type Props = {
@@ -140,7 +141,7 @@ function ApplicationReview({ sessionId, limits, busy, onBusy, onCancelledTransfe
         <Typography component="h2" variant="h6">Check an application</Typography>
         <Chip size="small" variant="outlined" color="primary" label="Local check" />
       </Stack>
-      <Typography variant="body2">Use fictional training data only. The file stays on this computer. No AI calls or loan changes.</Typography>
+      <Typography variant="body2">Use fictional training data only. Validation stays on this computer and makes no AI calls.</Typography>
       <Stack spacing={1} sx={{ p: 2, border: '1px dashed', borderColor: 'primary.main', borderRadius: 2,
         alignItems: 'center', textAlign: 'center', bgcolor: '#f5f9fe' }}>
         <UploadFileOutlinedIcon color="primary" fontSize="large" />
@@ -177,10 +178,14 @@ function ApplicationReview({ sessionId, limits, busy, onBusy, onCancelledTransfe
         {result?.cancelled && <Alert severity="info" sx={{ mb: 1 }}>Pending transfer cancelled. No loans moved.</Alert>}
         {result && (result.outcome === 'valid'
           ? <Alert role="status" severity="success"><strong>PDF passed validation</strong><br />
-              {result.pages === 1 ? '1 page contains usable text.' : `All ${result.pages} pages contain usable text.`} No fields extracted or case saved.
+              {result.pages === 1 ? '1 page contains usable text.' : `All ${result.pages} pages contain usable text.`}
             </Alert>
           : <Alert severity="warning"><strong>Choose a replacement</strong><br />{failures[result.outcome]}</Alert>)}
       </Box>
+      {endpoint && file && result?.outcome === 'valid' && result.pages !== null &&
+        <ApplicationExtraction key={result.requestId} endpoint={endpoint} sessionId={sessionId}
+          validationId={result.requestId} file={file} pages={result.pages} busy={busy} onBusy={onBusy}
+          onCancelledTransfer={onCancelledTransfer} />}
     </Stack>
   </Box>;
 }
