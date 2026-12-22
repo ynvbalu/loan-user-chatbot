@@ -6,6 +6,8 @@ from pydantic import Field, field_validator, model_validator
 
 from src.core import financial_chat
 from src.core.models import FinancialSource
+from src.rag.financial import CATALOG
+from src.rag.financial_index import FINANCIAL
 from src.rag.mistral_embeddings import MAX_INPUT_BYTES
 
 from .supervisor import Assignment, Contract
@@ -83,16 +85,21 @@ class RetrievalOutput(Contract):
             raise ValueError("Unexpected retrieval assignment")
         if not financial_chat.valid_review_passages(self.passages(), self.source):
             raise ValueError("Invalid public passage")
-        seen = set()
+        seen_ids = set()
+        seen_passages = set()
         for position, hit in enumerate(self.candidates, 1):
             ref = hit.citation
             issuer = "VA" if self.source == "historical_manual" else "CFPB"
             if ref.issuer not in (None, issuer) or hit.rank not in (None, position):
                 raise ValueError("Inconsistent ranking")
-            key = ref.chunk_id or (ref.source_id, ref.anchor, ref.page, hit.text)
-            if key in seen:
+            # Different chunks can share a page and section, but the same extract
+            # must never be counted twice just because its ID changed.
+            key = (ref.source_id, ref.anchor, ref.page, hit.text)
+            if key in seen_passages or (ref.chunk_id is not None and ref.chunk_id in seen_ids):
                 raise ValueError("Duplicate public passage")
-            seen.add(key)
+            seen_passages.add(key)
+            if ref.chunk_id is not None:
+                seen_ids.add(ref.chunk_id)
         return self
 
     @classmethod
@@ -102,11 +109,21 @@ class RetrievalOutput(Contract):
         allowed = {"collection", "issuer", "authority", "source_id", "edition", "eligible",
                    "status", "candidates", "prompt_tokens"}
         if (not isinstance(report, dict) or report.keys() - allowed
+                or report.get("collection", FINANCIAL.name) != FINANCIAL.name
                 or report.get("authority", source) != source or report.get("issuer", issuer) != issuer
                 or not isinstance(report.get("candidates"), list)
                 or report.get("status", "candidates") not in ("candidates", "empty_scope")
                 or (report.get("status") == "empty_scope" and report["candidates"])):
             raise ValueError("Invalid retrieval report")
+        if "eligible" in report:
+            eligible = report["eligible"]
+            if (type(eligible) is not int or eligible < len(report["candidates"])
+                    or ("status" in report and (report["status"] == "empty_scope") != (eligible == 0))):
+                raise ValueError("Inconsistent eligible count")
+        # Even an empty result must refer to a known edition of the selected source.
+        if not any(doc.issuer == issuer and report.get("source_id") in (None, doc.identifier)
+                   and report.get("edition") in (None, doc.edition) for doc in CATALOG):
+            raise ValueError("Unexpected source filter")
         result = cls(task=request.task, source=source, candidates=tuple(report["candidates"]),
                      prompt_tokens=report.get("prompt_tokens"))
         if any(report.get("source_id") not in (None, hit.citation.source_id)

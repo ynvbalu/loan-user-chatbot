@@ -140,6 +140,8 @@ Use a deterministic supervisor in both review graphs. Allow only the next step j
 
 ## W3.1.5 · Shared state and specialist validation
 
+**PR #66 review checks.** Stop before assessment on contradictory collection, edition or eligible count metadata. Reject repeated extracts even when IDs differ, and retain different extracts from the same section. A failed validation must hide the ranking. A missing update before a search must show a manual stop without offering a recovery retry.
+
 Each run has its own [in-memory case](../loan-user-agentic-python-service/src/review/supervisor.py), bound to the session, request and first revision. The supervisor assigns one step at a time within the existing deadline and call limits. The graph passes each specialist only the inputs it needs and verifies the returned case, revision, step and attempt before accepting a result. Starting a new run creates fresh state. Replaying a completed receipt returns the original checks without resuming a case.
 
 The [public workflow](../loan-user-agentic-python-service/src/review/evidence.py) keeps an immutable copy of the verified shortlist. The assessor can select positions or abstain. A changed passage, invalid position or unexpected field stops the review without a citation. The [offline workflow](../loan-user-agentic-python-service/src/review/graph.py) checks the sample checklist and each policy attempt before allowing a draft. The widget shows the outcome under **Validation checks** for public reviews and on individual steps for offline examples.

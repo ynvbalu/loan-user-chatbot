@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+For PR #66, check the collection, eligible count and source filters even for empty results. Repeat an extract under two IDs and verify the model receives neither. Keep two different extracts at one location. In Chrome, check duplicate citations, a manual stop with no search, and hidden retrieval details for rejected or inconsistent results. A valid abstention with matching details should still offer the ranking.
+
 For W3.1.5, the [specialist tests](../loan-user-agentic-python-service/tests/test_review_contracts.py) run concurrent cases and check stale assignments, missing items, extra fields and invalid selections. Verify that rejected inputs never reach the worker and invalid outputs never produce a citation or draft. On a recovered review, expand **Validation checks** with the keyboard and verify that the original counts appear without another search. The browser must withhold a citation if the revision, order or counts contradict the result.
 
 For a separate live check with paid calls enabled, follow the [public review examples](../loan-user-agentic-python-service/README.md#explicit-file-review). Compare an archived VA question about assignment after reinstatement with one about current staffing. Both can pass input and output checks. Only the first should cite the manual.

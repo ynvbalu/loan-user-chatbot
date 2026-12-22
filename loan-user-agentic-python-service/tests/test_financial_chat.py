@@ -116,7 +116,7 @@ class FinancialChatTests(unittest.TestCase):
         self.model.invoke.assert_called_once()
 
     def test_empty_scope_skips_the_model_and_replays_the_short_path(self):
-        self.search.return_value = {"candidates": []}
+        self.search.return_value = {"candidates": [], "status": "empty_scope", "eligible": 0}
         api, body = self.review_client(), self.question()
         result = api.post(REVIEW, json=body).json()
         self.assertEqual(result["steps"], ["retrieve", "insufficient"])
@@ -149,6 +149,8 @@ class FinancialChatTests(unittest.TestCase):
         result = api.post(REVIEW, json=self.question()).json()
         self.assertEqual(result["steps"], ["retrieve", "manual_review"])
         self.assertEqual(result["supervisor"][-1]["reason"], "no_progress")
+        self.assertEqual(result["metadata"]["tool_calls"], 0)
+        self.assertFalse(result["validation"]["checks"][0]["output_valid"])
         self.model.invoke.assert_not_called()
 
     @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
@@ -230,6 +232,42 @@ class FinancialChatTests(unittest.TestCase):
             self.assertFalse(result["validation"]["checks"][0]["output_valid"])
             self.assertNotIn("private value", str(result))
         self.model.invoke.assert_not_called()
+
+    def test_inconsistent_retrieval_metadata_stops_before_assessment(self):
+        api = self.review_client()
+        for change in (dict(collection="different"), dict(eligible=0), dict(eligible=True),
+                       dict(candidates=[], status="empty_scope", eligible=1),
+                       dict(candidates=[], edition="1999-01-01"), dict(candidates=[], source_id="VA-26-3")):
+            with self.subTest(fields=tuple(change)):
+                self.search.return_value = {"candidates": [hit()], **change}
+                result = api.post(REVIEW, json=self.question()).json()
+                self.assertEqual(result["steps"], ["retrieve", "manual_review"])
+                self.assertFalse(result["validation"]["checks"][0]["output_valid"])
+                self.assertIsNone(result.get("retrieval"))
+        self.model.invoke.assert_not_called()
+
+    def test_repeated_passage_with_different_ids_cannot_reach_assessment(self):
+        api = self.review_client()
+        first, second = hit(), hit()
+        first["citation"]["chunk_id"] = "a" * 64
+        second["citation"]["chunk_id"] = "b" * 64
+        self.search.return_value = {"candidates": [first, second]}
+        result = api.post(REVIEW, json=self.question()).json()
+        self.assertEqual(result["steps"], ["retrieve", "manual_review"])
+        self.assertFalse(result["validation"]["checks"][0]["output_valid"])
+        self.model.invoke.assert_not_called()
+
+    def test_distinct_extracts_at_the_same_location_remain_eligible(self):
+        api = self.review_client()
+        self.search.return_value = {
+            "collection": financial_search.FINANCIAL.name, "issuer": "CFPB", "authority": "regulation",
+            "source_id": "CFPB-1024.40", "edition": "2023-04-19", "status": "candidates", "eligible": 2,
+            "candidates": [hit(quote="First extract."), hit(quote="Second extract.")],
+        }
+        with patch("src.core.financial_chat.assess", return_value=("supported", [0, 1])):
+            result = api.post(REVIEW, json=self.question()).json()
+        self.assertEqual(result["steps"], ["retrieve", "assess", "cite"])
+        self.assertEqual([c["quote"] for c in result["data"]["citations"]], ["First extract.", "Second extract."])
 
     def test_case_state_and_specialist_outputs_are_never_client_overrides(self):
         api = self.review_client()

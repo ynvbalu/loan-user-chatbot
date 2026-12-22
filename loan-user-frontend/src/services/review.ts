@@ -154,10 +154,15 @@ export function readEvidence(value: unknown, source: FinancialSource, id: string
     if (!body.replayed && path.labels.length === 3 && path.end !== 'manual_review' && calls !== 1) return;
   }
   const reply = chatReply(body, source);
+  const edition = source === 'historical_manual' ? '2017-06-09' : '2023-04-19';
   if (body.status === 'SUCCESS') {
-    const edition = source === 'historical_manual' ? '2017-06-09' : '2023-04-19';
-    if (path.end !== 'cite' || !reply.financial ||
-        reply.financial.citations.some(citation => citation.edition !== edition)) return;
+    if (path.end !== 'cite' || !reply.financial) return;
+    const seen = new Set<string>();
+    for (const citation of reply.financial.citations) {
+      const key = JSON.stringify([citation.document_id, citation.anchor, citation.page, citation.quote]);
+      if (citation.edition !== edition || seen.has(key)) return;
+      seen.add(key);
+    }
   } else {
     if (body.status !== 'MESSAGE' || path.end === 'cite' || body.data != null) return;
     reply.text = path.end === 'manual_review'
@@ -168,8 +173,16 @@ export function readEvidence(value: unknown, source: FinancialSource, id: string
   if (body.validation !== undefined && !validation) return;
   if (path.reasons) {
     const skipped = validation?.checks[0]?.input_valid === false;
-    if (tools !== (body.replayed || path.labels.length === 1 || skipped ? 0 : 1)) return;
+    // An empty worker update can stop retrieval before the search tool is reached.
+    const stoppedBeforeSearch = path.reason === 'no_progress' && path.labels.length === 2 &&
+      validation?.checks[0]?.output_valid === false && tools === 0;
+    if (tools !== (body.replayed || path.labels.length === 1 || skipped || stoppedBeforeSearch ? 0 : 1)) return;
     if (validation?.checks[1]?.input_valid === false && calls !== 0) return;
+  }
+  // Optional diagnostics must never display a rejected or unrelated shortlist.
+  if (reply.retrieval && (path.end === 'manual_review' || reply.retrieval.as_of !== edition ||
+      path.labels.length < 3 || (validation && validation.checks[0].count !== reply.retrieval.passages.length))) {
+    delete reply.retrieval;
   }
   return { reply, path, validation, calls, ms, replayed: body.replayed, cancelled: body.transfer_cancelled };
 }

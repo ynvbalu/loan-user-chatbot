@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #66 review.** Check collection and source metadata, reject duplicate passages and preserve distinct extracts from the same location. Keep rejected rankings out of the widget and show a manual stop when a worker returns no update before searching.
+
 **2026-12-22 · W3.1.5 implemented locally.** Each review has separate working state. Expand **Validation checks** to inspect what passed between retrieval and assessment. See the [live and automated results](IMPLEMENTATION_PROGRESS.md).
 
 **PR #65 review.** Verify manual stops on missing updates and invalid public passages. Check the recorded calls against the supervisor path before showing a citation, including after recovery.
