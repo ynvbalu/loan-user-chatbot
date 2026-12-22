@@ -4,6 +4,10 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+For the [narrated application demo](W3.2.1_DEMO.md), generate two fictional files outside the checkout. The [generator](../e2e/generate_application_pdfs.py) checks that only one second page contains selectable text. Automated tests run independently of these files. The browser suite uses a checked-in training policy PDF and the API suite builds PDFs in memory.
+
+For W3.2.1, run the [application tests](../loan-user-agentic-python-service/tests/test_application.py) with the rest of the service suite. Check streamed and declared sizes, page limits, malformed and protected PDFs, mixed text and blank pages, request identity, reset and timeout. With reviews enabled, Chrome submits an existing training PDF over HTTP, checks keyboard use on a phone, rejects a renamed file and tests mismatched receipts. For a [manual check](../loan-user-agentic-python-service/README.md#application-pdf-check), compare an all-text training application with a copy whose second page is image-only. Confirm that only the latter requests a replacement for page 2.
+
 For PR #66, check the collection, eligible count and source filters even for empty results. Repeat an extract under two IDs and verify the model receives neither. Keep two different extracts at one location. In Chrome, check duplicate citations, a manual stop with no search, and hidden retrieval details for rejected or inconsistent results. A valid abstention with matching details should still offer the ranking.
 
 For W3.1.5, the [specialist tests](../loan-user-agentic-python-service/tests/test_review_contracts.py) run concurrent cases and check stale assignments, missing items, extra fields and invalid selections. Verify that rejected inputs never reach the worker and invalid outputs never produce a citation or draft. On a recovered review, expand **Validation checks** with the keyboard and verify that the original counts appear without another search. The browser must withhold a citation if the revision, order or counts contradict the result.

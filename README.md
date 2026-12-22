@@ -16,6 +16,8 @@ Expand **Supervisor decisions** under the result to see why the workflow selecte
 
 Open **Validation checks** to see how many passages passed the source checks and how many supported the question. A review can pass every check and still report **Insufficient evidence**. Each new review starts with [its own working memory](docs/WEEK3_IMPLEMENTATION_PLAN.md#w315--shared-state-and-specialist-validation).
 
+For a [local application check](loan-user-agentic-python-service/README.md#application-pdf-check), enable `REVIEW_GRAPH_ENABLED=true` and open **Loan assistant → Review file → Application PDF**. Use a fictional training PDF up to 5 MiB and 20 pages. Confirm the file and choose **Upload and validate**. The service flags unreadable pages without sending application data to a provider. Follow the [narrated demo](docs/W3.2.1_DEMO.md) to generate both samples and replace a scanned page.
+
 | Question | Where to look |
 | --- | --- |
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |

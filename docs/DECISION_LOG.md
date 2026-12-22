@@ -2,6 +2,10 @@
 
 Status as of 2026-12-22. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D66 · Validate training PDFs locally
+
+**Adopted · 2026-12-22.** The [application check](WEEK3_IMPLEMENTATION_PLAN.md#w321--application-document-upload-and-validation) streams one raw PDF after explicit training confirmation. This avoids multipart disk spooling and keeps the filename in the browser. Use the existing pypdf dependency in a time-limited child process with no service keys. Limit local training uploads to 5 MiB and 20 readable pages. Fail early on scans or protected files. Keep a session receipt for deduplication and discard the document. The next step cannot retrieve raw files from this cache.
+
 ## D65 · Validate each specialist handoff
 
 **PR #66 review · 2026-12-22.** Reject contradictory retrieval metadata before model assessment. Check for repeated chunk IDs and repeated extracts at the same location independently. Hide optional retrieval details if they disagree with the validated result, preserving a valid clarification. A worker can stop without calling the search tool. Show that outcome as a manual stop.

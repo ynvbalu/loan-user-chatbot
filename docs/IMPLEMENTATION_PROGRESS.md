@@ -1,5 +1,17 @@
 # Implementation progress
 
+## 2026-12-22 · W3.2.1 application document upload and validation
+
+**Goal.** Catch unreadable application pages before a specialist tries to extract fields. The [application guide](../loan-user-agentic-python-service/README.md#application-pdf-check) covers the new **Review file → Application PDF** panel, training data confirmation, limits, replacement and reset. The server discards the PDF and page text after checking them. It keeps a digest and a short result in the session for retries.
+
+**Live frontend.** In Chrome, a fictional two-page application with an image on page 2 prompted a replacement and identified that page. The text-based copy passed both pages. Selection alone sent nothing. Each confirmed upload made one local validation request, with no chat, model, indexing or loan operations. The separate read-only Mistral browser smoke test passed.
+
+**Reproduction.** The [narrated walkthrough](W3.2.1_DEMO.md) pairs each action with a spoken cue and covers the optional macOS voice. The [generator](../e2e/generate_application_pdfs.py) recreates the fictional application and its image-only second page outside the checkout. Verified all four rendered pages, checked that an existing directory is refused and repeated the replacement in Chrome with fresh outputs. Both requests returned HTTP 200 with the expected outcomes. The focused rerun passed 10 API and three browser tests.
+
+**Verification on macOS.** All 637 Python tests passed in each of eight scripted configurations and in the locked environment. Chrome passed 63 tests with review enabled and 58 disabled for each of two providers, covering 242 executions. Chrome intermittently discarded request or response bodies in DevTools. The final tests check HTTP status, rendered results and mismatched receipts in the browser and verify uploaded bytes on the server. Nine Spring tests, frontend lint, TypeScript, the production build, the Poetry lock check, wheel inspection and four offline financial previews passed. Reproduced 330 policy chunks and matched the saved 60-row comparison. Vite still reported chunks over 500 kB. Windows and a fresh paid comparison were outside this run.
+
+**Limits and next step.** Users confirm that the document is fictional. The checker cannot verify that declaration. It checks for at least three letters per page without OCR, so a page with only numbers may fail and a scan with a text header may pass. W3.2.2 will extract fields with page references. No case is saved at this stage.
+
 ## 2026-12-22 · PR #66 review
 
 **Findings and fixes.** New tests reproduced contradictory retrieval metadata, repeated extracts under different IDs, duplicate citations in the widget, rejected rankings still visible and a retry prompt when a worker stopped before searching. The [public contracts](../loan-user-agentic-python-service/src/review/public_contracts.py) check the collection, eligible count and source filters even on empty results. The [widget](../loan-user-frontend/src/services/review.ts) hides inconsistent details and shows the manual stop. Two different extracts from the same location can still be cited together.

@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-22 · How long should a training upload survive?
+
+Saving uploads would let the next step reuse them, but also creates a retention and deletion obligation before resume exists. [D66](DECISION_LOG.md#d66--validate-training-pdfs-locally) keeps the first check local and short-lived. For extraction, decide whether to perform both checks in one explicit action or ask the user to reselect the file and verify its digest.
+
 ## 2026-12-22 · What should a specialist remember?
 
 Two extracts can share a page and section. Deduplicating by location alone would suppress one of them. Checking only the chunk ID would let two copies of the same extract count as separate evidence. Check both the ID and the combination of location and text.

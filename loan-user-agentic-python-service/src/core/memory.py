@@ -13,7 +13,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from src.core.models import AvailabilityData, ChatResponse, LoanCountData, RetrievalDetails
 from src.rag.strategy import SearchStrategy
-from src.review.models import ReviewResult
+from src.review.models import ApplicationResult, ReviewResult
 
 MAX_EXCHANGES = 10
 MAX_SESSIONS = 256
@@ -129,7 +129,7 @@ class Reply:
 class ReviewReceipt:
     scenario: str
     created: float = field(default_factory=monotonic)
-    result: ReviewResult | Reply | None = None
+    result: ApplicationResult | ReviewResult | Reply | None = None
 
 
 @dataclass
