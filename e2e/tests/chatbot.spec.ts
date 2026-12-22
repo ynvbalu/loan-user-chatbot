@@ -813,6 +813,111 @@ if (reviewEnabled) {
     return page.getByRole('region', { name: 'Application document check' });
   }
 
+  // Tiny ASCII PDF with a different requested amount on each physical page.
+  function disputedFile(extraText = '') {
+    const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>'];
+    for (const rows of [['Facility: Equipment loan' + extraText, 'Costs USD 75,000 and we seek USD 48,000'],
+      ['Dossier JW-021', 'Financing sought USD 49,000']]) {
+      const stream = 'BT /F1 12 Tf 20 450 Td (' + rows.join(') Tj 0 -20 Td (') + ') Tj ET\n';
+      objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /Resources << /Font << /F1 7 0 R >> >>' +
+        ' /Contents ' + (objects.length + 2) + ' 0 R >>', `<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
+    }
+    objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+    let output = '%PDF-1.4\n';
+    let xref = 'xref\n0 8\n0000000000 65535 f \n';
+    objects.forEach((obj, i) => {
+      xref += String(output.length).padStart(10, '0') + ' 00000 n \n';
+      output += `${i + 1} 0 obj\n${obj}\nendobj\n`;
+    });
+    const buffer = Buffer.from(output + xref + 'trailer\n<< /Root 1 0 R /Size 8 >>\nstartxref\n' + output.length + '\n%%EOF');
+    return { name: 'training-conflict.pdf', mimeType: 'application/pdf', buffer };
+  }
+
+  test('application extraction shows physical pages, keeps conflicts and clears on replacement', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await openChat(page);
+    const panel = await openApplication(page);
+    const posts: string[] = [];
+    page.on('request', req => { if (req.method() === 'POST') posts.push(new URL(req.url()).pathname); });
+    const picker = panel.locator('input[type=file]');
+    await picker.setInputFiles(disputedFile());
+    await panel.getByRole('checkbox').check();
+    await panel.getByRole('button', { name: 'Upload and validate' }).click();
+    await expect(panel.getByRole('status')).toContainText('PDF passed validation');
+    const button = panel.getByRole('button', { name: 'Extract fields with Mistral' });
+    if (process.env.E2E_PROVIDER === 'openai') {
+      await expect(panel.getByText(/requires Mistral/)).toBeVisible();
+      await expect(button).toHaveCount(0);
+      return;
+    }
+    await expect(button).toBeDisabled();
+    const consent = panel.getByRole('checkbox', { name: /Send all page text/ });
+    await expect(consent).not.toBeChecked();
+    await consent.press('Space');
+    await expect(button).toBeEnabled();
+    expect(posts).toEqual(['/api/v1/review/application']);
+    await button.press('Enter');
+    const amount = panel.locator('summary').filter({ hasText: 'Requested amount' });
+    await expect(amount).toContainText('Conflict');
+    await expect(amount).toContainText('Pages 1, 2');
+    await amount.press('Enter');
+    const expanded = panel.locator('details[open]');
+    await expect(expanded.getByText(/we seek USD 48,000/)).toBeVisible();
+    await expect(expanded.getByText(/Financing sought USD 49,000/)).toBeVisible();
+    await expect(panel.locator('summary').filter({ hasText: 'Purchase price' })).toContainText('75,000.00');
+    await expect(panel.locator('summary').filter({ hasText: 'Loan term' })).toContainText('Not found');
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => JSON.stringify(sessionStorage).includes('JW-021'))).toBe(false);
+    await picker.setInputFiles(examplePdf);
+    await expect(amount).toHaveCount(0);
+    await expect(button).toHaveCount(0);
+    expect(posts).toEqual(['/api/v1/review/application', '/api/v1/review/application/extract']);
+    await panel.getByRole('checkbox').check();
+    await panel.getByRole('button', { name: 'Upload and validate' }).click();
+    await expect(consent).not.toBeChecked();
+    await expect(button).toBeDisabled();
+    expect(posts.filter(path => path.endsWith('/extract'))).toHaveLength(1);
+  });
+
+  if (process.env.E2E_PROVIDER !== 'openai') {
+    test('oversized application text stops locally without offering recovery', async ({ page }) => {
+      await openChat(page);
+      const panel = await openApplication(page);
+      await panel.locator('input[type=file]').setInputFiles(disputedFile(' training'.repeat(8000)));
+      await panel.getByRole('checkbox').check();
+      await panel.getByRole('button', { name: 'Upload and validate' }).click();
+      await panel.getByRole('checkbox', { name: /Send all page text/ }).check();
+      await panel.getByRole('button', { name: 'Extract fields with Mistral' }).click();
+      await expect(panel.getByText(/No model call was made.*shorter training PDF/)).toBeVisible();
+      await expect(panel.getByRole('button', { name: 'Recover extraction' })).toHaveCount(0);
+    });
+
+    test('application extraction recovers a lost reply without a second model request', async ({ page }) => {
+      await openChat(page);
+      const panel = await openApplication(page);
+      await panel.locator('input[type=file]').setInputFiles(disputedFile());
+      await panel.getByRole('checkbox').check();
+      await panel.getByRole('button', { name: 'Upload and validate' }).click();
+      const start = panel.getByRole('button', { name: 'Extract fields with Mistral' });
+      await expect(start).toBeVisible();
+      let calls = 0;
+      await page.route(applicationUrl + '/extract', async route => {
+        calls++;
+        const done = await route.fetch();
+        expect(done.status()).toBe(200);
+        await route.abort();
+      });
+      await panel.getByRole('checkbox', { name: /Send all page text/ }).check();
+      await start.click();
+      await panel.getByRole('button', { name: 'Recover extraction' }).click({ timeout: 8000 });
+      await expect(panel.getByText(/Recovered · No new call/)).toBeVisible();
+      await expect(panel.locator('summary').filter({ hasText: 'File reference' })).toContainText('JW-021');
+      expect(calls).toBe(1);
+      await page.getByRole('button', { name: 'New Chat' }).click();
+      await expect(page.getByText(/JW-021/)).toHaveCount(0);
+    });
+  }
+
   test('application upload requires confirmation and validates locally without sending the draft', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 700 });
     await openChat(page);

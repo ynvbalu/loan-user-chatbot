@@ -1,17 +1,24 @@
 """A local file check. Never pass file content or a filename to the chat agent."""
 
 import asyncio
+import json
 import os
+import re
 import subprocess
 import sys
 from hashlib import sha256
+from time import monotonic
 from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from starlette.requests import ClientDisconnect
 
+from src.config.settings import TURN_TIMEOUT_SECONDS
+from src.core.context import ContextLimitExceeded
 from src.core.memory import conversation, retained_review
+from src.core.turn_deadline import Deadline
 from src.review import pdf_check
+from src.review.application_fields import ExtractionResult, PageText
 from src.review.models import ApplicationResult, PdfCheck
 
 router = APIRouter(prefix="/review", tags=["review"])
@@ -22,6 +29,12 @@ def _require_enabled(request: Request, response: Response):
     response.headers.update(NO_STORE)
     if request.app.state.review_graph is None:
         raise HTTPException(404, "File review is disabled.", headers=NO_STORE)
+    # The chat API allows cross-origin requests. Only local browser pages may
+    # upload training files, initiate paid extraction or retrieve evidence.
+    origins = request.headers.getlist("origin")
+    if origins and (len(origins) != 1 or not re.fullmatch(
+            r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?", origins[0], re.I)):
+        raise HTTPException(403, "Use the local application.", headers=NO_STORE)
 
 
 @router.get("/application")
@@ -65,16 +78,48 @@ async def _read_pdf(request: Request) -> bytes:
     return bytes(content)
 
 
-def _check_pdf(content: bytes) -> PdfCheck:
+def _parse(content: bytes, *args: str) -> bytes:
     # A separate interpreter lets us terminate slow parsers. Pass no service keys,
     # disable bytecode writes, and never forward parser warnings or tracebacks.
     proc = subprocess.run(
-        [sys.executable, "-I", "-B", pdf_check.__file__],
+        [sys.executable, "-I", "-B", pdf_check.__file__, *args],
         input=content, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         env={k: os.environ[k] for k in ("SystemRoot", "WINDIR") if k in os.environ},
         timeout=8, check=True,
     )
-    return PdfCheck.model_validate_json(proc.stdout)
+    return proc.stdout
+
+
+def _check_pdf(content: bytes) -> PdfCheck:
+    return PdfCheck.model_validate_json(_parse(content))
+
+
+def _read_pages(content: bytes) -> PageText:
+    payload = _parse(content, "--extract")
+    try:
+        return PageText.model_validate_json(payload)
+    except ValueError:
+        if json.loads(payload) == {"outcome": "text_limit"}:
+            raise ContextLimitExceeded from None
+        raise
+
+
+async def _parse_in_slot(worker, content: bytes):
+    # Keep the slot until the bounded subprocess exits, even on cancellation.
+    parser = asyncio.create_task(asyncio.to_thread(worker, content))
+    try:
+        return await asyncio.shield(parser)
+    except asyncio.CancelledError:
+        await asyncio.gather(parser, return_exceptions=True)
+        raise
+
+
+def _require_training_pdf(request: Request, confirmation: str):
+    if confirmation != "true":
+        raise HTTPException(422, "Confirm that this is a training file.", headers=NO_STORE)
+    if (request.headers.get("content-type", "").lower() != "application/pdf"
+            or request.headers.get("content-encoding", "identity").lower() != "identity"):
+        raise HTTPException(415, "Send a single PDF.", headers=NO_STORE)
 
 
 @router.post("/application")
@@ -84,11 +129,7 @@ async def validate_application(
     x_training_only: str = Header(),
 ) -> ApplicationResult:
     _require_enabled(request, response)
-    if x_training_only != "true":
-        raise HTTPException(422, "Confirm that this is a training file.", headers=NO_STORE)
-    if (request.headers.get("content-type", "").lower() != "application/pdf"
-            or request.headers.get("content-encoding", "identity").lower() != "identity"):
-        raise HTTPException(415, "Send a single PDF.", headers=NO_STORE)
+    _require_training_pdf(request, x_training_only)
     try:
         chat = conversation(x_review_session)
     except RuntimeError as exc:
@@ -107,14 +148,7 @@ async def validate_application(
                 return previous.result.model_copy(update={"replayed": True})
             receipt = chat.reserve_review(x_review_request, identity)
             pending, _, _ = chat.take_turn()
-            # Cancelling a to_thread await does not stop its subprocess. Keep
-            # the slot until the bounded worker exits, even on request timeout.
-            parser = asyncio.create_task(asyncio.to_thread(_check_pdf, content))
-            try:
-                check = await asyncio.shield(parser)
-            except asyncio.CancelledError:
-                await asyncio.gather(parser, return_exceptions=True)
-                raise
+            check = await _parse_in_slot(_check_pdf, content)
             result = ApplicationResult(request_id=x_review_request, byte_count=len(content),
                                        check=check, transfer_cancelled=pending is not None)
             receipt.result = result
@@ -125,3 +159,98 @@ async def validate_application(
         raise HTTPException(504, "PDF check timed out.", headers=NO_STORE) from exc
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         raise HTTPException(503, "Could not check the PDF.", headers=NO_STORE) from exc
+
+
+def _require_extraction(request: Request, response: Response):
+    _require_enabled(request, response)
+    graph = request.app.state.extraction_graph
+    if graph is None:
+        raise HTTPException(404, "Extraction is disabled.", headers=NO_STORE)
+    return graph
+
+
+@router.get("/application/extract")
+async def extraction_available(request: Request, response: Response):
+    _require_extraction(request, response)
+    return {"provider": "mistral", "input": "page_text"}
+
+
+@router.get("/application/extract/receipt")
+async def recover_extraction(
+    request: Request, response: Response,
+    x_review_session: UUID = Header(), x_review_request: UUID = Header(),
+    x_validation_request: UUID = Header(),
+) -> ExtractionResult:
+    _require_extraction(request, response)
+    try:
+        async with asyncio.timeout(TURN_TIMEOUT_SECONDS):
+            receipt = await retained_review(x_review_session, x_review_request)
+    except TimeoutError as exc:
+        raise HTTPException(504, "Extraction pending.", headers=NO_STORE) from exc
+    value = receipt.result if receipt else None
+    if (not isinstance(value, ExtractionResult) or value.validation_id != x_validation_request
+            or value.request_id != x_review_request):
+        raise HTTPException(410, "No saved extraction.", headers=NO_STORE)
+    return value.model_copy(update={"replayed": True, "model_calls": 0})
+
+
+@router.post("/application/extract")
+async def extract_application(
+    request: Request, response: Response, x_review_session: UUID = Header(),
+    x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+    x_training_only: str = Header(), x_share_page_text: str = Header(default=""),
+) -> ExtractionResult:
+    graph = _require_extraction(request, response)
+    _require_training_pdf(request, x_training_only)
+    if x_share_page_text != "mistral":
+        raise HTTPException(422, "Confirm sharing fictional page text with Mistral.", headers=NO_STORE)
+    limit = Deadline(monotonic() + TURN_TIMEOUT_SECONDS)
+    try:
+        chat = conversation(x_review_session)
+        async with asyncio.timeout(TURN_TIMEOUT_SECONDS), chat.serialized():
+            async with request.app.state.upload_slots:
+                content = await _read_pdf(request)
+                digest = sha256(content).hexdigest()
+                identity = f"extract-text:{x_validation_request}:{digest}"
+                previous = chat.review_receipt(x_review_request)
+                if chat.replay(x_review_request) or (previous and previous.scenario != identity):
+                    raise HTTPException(409, "Request ID already used.", headers=NO_STORE)
+                if previous:
+                    if not isinstance(previous.result, ExtractionResult):
+                        raise HTTPException(410, "No completed extraction.", headers=NO_STORE)
+                    return previous.result.model_copy(update={"replayed": True, "model_calls": 0})
+                check = chat.review_receipt(x_validation_request)
+                if (not check or check.scenario != "application:" + digest
+                        or not isinstance(check.result, ApplicationResult)
+                        or check.result.request_id != x_validation_request
+                        or check.result.check.outcome != "valid" or check.result.byte_count != len(content)):
+                    raise HTTPException(409, "Validate the same PDF in this session first.", headers=NO_STORE)
+                pages = check.result.check.pages
+                receipt = chat.reserve_review(x_review_request, identity)
+                pending, _, _ = chat.take_turn()
+                source = await _parse_in_slot(_read_pages, content)
+                if len(source.texts) != pages:
+                    raise ValueError("Page count changed")
+                del content
+            state = await asyncio.to_thread(graph.run, source, x_review_session, x_review_request, limit)
+            case = state["case"]
+            if case.session_id != x_review_session or case.request_id != x_review_request:
+                raise ValueError("Unexpected extraction result")
+            result = ExtractionResult(request_id=x_review_request, validation_id=x_validation_request,
+                                      byte_count=check.result.byte_count, pages=pages, fields=state["fields"],
+                                      decisions=case.decisions, validation=case.summary(), model_calls=state["calls"],
+                                      transfer_cancelled=pending is not None)
+            receipt.result = result
+            return result
+    except HTTPException:
+        raise
+    except ContextLimitExceeded:
+        raise HTTPException(413, "Too much text. Use a shorter training PDF.", headers=NO_STORE) from None
+    except (TimeoutError, subprocess.TimeoutExpired):
+        raise HTTPException(504, "Extraction timed out.", headers=NO_STORE) from None
+    except ClientDisconnect:
+        raise HTTPException(400, "Upload interrupted.", headers=NO_STORE) from None
+    except Exception:
+        raise HTTPException(503, "Unable to verify application fields.", headers=NO_STORE) from None
+    finally:
+        limit.closed = True

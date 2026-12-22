@@ -1,4 +1,4 @@
-"""Deterministic routing shared by the two isolated review graphs."""
+"""Deterministic routing shared by the isolated review graphs."""
 
 from dataclasses import dataclass
 from typing import Literal, TypedDict
@@ -9,10 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.core.turn_deadline import remaining
 
 
-Worker = Literal["intake", "policy", "retrieve", "assess"]
-Terminal = Literal["needs_evidence", "draft", "cite", "insufficient", "manual_review"]
+Worker = Literal["intake", "policy", "retrieve", "assess", "extract"]
+Terminal = Literal["needs_evidence", "draft", "cite", "insufficient", "manual_review", "show_fields"]
 Finding = Literal["missing_items", "file_complete", "policy_timeout", "policy_ready",
-                  "no_passages", "invalid_passages", "passages_found", "verified", "unsupported", "unverified"]
+                  "no_passages", "invalid_passages", "passages_found", "verified", "unsupported", "unverified",
+                  "fields_ready", "fields_incomplete"]
 
 
 @dataclass(frozen=True)
@@ -29,7 +30,7 @@ class Contract(BaseModel):
 
 class Decision(Contract):
     step: Worker | Terminal
-    reason: Finding | Literal["sample_selected", "source_selected", "no_progress",
+    reason: Finding | Literal["sample_selected", "source_selected", "application_validated", "no_progress",
                               "invalid_transition", "step_limit", "call_limit", "retry_exhausted"]
 
 
@@ -88,6 +89,9 @@ class Control(TypedDict):
 
 
 _NEXT: dict[tuple[Worker, Finding], Worker | Terminal] = {
+    ("extract", "fields_ready"): "show_fields",
+    ("extract", "fields_incomplete"): "needs_evidence",
+    ("extract", "unverified"): "manual_review",
     ("intake", "missing_items"): "needs_evidence",
     ("intake", "file_complete"): "policy",
     ("policy", "policy_ready"): "draft",
@@ -99,12 +103,12 @@ _NEXT: dict[tuple[Worker, Finding], Worker | Terminal] = {
     ("assess", "verified"): "cite",
     ("assess", "unverified"): "manual_review",
 }
-_CALLS = {"policy", "retrieve", "assess"}
+_CALLS = {"policy", "retrieve", "assess", "extract"}
 
 
 @dataclass(frozen=True)
 class Supervisor:
-    start: Literal["intake", "retrieve"]
+    start: Literal["intake", "retrieve", "extract"]
     max_steps: int
     max_calls: int = 2
 
@@ -112,7 +116,8 @@ class Supervisor:
         """Reserve a step before it runs. A safety stop never consumes a call."""
         remaining()
         calls = sum(d.step in _CALLS for d in history)
-        first_reason = "sample_selected" if self.start == "intake" else "source_selected"
+        first_reason = {"intake": "sample_selected", "retrieve": "source_selected",
+                        "extract": "application_validated"}[self.start]
         if not history:
             if observation is not None:
                 return Decision(step="manual_review", reason="invalid_transition")
@@ -120,7 +125,7 @@ class Supervisor:
             reason = first_reason
         else:
             last = history[-1].step
-            if last not in ("intake", "policy", "retrieve", "assess"):
+            if last not in ("intake", "policy", "retrieve", "assess", "extract"):
                 raise ValueError("A terminal review cannot resume")
             if history[0].step != self.start or history[0].reason != first_reason or any(
                 _NEXT.get((before.step, after.reason)) != after.step

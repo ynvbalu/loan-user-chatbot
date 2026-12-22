@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.2.1 · Application document upload and validation implemented locally · 22 December 2026**
+**W3.2.2 · Application extraction with page references implemented locally · 22 December 2026**
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -157,6 +157,18 @@ See the [widget and API guide](../loan-user-agentic-python-service/README.md#app
 **Scope.** Add an **Application PDF** choice inside **Loan assistant → Review file** for one fictional training file. Require explicit confirmation and submission. Check the file locally in FastAPI before any model, index or business operation. Keep the existing public and sample reviews available. Use a 5 MiB limit and up to 20 pages for this training workflow.
 
 **Acceptance checks.** Enforce the byte limit while reading. Check PDF type, structure, encryption, actual page count and extractable text on each page. Identify unreadable pages and request a text-based replacement. Keep filenames, document text and file bytes out of logs, storage, providers, chat and shared indexes. Bind a compact validation receipt to the session and request. Exercise replay, transfer cancellation, reset, disabled mode, keyboard navigation and narrow screens. Demonstrate a readable and an image-only PDF in Chrome. Checking a file makes no lending decision. Extracting fields and asking for missing evidence follow in later intake steps.
+
+## W3.2.2 · Application extraction specialist with page references
+
+**PR #68 review.** Check that the cited span covers the whole number or repayment term, including grouping, decimal points and scale. Reject inconsistent call counts and supervisor outcomes before caching a result. Check that an oversized PDF text layer or model prompt stops locally with an actionable message and that browser uploads originate on loopback.
+
+The [service guide](../loan-user-agentic-python-service/README.md#application-extraction) describes the implemented contracts and the [demo](W3.2.2_DEMO.md) covers a request letter, a term sheet and a conflict across two pages.
+
+**Scope.** After local validation require separate consent to send the fictional PDF's page text and values to Mistral. Recheck the selected bytes, session and receipt in the isolated upload flow. The LangGraph specialist asks for cited facts in one call across prose and tables. Define the output fields without a dictionary of input headings. Check each quoted value on the specified physical page before displaying it.
+
+**Model checks.** Distinguish a purchase price from the principal in prose, convert a term written in words, recognize unfamiliar table captions and retain competing amounts across pages. Test invented or partial values, mismatched quotations, incorrect page numbers, duplicate JSON, document instructions, oversized prompts and legacy consent. Confirm real calls in the existing frontend with fictional PDFs.
+
+**Acceptance checks.** Show product, amount and currency, term, rate, receipt dates, document items and file references beside expandable source rows. Keep equivalent values together with their pages. Highlight missing, malformed and conflicting values without selecting a winner. Refuse invalid specialist responses and unmatched receipts. Cover replacement, reset, lost replies, session isolation, timeouts and disabled mode. Do not index uploads, perform loan actions, infer deadlines or persist a case.
 
 ## Implementation sequence
 
