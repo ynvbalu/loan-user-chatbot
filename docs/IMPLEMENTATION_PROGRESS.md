@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-22 · W3.2.3 review of PR #69
+
+**Findings and fixes.** Two API tests and two browser scenarios initially failed. The service accepted CAD 49,000 paired with USD. The widget could also accept a save that replaced an earlier selection with a different page or reload older answers. [D72](DECISION_LOG.md#d72--validate-related-answers-together) keeps each cited amount's explicit currency with its evidence and checks either order of entry. The widget now validates the revision and unchanged answers before displaying a save. Recovery reads the same receipt again.
+
+**Live checks.** The [two fictional applications](W3.2.3_DEMO.md#follow-up-verification-for-pr-69) each used one fresh Mistral call through the API. Saving, replaying, rejecting a stale edit, reopening and checking the original extraction used no additional calls. A reviewer still needs to check the PDF. Answers expire with the in-memory receipt.
+
+**Verification on macOS.** All 46 focused tests passed. All 673 Python tests passed in each of eight configurations and again with locked dependencies. Chrome passed 253 scripted checks (71 and 66 with review enabled, 58 per provider disabled) plus a separate read-only live Mistral smoke test. Nine Spring tests, lint, TypeScript, production build, Poetry lock and wheel inspection passed. Four financial previews passed, 330 policy chunks matched and 60 saved evaluation rows verified offline. Vite still warns about bundle size. Windows and a new paid financial comparison were outside this run.
+
 ## 2026-12-22 · W3.2.3 application clarification
 
 The [live demo evidence (PDF)](W3.2.3_CLARIFICATION_EVIDENCE.pdf) documents both fictional applications and includes the final Chrome view of the letter.

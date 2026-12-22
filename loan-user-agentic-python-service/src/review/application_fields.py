@@ -49,6 +49,8 @@ class Evidence(Contract):
     page: int = Field(ge=1, le=MAX_PAGES)
     value: str = Field(min_length=1, max_length=96)
     quote: str = Field(min_length=1, max_length=200)
+    # Preserve the unit of this exact amount without parsing its surrounding quote.
+    amount_currency: str | None = Field(default=None, exclude=True)
 
 
 class ApplicationField(Contract):
@@ -218,7 +220,8 @@ def bind(source: PageText, facts: tuple[Fact, ...]) -> tuple[ApplicationField, .
             invalid[key].add(fact.page)
             continue
         for name, value in values.items():
-            proof = Evidence(page=fact.page, value=value, quote=quote)
+            proof = Evidence(page=fact.page, value=value, quote=quote,
+                             amount_currency=values.get("currency") if name == "amount" else None)
             if fact.uncertain:
                 uncertain[name].append(proof)
             elif proof not in evidence[name]:

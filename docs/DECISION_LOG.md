@@ -2,6 +2,10 @@
 
 Status as of 2026-12-22. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D72 · Validate related answers together
+
+**Adopted · 2026-12-22.** Keep an explicit currency with its amount in the local evidence. Reject a contradictory currency in either edit order. A successful save may update only the chosen field. A stale or inconsistent reply requires a fresh read of the same receipt.
+
 ## D71 · Keep clarification separate from extracted evidence
 
 **Adopted · 2026-12-22.** Use the existing in-memory extraction receipt for revision-checked reviewer answers. A conflict needs an explicit selection from the original evidence. A missing or uncertain value needs a validated reviewer entry. Keep both kinds visible separately from the original extraction. Reuse the saved result without another model call. Durable resume and policy checks remain later milestones.

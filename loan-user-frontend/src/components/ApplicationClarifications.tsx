@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Radio, Stack, TextField, Typography } from '@mui/material';
-import { entryHint, readAnswers, type Answer, type Change } from '../services/clarifications';
+import { entryHint, matchesChange, matchesReload, readAnswers, type Answer, type Answers, type Change } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
 
 type Props = {
@@ -9,7 +9,7 @@ type Props = {
 };
 
 function Question({ field, previous, busy, invalid, onSave, onSkip }: {
-  field: ExtractedField; previous?: Answer; busy: boolean; invalid: boolean;
+  field: ExtractedField; previous?: Answer; busy: boolean; invalid?: 'invalid' | 'currency';
   onSave: (change: Change) => void; onSkip: () => void;
 }) {
   const [text, setText] = useState(previous?.value ?? '');
@@ -45,9 +45,12 @@ function Question({ field, previous, busy, invalid, onSave, onSkip }: {
       </Typography>
       <TextField size="small" label={title} value={text} disabled={busy} autoComplete="off"
         slotProps={{ htmlInput: { maxLength: 96 } }} onChange={e => setText(e.target.value)}
-        error={invalid} helperText={entryHint(key)} fullWidth />
+        error={!!invalid} helperText={entryHint(key)} fullWidth />
     </>}
-    {invalid && <Typography role="alert" variant="body2" color="error">Check the value and try again.</Typography>}
+    {invalid && <Typography role="alert" variant="body2" color="error">
+      {invalid === 'currency' ? 'The currency and cited amount disagree. Check the PDF and correct or reopen the related answer.'
+        : 'Check the value and try again.'}
+    </Typography>}
     <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5 }}>
       <Button variant="contained" size="small" disableElevation disabled={busy || unchanged}
         onClick={() => onSave(conflict ? { key, action: 'select', evidence_index: choice }
@@ -64,10 +67,10 @@ function Question({ field, previous, busy, invalid, onSave, onSkip }: {
 export default function ApplicationClarifications({
   url, sessionId, validationId, extractionId, fields, busy, onBusy, onCancelledTransfer,
 }: Props) {
-  const [data, setData] = useState<ReturnType<typeof readAnswers>>();
+  const [data, setData] = useState<Answers>();
   const [selected, setSelected] = useState<string>();
-  const [error, setError] = useState<'invalid' | 'expired' | 'retry' | 'stale'>();
-  const [attempt, setAttempt] = useState(0);
+  const [error, setError] = useState<'invalid' | 'currency' | 'expired' | 'retry' | 'stale'>();
+  const [attempt, setAttempt] = useState<{ previous?: Answers; stale: boolean }>({ stale: false });
   const active = useRef<AbortController | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const headers = { 'X-Review-Session': sessionId, 'X-Review-Request': extractionId, 'X-Validation-Request': validationId };
@@ -81,7 +84,7 @@ export default function ApplicationClarifications({
     } }).then(async response => {
       if (response.status === 410) { if (mounted) setError('expired'); return; }
       const checked = response.ok && readAnswers(await response.json(), extractionId, validationId, fields);
-      if (!checked) throw new Error();
+      if (!checked || !matchesReload(attempt.previous, attempt.stale, checked)) throw new Error();
       if (mounted) { setData(checked); setSelected(undefined); setError(undefined); }
     }).catch(() => { if (mounted) setError('retry'); }).finally(() => window.clearTimeout(timer));
     return () => {
@@ -115,12 +118,13 @@ export default function ApplicationClarifications({
       if (active.current !== controller) return;
       if (response.status === 410) { setError('expired'); return; }
       if (response.status === 409) { setError('stale'); return; }
-      if (response.status === 422) { setError('invalid'); return; }
+      if (response.status === 422) {
+        const issue = await response.json();
+        if (active.current === controller) setError(issue?.detail === 'currency_mismatch' ? 'currency' : 'invalid');
+        return;
+      }
       const checked = response.ok && readAnswers(await response.json(), extractionId, validationId, fields);
-      if (!checked || checked.revision < data.revision || checked.revision > data.revision + 1) throw new Error();
-      const saved = checked.answers.find(a => a.key === change.key);
-      if (change.action === 'reopen' ? saved : !saved ||
-          (change.action === 'select' && saved.evidence_index !== change.evidence_index)) throw new Error();
+      if (!checked || !matchesChange(data, change, checked)) throw new Error();
       if (active.current === controller) {
         setData(checked);
         setSelected(undefined);
@@ -143,7 +147,9 @@ export default function ApplicationClarifications({
   if (error === 'retry' || error === 'stale') return <Alert severity="warning">
     {error === 'stale' ? 'Answers have changed.' : 'Could not verify the latest answers.'}
     <Button size="small" disabled={busy} onClick={() => {
-      setData(undefined); setError(undefined); setAttempt(n => n + 1);
+      // A rejected stale edit requires a newer receipt, even across failed reads.
+      setAttempt(data ? { previous: data, stale: error === 'stale' } : { ...attempt });
+      setData(undefined); setError(undefined);
     }}>Reload answers</Button>
   </Alert>;
   if (!data) return <LinearProgress aria-label="Loading questions" />;
@@ -161,7 +167,7 @@ export default function ApplicationClarifications({
       value={100 * data.answers.length / (data.answers.length + data.remaining.length)} />
     {data.transfer_cancelled && <Alert severity="info">Pending transfer cancelled.</Alert>}
     {field ? <Question key={field.key + data.revision} field={field} previous={previous} busy={busy}
-      invalid={error === 'invalid'} onSave={save} onSkip={() => choose(previous ? data.remaining[0] ?? '' : next)} />
+      invalid={error} onSave={save} onSkip={() => choose(previous ? data.remaining[0] ?? '' : next)} />
       : data.remaining.length ? <Button size="small" disabled={busy}
         onClick={() => choose(data.remaining[0])}>Resume open questions</Button>
       : <Typography role="status" variant="body2" color="success.dark">

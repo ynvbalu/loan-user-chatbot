@@ -39,6 +39,34 @@ class StaleRevision(Exception):
     pass
 
 
+class CurrencyMismatch(ValueError):
+    pass
+
+
+def _check_currency(source: ExtractionResult, answers: tuple[Answer, ...]) -> None:
+    fields = {f.key: f for f in source.fields}
+    saved = {a.key: a for a in answers}
+    if "currency" in saved:
+        code = saved["currency"].value
+    elif fields["currency"].status == "supported":
+        code = fields["currency"].evidence[0].value
+    else:
+        return
+
+    amount = fields["amount"]
+    if "amount" in saved:
+        index = saved["amount"].evidence_index
+        # A manual amount has no source unit. A cited one keeps its own unit.
+        units = {amount.evidence[index].amount_currency} if index is not None else set()
+    elif amount.status == "supported":
+        units = {p.amount_currency for p in amount.evidence}
+    else:
+        return
+    units.discard(None)
+    if units and code not in units:
+        raise CurrencyMismatch
+
+
 def _answer(field: ApplicationField, change: Change) -> Answer:
     index = change.evidence_index
     if field.status == "conflict":
@@ -92,4 +120,6 @@ class ClarificationState:
             if answer in self.answers:
                 return self
             kept += (answer,)
+            if answer.key in ("currency", "amount"):
+                _check_currency(source, kept)
         return ClarificationState(self.revision + 1, kept, digest)

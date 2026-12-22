@@ -198,6 +198,71 @@ class ExtractionTests(unittest.TestCase):
         return self.api.put(CLARIFY, json=change,
                             headers={**self.headers, "Content-Type": "application/json", **headers})
 
+    def test_amount_and_currency_must_agree_in_both_orders_and_after_edits(self):
+        data = document(*PAGES, "We seek CAD 49,000 from you.")
+        self.validate(data)
+
+        def conflict(job):
+            result = proposed(job)
+            return result.model_copy(update={"facts": (*result.facts, fact("amount", "CAD 49,000", page=5))})
+
+        self.worker.side_effect = conflict
+        self.assertEqual(self.post(data).status_code, 200)
+        amount = dict(key="amount", action="select", evidence_index=1)
+        currency = dict(key="currency", action="select", evidence_index=0)
+        saved = self.answer(dict(amount, revision=1)).json()
+        chat = memory.conversation(self.session)
+        pending = chat.pending = memory.Transfer("alex", "jack")
+        self.assertEqual(self.answer(dict(currency, revision=2)).status_code, 422)
+        self.assertIs(chat.pending, pending)
+        self.assertEqual(self.questions().json(), saved)
+        self.assertEqual(self.answer(dict(action="reopen", key="amount", revision=2)).status_code, 200)
+        usd = self.answer(dict(currency, revision=3)).json()
+        self.assertEqual(self.answer(dict(amount, revision=4)).status_code, 422)
+        self.assertEqual(self.questions().json(), usd)
+        paired = self.answer(dict(amount, revision=4, evidence_index=0)).json()
+        self.assertEqual([(a["value"], a["page"]) for a in paired["answers"]], [("USD", 2), ("48,000.00", 2)])
+        self.assertEqual(self.answer(dict(currency, revision=5, evidence_index=1)).status_code, 422)
+        self.assertEqual(self.questions().json(), paired)
+        self.worker.assert_called_once()
+
+    def test_manual_currency_must_match_a_selected_explicit_unit_but_not_a_bare_dollar_sign(self):
+        data = document("Request USD 48,000", "Request USD 49,000", "Request $50,000")
+        self.validate(data)
+
+        def disputed(job):
+            return proposed(job).model_copy(update={"facts": (
+                fact("amount", "USD 48,000"), fact("amount", "USD 49,000", page=2, uncertain=True),
+                fact("amount", "$50,000", page=3))})
+
+        self.worker.side_effect = disputed
+        self.post(data)
+        amount = dict(key="amount", action="select", evidence_index=1)
+        currency = dict(key="currency", action="enter", value="CAD")
+        self.assertEqual(self.answer(dict(amount, revision=1)).status_code, 200)
+        self.assertEqual(self.answer(dict(currency, revision=2)).status_code, 422)
+        self.assertEqual(self.answer(dict(amount, revision=2, evidence_index=2)).status_code, 200)
+        self.assertEqual(self.answer(dict(currency, revision=3)).status_code, 200)
+        self.worker.assert_called_once()
+
+    def test_supported_amount_constrains_a_disputed_currency_without_exposing_internal_metadata(self):
+        data = document(*PAGES, "Currency CAD")
+        self.validate(data)
+
+        def disputed(job):
+            result = proposed(job)
+            return result.model_copy(update={"facts": (*result.facts, fact("currency", "CAD", page=5))})
+
+        self.worker.side_effect = disputed
+        response = self.post(data)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("amount_currency", response.text)
+        change = dict(key="currency", revision=1, action="select", evidence_index=1)
+        self.assertEqual(self.answer(change).json()["detail"], "currency_mismatch")
+        saved = self.answer(dict(change, evidence_index=0)).json()
+        self.assertEqual(saved["answers"][0]["value"], "USD")
+        self.worker.assert_called_once()
+
     def test_clarify_missing_edit_and_reopen_without_touching_the_extraction(self):
         self.validate()
         original = self.post().json()
@@ -215,6 +280,8 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(first["answers"], [dict(key="rate", value="0.75%", page=None, evidence_index=None)])
         later = chat.pending = memory.Transfer("alex", "linda")
         self.assertEqual(self.answer(change).json(), self.questions().json())
+        equivalent = self.answer(dict(change, revision=2, value="0.750%"))
+        self.assertEqual(equivalent.json(), dict(first, transfer_cancelled=False))
         self.assertIs(chat.pending, later)
         self.assertEqual(self.answer(dict(change, value="3%")).status_code, 409)
         self.assertIs(chat.pending, later)

@@ -905,7 +905,12 @@ if (reviewEnabled) {
       await save.press('Enter');
       await expect(panel.getByText('Selected from page 2')).toBeVisible();
       // The simulated model marked the second amount and its currency uncertain.
-      await panel.getByRole('textbox', { name: 'Currency' }).fill('USD');
+      const currency = panel.getByRole('textbox', { name: 'Currency' });
+      await currency.fill('CAD');
+      await save.click();
+      await expect(panel.getByRole('alert')).toContainText('currency');
+      await expect(panel.getByText('4 open · 1 answered')).toBeVisible();
+      await currency.fill('USD');
       await save.click();
       const rate = panel.getByRole('textbox', { name: 'Annual rate' });
       await rate.fill('500%');
@@ -935,6 +940,44 @@ if (reviewEnabled) {
       expect(posts).toEqual(['/api/v1/review/application', '/api/v1/review/application/extract']);
       await page.locator('input[type=file]').setInputFiles(examplePdf);
       await expect(panel).toHaveCount(0);
+    });
+
+    test('clarification rejects a save that changes a different answer and a stale reload', async ({ page }) => {
+      const panel = await openQuestions(page);
+      const save = panel.getByRole('button', { name: 'Save answer' });
+      await panel.getByRole('radio', { name: /48,000.00 · Page 1/ }).check();
+      await save.click();
+      await panel.getByRole('textbox', { name: 'Currency' }).fill('USD');
+      let reads = 0;
+      await page.route(applicationUrl + '/extract/clarifications', async route => {
+        const response = await route.fetch();
+        const json = await response.json();
+        if (route.request().method() === 'PUT') {
+          // A valid quote, but the reviewer never selected this page.
+          Object.assign(json.answers[0], { page: 2, evidence_index: 1, value: '49,000.00' });
+        } else if (++reads === 1) {
+          json.revision = 1;
+          json.remaining.unshift(...json.answers.map((a: { key: string }) => a.key));
+          json.answers = [];
+        } else if (reads === 2) {
+          // The last confirmed revision had exactly one answer, on page 1.
+          json.revision = 2;
+          json.remaining.unshift(json.answers.pop().key);
+          Object.assign(json.answers[0], { page: 2, evidence_index: 1, value: '49,000.00' });
+        }
+        await route.fulfill({ response, json });
+      });
+      await save.click();
+      const reload = page.getByRole('button', { name: 'Reload answers' });
+      await expect(reload).toBeVisible();
+      await expect(page.getByText('Selected from page 2')).toHaveCount(0);
+      await reload.click();
+      await expect(reload).toBeVisible();
+      await reload.click();
+      await expect(reload).toBeVisible();
+      await reload.click();
+      await expect(panel.getByText('Selected from page 1')).toBeVisible();
+      await expect(panel.getByText('3 open · 2 answered')).toBeVisible();
     });
 
     test('clarification reloads a lost save without repeating it and rejects mismatched evidence', async ({ page }) => {

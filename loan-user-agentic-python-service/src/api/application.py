@@ -19,7 +19,7 @@ from src.core.memory import conversation, retained_review, retained_session
 from src.core.turn_deadline import Deadline
 from src.review import pdf_check
 from src.review.application_fields import ExtractionResult, PageText
-from src.review.clarification import Change, Clarifications, ClarificationState, StaleRevision
+from src.review.clarification import Change, Clarifications, ClarificationState, CurrencyMismatch, StaleRevision
 from src.review.models import ApplicationResult, PdfCheck
 
 router = APIRouter(prefix="/review", tags=["review"])
@@ -277,6 +277,8 @@ async def _clarifications(session: UUID, extraction: UUID, validation: UUID,
             return result
     except StaleRevision:
         raise HTTPException(409, "Reload the latest answers.", headers=NO_STORE) from None
+    except CurrencyMismatch:
+        raise HTTPException(422, "currency_mismatch", headers=NO_STORE) from None
     except ValueError:
         raise HTTPException(422, "Check your answer.", headers=NO_STORE) from None
     except TimeoutError:

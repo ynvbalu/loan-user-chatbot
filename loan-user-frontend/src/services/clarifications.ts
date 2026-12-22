@@ -4,7 +4,7 @@ export type Answer = { key: string; value: string; evidence_index: number | null
 export type Change = { key: string } & (
   { action: 'select'; evidence_index: number } | { action: 'enter'; value: string } | { action: 'reopen' }
 );
-type Answers = {
+export type Answers = {
   extraction_id: string; validation_id: string; revision: number;
   answers: Answer[]; remaining: string[]; transfer_cancelled: boolean; model_calls: number;
 };
@@ -29,6 +29,36 @@ export function readAnswers(input: unknown, extraction: string, validation: stri
   for (const key of data.remaining) if (!open.delete(key)) return;
   if (open.size) return;
   return data;
+}
+
+function sameAnswer(a: Answer, b: Answer | undefined) {
+  return b?.value === a.value && b.page === a.page && b.evidence_index === a.evidence_index;
+}
+
+export function matchesReload(before: Answers | undefined, stale: boolean, after: Answers) {
+  if (after.transfer_cancelled) return false;
+  if (!before || after.revision > before.revision) return true;
+  return !stale && after.revision === before.revision && before.answers.length === after.answers.length &&
+    before.answers.every(a => sameAnswer(a, after.answers.find(b => b.key === a.key)));
+}
+
+// A valid citation alone is insufficient. Saving one question must preserve every other answer.
+export function matchesChange(before: Answers, change: Change, after: Answers) {
+  const saved = after.answers.find(a => a.key === change.key);
+  const prior = before.answers.find(a => a.key === change.key);
+  if (change.action === 'reopen') {
+    if (!prior || saved) return false;
+  } else if (!saved || (change.action === 'select' && saved.evidence_index !== change.evidence_index)) {
+    return false;
+  }
+  const others = before.answers.filter(a => a.key !== change.key);
+  if (after.answers.length !== others.length + (saved ? 1 : 0) ||
+      !others.every(a => sameAnswer(a, after.answers.find(b => b.key === a.key)))) return false;
+  // Re-entering an equivalent value (e.g. 6.50% and 6.5%) is a no-op.
+  if (saved && sameAnswer(saved, prior)) {
+    return !after.transfer_cancelled && after.revision === before.revision;
+  }
+  return after.revision === before.revision + 1;
 }
 
 export function entryHint(key: string) {

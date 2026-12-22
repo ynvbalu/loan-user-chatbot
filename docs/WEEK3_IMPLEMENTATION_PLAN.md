@@ -172,6 +172,8 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 
 ## W3.2.3 · Clarification of missing and conflicting information
 
+**PR #69 review checks.** Reject incompatible amount and currency choices before changing the receipt or cancelling a transfer. Preserve the unit only when the extracted amount explicitly includes it. Verify edits in either order. The widget must check the revision and all previously saved answers before accepting a save response. A stale reload must not roll the review back.
+
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
