@@ -9,13 +9,17 @@ W3.1.3 connects the [chat widget](../loan-user-frontend/src/components/ChatbotWi
 3. **Start live review** sends the public question through [LangGraph](src/review/evidence.py). It retrieves passages using a fresh Mistral embedding and Qdrant, uses Mistral to select evidence and validates the citations. Missing support leads to an insufficient-evidence result. A new review incurs provider usage and cancels a pending transfer in this session. No loans move. Enable `RAG_RETRIEVAL_DETAILS_ENABLED=true` to inspect the ranking.
 4. **Back to chat** restores the composer. **New Chat** resets the session. Typing “Review my loan application” in ordinary chat gives directions to the button without starting a review.
 
+If the source becomes unavailable while the widget is closed, reopening it preserves your draft and disables the start button. Use **Back to chat** and choose **Review file** again to open the currently available mode.
+
 Try “According to Regulation X section 1024.40(a)(1), when must personnel be assigned to a delinquent borrower?” Then choose the VA manual and ask “In the archived VA manual, who is assigned the case if the loan defaults again after reinstatement?” Check the cited edition and location for each. The sources are pinned historical copies. The graph does not fetch new editions, accept uploads or assess a borrower.
 
 The widget discovers live choices through `GET /api/v1/review/sources`. The [live endpoint](src/api/routes.py) at `POST /api/v1/review/evidence` requires `session_id` and `request_id` as UUIDs, `financial_source` and `text`. The response includes the observed steps, request identity, replay and cancellation flags, validated extracts when supported, and usage for this request. An error never automatically resends a paid question or switches to samples.
 
 Without a configured public review, the enabled graph offers [offline examples](#scripted-file-review) through `GET /api/v1/review/scenarios`. In that mode only, select a sample and press **Start review**. The separate `POST /api/v1/review/start` accepts the two UUIDs plus one named `scenario`. Its steps use no paid calls.
 
-The [session lock](src/core/memory.py) orders reviews with chat and reset. A retry with the same ID and inputs returns the original result while retained. Review receipts stay in memory for up to one hour, at most 128 per session, separate from business replies. Reset or restart clears them. They provide no case history or resume. Disabled, conflicting and invalid starts return 404, 409 and 422 respectively. Unavailable or timed-out runs return 503 or 504 without switching to ordinary chat. See the [routing tests](tests/test_review_routing.py) and [public review checks](tests/test_financial_chat.py).
+**Retry review** on a live review sends the original request with `replay_only: true`. It can recover a saved answer without another search. The server returns 410 if the result is gone and 503 if the original review stopped. A fresh paid attempt requires **Start live review**. API clients should also set the flag when recovering lost replies. Omitting it can start a new search after a server restart or cache eviction.
+
+The [session lock](src/core/memory.py) orders reviews with chat and reset. Review receipts stay in memory for up to one hour, at most 128 per session, separate from business replies. Reset or restart clears them. They provide no case history or resume. Disabled, conflicting and invalid starts return 404, 409 and 422 respectively. Unavailable or timed-out runs return 503 or 504 without switching to ordinary chat. See the [routing tests](tests/test_review_routing.py) and [public review checks](tests/test_financial_chat.py).
 
 ## Scripted file review
 

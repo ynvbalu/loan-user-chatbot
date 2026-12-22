@@ -105,6 +105,8 @@ The FastAPI application factory and the [offline demo](../loan-user-agentic-pyth
 
 ## W3.1.3 · Explicit workflow routing
 
+**PR #64 acceptance checks.** Recover lost replies from retained results only, including after a gateway failure. When the original result is missing, require a new explicit start and preserve any newer transfer proposal. Check source availability again on reopen without switching an active review between live and offline modes. Require the cited passage to support the requested event order in either direction.
+
 **Live public document review.** With the graph and Mistral financial search enabled, let the processor choose a reviewed CFPB or archived VA source and enter a fresh public question. An explicit start runs scoped retrieval, evidence classification and citation checks in LangGraph. Show the actual path, usage and pinned extracts or stop when support is missing. Keep the scripted examples for offline regression. Verify that invalid and replayed requests make no new calls, no loan tools run, and no chat draft or applicant data enters the graph automatically.
 
 The [Review file action](../loan-user-agentic-python-service/README.md#explicit-file-review) discovers available sources when the widget opens. With financial chat configured, **Start live review** submits one public question. Offline, **Start review** submits a sample. The action stays hidden for an older or disabled service and while in the separate financial chat mode. The [routing tests](../loan-user-agentic-python-service/tests/test_review_routing.py) and [browser tests](../e2e/tests/chatbot.spec.ts) cover these checks.

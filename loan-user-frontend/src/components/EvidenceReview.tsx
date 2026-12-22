@@ -11,12 +11,13 @@ import RetrievalDetails from './RetrievalDetails';
 
 interface Props {
   choices: FinancialSource[];
+  ready: boolean;
   sessionId: string;
   onBusy: (value: boolean) => void;
   onCancelledTransfer: () => void;
 }
 
-export default function EvidenceReview({ choices, sessionId, onBusy, onCancelledTransfer }: Props) {
+export default function EvidenceReview({ choices, ready, sessionId, onBusy, onCancelledTransfer }: Props) {
   const [source, setSource] = useState(choices[0]);
   const [question, setQuestion] = useState('');
   const [result, setResult] = useState<ReturnType<typeof readEvidence>>();
@@ -43,7 +44,7 @@ export default function EvidenceReview({ choices, sessionId, onBusy, onCancelled
   }
 
   async function start() {
-    if (controller.current || !supported || !question.trim()) return;
+    if (controller.current || !ready || !supported || !question.trim()) return;
     const request = retry ?? { id: crypto.randomUUID(), created: Date.now() };
     if (Date.now() - request.created >= 3600000) {
       clearResult();
@@ -59,23 +60,33 @@ export default function EvidenceReview({ choices, sessionId, onBusy, onCancelled
     try {
       const response = await fetch(chatApiUrl + '/review/evidence', {
         method: 'POST', signal: active.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session_id: sessionId, request_id: request.id, financial_source: source, text: question.trim() }),
+        body: JSON.stringify({ session_id: sessionId, request_id: request.id, financial_source: source,
+          text: question.trim(), ...(retry && { replay_only: true }) }),
       });
       if (controller.current !== active) return;
       if (!response.ok) {
+        if (response.status === 410 && retry) {
+          setError('No saved result remains. A new live review will make a paid search.');
+          return;
+        }
+        if (!retry && (response.status >= 500 || response.status === 408)) {
+          setRetry(request);
+          setError('Review interrupted. Retry checks for a saved result without running another search.');
+          return;
+        }
         setError(response.status === 422 ? 'Check the source and shorten your question.'
           : 'Review unavailable. No automatic retry was made. Starting again may incur charges.');
         return;
       }
       const review = readEvidence(await response.json(), source, request.id);
-      if (!review) throw new Error('Unverified review');
+      if (!review || (retry && !review.replayed)) throw new Error('Unverified review');
       if (controller.current !== active) return;
       setResult(review);
       if (review.cancelled) onCancelledTransfer();
     } catch {
       if (controller.current === active) {
         setRetry(request);
-        setError('No verified result received. Retry uses the same request ID.');
+        setError('No verified result received. Retry checks for a saved result without running another search.');
       }
     } finally {
       window.clearTimeout(timer);
@@ -99,7 +110,7 @@ export default function EvidenceReview({ choices, sessionId, onBusy, onCancelled
           Ask about the selected edition. Use public information only. Each new review makes paid calls.
         </Typography>
         <TextField select size="small" label="Review source" id="review-source" value={source}
-          disabled={busy} helperText={financialAgency(source)}
+          disabled={busy || !ready} helperText={financialAgency(source)}
           slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
           onChange={event => {
             const next = event.target.value;
@@ -109,8 +120,10 @@ export default function EvidenceReview({ choices, sessionId, onBusy, onCancelled
               clearResult();
             }
           }}>
+          {!supported && <option disabled value={source}>{financialLabel(source, true)}</option>}
           {choices.map(key => <option key={key} value={key}>{financialLabel(key, true)}</option>)}
         </TextField>
+        {ready && !supported && <Alert severity="warning">This review source is unavailable. Reopen chat to check again.</Alert>}
         {source === 'historical_manual' && <Typography color="warning.dark" variant="body2">
           Archived manual for historical reference only.
         </Typography>}
@@ -120,7 +133,7 @@ export default function EvidenceReview({ choices, sessionId, onBusy, onCancelled
           <Typography variant="caption" color="text.secondary" sx={{ flex: '1 1 160px' }}>
             Starting clears any pending transfer. No loans move.
           </Typography>
-          <Button variant="contained" disableElevation disabled={busy || !supported || !question.trim()} onClick={start}
+          <Button variant="contained" disableElevation disabled={busy || !ready || !supported || !question.trim()} onClick={start}
             startIcon={busy ? <CircularProgress size={16} /> : <PlayArrowRoundedIcon />}>
             {busy ? 'Reviewing…' : retry ? 'Retry review' : result ? 'Run again' : 'Start live review'}
           </Button>

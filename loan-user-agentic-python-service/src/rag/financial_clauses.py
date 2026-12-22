@@ -65,11 +65,18 @@ def alternatives(question, hits):
     return matches[0] if len(matches) == 1 else {}
 
 
-def default_after_reinstatement(text):
-    """Require the event in order, not merely both words in a passage."""
-    return bool(re.search(r"\bdefault(?:s|ed)?(?:\s+again)?\s+after\s+"
-                          r"(?:(?:it|the\s+loan)\s+(?:(?:has|was|is)\s+)?)?"
-                          r"(?:reinstatement|reinstated)\b", text, re.I))
+_DEFAULT = r"\bdefault(?:s|ed)?\b"
+_REINSTATEMENT = r"\breinstat(?:ement|ed)\b"
+_AFTER = r"(?:\s+again)?\s+after\s+(?:(?:it|the\s+loan)\s+(?:(?:has|was|is)\s+)?)?"
+_EVENTS = {
+    "new_default": re.compile(_DEFAULT + _AFTER + _REINSTATEMENT, re.I),
+    "reinstatement": re.compile(_REINSTATEMENT + _AFTER + r"(?:a\s+|going\s+into\s+)?" + _DEFAULT, re.I),
+}
+
+
+def assignment_events(text):
+    """Keep both event orders distinct even though their keywords overlap."""
+    return {event for event, pattern in _EVENTS.items() if pattern.search(text)}
 
 
 def _assignment_term(word):
@@ -92,7 +99,7 @@ def assignment_event(question, hits):
     # "the case" can frame a question whose actual subject is the loan.
     query = re.sub(r"^(who (?:gets|receives|is assigned)) (?:the |a )?case "
                    r"(?=(?:when|if|once|after) (?:a |the )?loan\b)", r"\1 ", query)
-    recurrence = default_after_reinstatement(query)
+    events = assignment_events(query)
     words = {_assignment_term(word) for word in re.findall(r"\w+", query)
              if word not in {"who", "gets", "receives", "is", "assigned", "when", "after", "if",
                              "once", "previously", "again", "the", "a", "an", "it"}}
@@ -103,7 +110,7 @@ def assignment_event(question, hits):
         for sentence in re.split(r"(?<=[.!?])\s+", " ".join(hit["text"].lower().split())):
             if (re.search(r"\b(?:after|once|subsequently|again)\b", sentence)
                     and re.search(r"\bassigned to\b", sentence)
-                    and (not recurrence or default_after_reinstatement(sentence))
+                    and events <= assignment_events(sentence)
                     and words <= {_assignment_term(w) for w in re.findall(r"\w+", sentence)}):
                 direct.add(i)
     if len(direct) != 1:

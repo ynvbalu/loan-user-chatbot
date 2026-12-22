@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-21 · PR #64 review
+
+**Findings and fixes.** A question about reinstatement after default could select a passage about the reverse sequence. The [assignment check](../loan-user-agentic-python-service/src/rag/financial_clauses.py) now distinguishes both sequences, and the [evidence guard](../loan-user-agentic-python-service/src/rag/financial_guards.py) requires the requested order. A lost reply could trigger another paid lookup after receipt eviction. [Recovery](../loan-user-agentic-python-service/src/api/review.py) now checks for the original receipt before consuming a turn. Reopening the panel after a source disappeared could switch to offline samples and lose the question. The [widget](../loan-user-frontend/src/components/ChatbotWidget.tsx) keeps the chosen mode and disables submission until the source is available. Regression tests reproduced all three problems before the fixes.
+
+**Verification on macOS.** All 600 Python tests passed in each of eight scripted configurations and again with the locked dependencies. Each provider passed 52 Chrome tests with the graph on and 50 with it off. All nine Spring tests, lint, TypeScript, production build, Poetry lock validation and the wheel contents check passed. The isolated wheel build needed a retry with access to PyPI. Vite warned about bundles above 500 kB. Four offline financial previews, 330 policy chunks and the 60-row replay matched the baseline.
+
+**Live Mistral checks.** The read-only browser smoke test passed against the isolated loan database. Separately, the public review API cited CFPB § 1024.40(a)(1) and the archived VA manual § 2.05 on page 17. Recovering each saved reply made zero new model or tool calls. After reset both recovery requests returned 410. Windows and a new 60-run paid evaluation were outside this check.
+
 ## 2026-12-21 · W3.1.3 live public document review
 
 **Implemented locally.** [Review file](../loan-user-agentic-python-service/README.md#explicit-file-review) now offers the reviewed CFPB and archived VA collections when configured. The [live graph](../loan-user-agentic-python-service/src/review/evidence.py) retrieves passages, assesses support and returns verified quotations or stops for insufficient evidence. The [panel](../loan-user-frontend/src/components/EvidenceReview.tsx) shows the observed path, model calls, duration, edition and optional retrieval details. No automatic fallback to examples, loan tools or another paid search.

@@ -102,6 +102,26 @@ class FinancialChatTests(unittest.TestCase):
         self.search.assert_called_once_with("Which records?", issuer="CFPB", authority="regulation", live=True)
         self.model.invoke.assert_called_once()
 
+    def test_lost_reply_recovery_cannot_restart_paid_work_after_reset_or_eviction(self):
+        api, body = self.review_client(), self.question()
+        recovery = dict(body, replay_only=True)
+        self.assertEqual(api.post(REVIEW, json=body).status_code, 200)
+        self.assertTrue(api.post(REVIEW, json=recovery).json()["replayed"])
+        changed = dict(recovery, text="A different question")
+        self.assertEqual(api.post(REVIEW, json=changed).status_code, 409)
+        session = memory.conversation(self.session)
+        with patch.object(memory, "MAX_REPLIES", 1):
+            session.reserve_review(uuid4(), "complete")
+        session.pending = later = memory.Transfer("tom", "linda")
+        self.assertEqual(api.post(REVIEW, json=recovery).status_code, 410)
+        self.assertIs(session.pending, later)
+        self.assertEqual(api.delete("/api/v1/sessions/" + str(self.session)).status_code, 204)
+        self.assertEqual(api.post(REVIEW, json=recovery).status_code, 410)
+        self.assertFalse(memory.conversation(self.session).reviews)
+        self.assertEqual(api.post(REVIEW, json=dict(body, replay_only="false")).status_code, 422)
+        self.search.assert_called_once()
+        self.model.invoke.assert_called_once()
+
     def test_document_graph_has_no_synthetic_fallback_or_retry(self):
         api = self.review_client()
         self.model.invoke.return_value = AIMessage(content='{"parts":[[]]}')

@@ -7,7 +7,7 @@ from time import monotonic
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from src.config import settings
 from src.config.settings import TURN_TIMEOUT_SECONDS
@@ -27,6 +27,7 @@ class EvidenceStart(BaseModel, extra="forbid"):
     request_id: UUID
     financial_source: FinancialSource
     text: str = Field(min_length=1, max_length=4000)
+    replay_only: StrictBool = False
 
 
 class EvidenceResponse(StructuredChatResponse):
@@ -78,6 +79,9 @@ async def review_evidence(body: EvidenceStart, request: Request) -> EvidenceRepl
                 if not isinstance(previous.result, EvidenceReply):
                     raise HTTPException(503, "Previous review stopped. Start a new review.")
                 return replace(previous.result, replayed=True)
+            if body.replay_only:
+                # The original may already have been billed before restart or eviction.
+                raise HTTPException(410, "No retained result. Start a new review to search again.")
             # Keep the reservation on timeout. A paid worker can outlive its caller.
             receipt = chat.reserve_review(key, identity)
             pending, _, _ = chat.take_turn()

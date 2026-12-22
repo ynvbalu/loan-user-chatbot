@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #64 review.** Verify that recovery cannot bill a second search, changing review availability cannot silently replace an open panel, and VA citations distinguish both orders of default and reinstatement.
+
 **2026-12-21 · W3.1.3 implemented locally.** The [review action](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) runs live public document checks with Mistral and Qdrant when configured. The graph stays off by default. See the [widget guide](../loan-user-agentic-python-service/README.md#explicit-file-review).
 
 **2026-12-21 · W3.1.2 implemented locally.** The [scripted graph](../loan-user-agentic-python-service/README.md#scripted-file-review) demonstrates missing evidence, a successful check, one retry and manual review. The [30 proposed scenarios](WEEK3_EVALUATION_PLAN.md) still require the full workflow.

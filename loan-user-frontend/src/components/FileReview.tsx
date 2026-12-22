@@ -21,18 +21,20 @@ const titles = {
 
 interface Props {
   choices: Sample[];
+  ready: boolean;
   sessionId: string;
   onBusy: (value: boolean) => void;
   onCancelledTransfer: () => void;
 }
 
-export default function FileReview({ choices, sessionId, onBusy, onCancelledTransfer }: Props) {
+export default function FileReview({ choices, ready, sessionId, onBusy, onCancelledTransfer }: Props) {
   const [scenario, setScenario] = useState<Sample>(choices.includes('missing') ? 'missing' : choices[0]);
   const [steps, setSteps] = useState<ReviewStep[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState<string>();
   const [cancelled, setCancelled] = useState(false);
+  const supported = choices.includes(scenario);
   const active = useRef<AbortController | null>(null);
   const result = useRef<HTMLDivElement>(null);
 
@@ -46,7 +48,7 @@ export default function FileReview({ choices, sessionId, onBusy, onCancelledTran
   }, [steps, error]);
 
   async function start() {
-    if (active.current) return;
+    if (active.current || !ready || !supported) return;
     const id = retry ?? crypto.randomUUID();
     const controller = new AbortController();
     active.current = controller;
@@ -101,6 +103,7 @@ export default function FileReview({ choices, sessionId, onBusy, onCancelledTran
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
           Choose a sample file. No uploads, paid calls or changes to loans.
         </Typography>
+        {ready && !supported && <Alert severity="warning">This sample is unavailable. Reopen chat to check again.</Alert>}
         <Box role="group" aria-label="Sample file" sx={{ display: 'grid', gap: 1,
           gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
           {choices.map(key => {
@@ -175,7 +178,7 @@ export default function FileReview({ choices, sessionId, onBusy, onCancelledTran
         <Typography variant="caption" color="text.secondary" sx={{ flex: '1 1 180px' }}>
           {cancelled ? 'Pending transfer cancelled. No loans moved.' : 'Starting a review clears any pending transfer confirmation.'}
         </Typography>
-        <Button variant="contained" disableElevation disabled={busy} onClick={start} sx={{ width: { xs: '100%', sm: 'auto' } }}
+        <Button variant="contained" disableElevation disabled={busy || !ready || !supported} onClick={start} sx={{ width: { xs: '100%', sm: 'auto' } }}
           endIcon={busy ? <CircularProgress size={16} /> : <ArrowForwardIcon />}>
           {busy ? 'Reviewing…' : retry ? 'Retry review' : steps.length ? 'Run again' : 'Start review'}
         </Button>

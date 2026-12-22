@@ -117,7 +117,8 @@ const ChatbotWidget: React.FC = () => {
   const [sources, setSources] = useState<FinancialSource[]>([]);
   const [samples, setSamples] = useState<Sample[]>([]);
   const [reviewSources, setReviewSources] = useState<FinancialSource[]>([]);
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewing, setReviewing] = useState<'live' | 'sample' | null>(null);
+  const [reviewReady, setReviewReady] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [source, setSource] = useState<FinancialSource | undefined>(initial.source);
   const sourceUnavailable = source !== undefined && !sources.includes(source);
@@ -157,10 +158,7 @@ const ChatbotWidget: React.FC = () => {
         if (!closed) {
           setSamples(available);
           setReviewSources(publicSources);
-          if (!available.length && !publicSources.length) {
-            setReviewing(false);
-            setReviewBusy(false);
-          }
+          setReviewReady(true);
         }
       }
     }
@@ -269,7 +267,7 @@ const ChatbotWidget: React.FC = () => {
   }, [sessionId, chatHistory, source]);
 
   const handleNewChat = async () => {
-    setReviewing(false);
+    setReviewing(null);
     setReviewBusy(false);
     setRetry(null);
     setChoice(undefined);
@@ -287,7 +285,10 @@ const ChatbotWidget: React.FC = () => {
     }
   };
 
-  const handleToggle = () => setOpen((prev) => !prev);
+  const handleToggle = () => {
+    setReviewReady(false);
+    setOpen((prev) => !prev);
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInputText(e.target.value);
@@ -393,6 +394,7 @@ const ChatbotWidget: React.FC = () => {
 
   const reviewProps = {
     sessionId,
+    ready: reviewReady,
     onBusy: setReviewBusy,
     onCancelledTransfer: () => {
       setRetry(null);
@@ -452,11 +454,11 @@ const ChatbotWidget: React.FC = () => {
           >
             {reviewing ? (
               <Button size="small" startIcon={<ArrowBackIcon />} disabled={reviewBusy}
-                onClick={() => setReviewing(false)} sx={{ mr: 'auto' }}>Back to chat</Button>
+                onClick={() => setReviewing(null)} sx={{ mr: 'auto' }}>Back to chat</Button>
             ) : <>
               <Typography variant="h6" sx={{ flex: 1 }}>Chatbot</Typography>
-              {!source && (samples.length > 0 || reviewSources.length > 0) && (
-                <Button size="small" disabled={loading || isListening} onClick={() => setReviewing(true)}
+              {!source && reviewReady && (samples.length > 0 || reviewSources.length > 0) && (
+                <Button size="small" disabled={loading || isListening} onClick={() => setReviewing(reviewSources.length ? 'live' : 'sample')}
                   startIcon={<FactCheckOutlinedIcon />} sx={{ '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } }}>
                   Review file
                 </Button>
@@ -470,7 +472,7 @@ const ChatbotWidget: React.FC = () => {
             </IconButton>
           </Box>
           {reviewing ? (
-            reviewSources.length
+            reviewing === 'live'
               ? <EvidenceReview key={sessionId} choices={reviewSources} {...reviewProps} />
               : <FileReview key={sessionId} choices={samples} {...reviewProps} />
           ) : <>

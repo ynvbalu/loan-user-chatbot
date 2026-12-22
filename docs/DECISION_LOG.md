@@ -4,6 +4,8 @@ Status as of 2026-12-21. **Adopted** describes current practice or an agreed dir
 
 ## D63 · Use live evidence for public document reviews
 
+**PR #64 review · 2026-12-21.** Recover interrupted requests with `replay_only`. An ID can outlive the in-memory result, so sending the original start request again could repeat a paid lookup. Recovery now requires a retained result and never consumes a newer transfer confirmation. Starting again remains an explicit user choice.
+
 **Adopted · 2026-12-21.** Extend [D62](#d62--require-an-explicit-review-action) with a separate read-only graph for the existing public library. Only **Start live review** submits one question and source. Reuse the verified Week 2 shortlist, Mistral evidence selection and citation validation. This keeps the public documents out of the business agent and prevents sample data from filling gaps in real evidence. The trade-off is billable usage. Show the model call count and replay status, reserve the ID before retrieval and require a fresh action to start another paid review.
 
 ## D62 · Require an explicit review action
