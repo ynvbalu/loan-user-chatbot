@@ -18,6 +18,7 @@ from src.core.turn_deadline import Deadline, deadline, remaining
 from src.rag.mistral_embeddings import MAX_INPUT_BYTES
 from src.review.fixtures import SCENARIOS
 from src.review.models import ReviewResult, ReviewStart
+from src.review.supervisor import Decision
 
 router = APIRouter(prefix="/review", tags=["review"])
 
@@ -34,13 +35,14 @@ class EvidenceResponse(StructuredChatResponse):
     request_id: UUID
     financial_source: FinancialSource
     steps: tuple[str, ...]
+    supervisor: tuple[Decision, ...]
     transfer_cancelled: bool
     replayed: bool
 
 
 @dataclass(frozen=True)
 class EvidenceReply(Reply):
-    steps: tuple[str, ...] = ()
+    supervisor: tuple[Decision, ...] = ()
     transfer_cancelled: bool = False
 
 
@@ -86,7 +88,7 @@ async def review_evidence(body: EvidenceStart, request: Request) -> EvidenceRepl
             receipt = chat.reserve_review(key, identity)
             pending, _, _ = chat.take_turn()
             try:
-                result, steps = await asyncio.to_thread(graph.run, text, source)
+                result, decisions = await asyncio.to_thread(graph.run, text, source)
                 remaining()
             except TimeoutError:
                 raise
@@ -99,7 +101,7 @@ async def review_evidence(body: EvidenceStart, request: Request) -> EvidenceRepl
                 except ValueError:
                     pass  # Optional ranking diagnostics must not trigger a second paid lookup.
             receipt.result = EvidenceReply(fingerprint, result.message, result, retrieval=details,
-                                           steps=steps, transfer_cancelled=pending is not None)
+                                           supervisor=decisions, transfer_cancelled=pending is not None)
             return receipt.result
     except TimeoutError as exc:
         raise HTTPException(504, "Review timed out. No automatic retry.") from exc
@@ -127,8 +129,11 @@ async def start_review(body: ReviewStart, request: Request, response: Response) 
         raise HTTPException(503, "Chat is busy. Please try again.") from exc
 
     key = body.request_id
+    limit = Deadline(monotonic() + TURN_TIMEOUT_SECONDS)
+    token = deadline.set(limit)
     try:
         async with asyncio.timeout(TURN_TIMEOUT_SECONDS), chat.serialized():
+            remaining()
             previous = chat.review_receipt(key)
             if chat.replay(key) or (previous and previous.scenario != body.scenario):
                 raise HTTPException(409, "Request ID already used for another submission.")
@@ -143,10 +148,16 @@ async def start_review(body: ReviewStart, request: Request, response: Response) 
             pending, _, _ = chat.take_turn()
             try:
                 steps = await asyncio.to_thread(graph.run, body.scenario)
+                remaining()
                 receipt.result = ReviewResult(request_id=key, scenario=body.scenario,
                                               transfer_cancelled=pending is not None, steps=steps)
+            except TimeoutError:
+                raise
             except Exception as exc:
                 raise HTTPException(503, "Review unavailable. Start a new review.") from exc
             return receipt.result
     except TimeoutError as exc:
         raise HTTPException(504, "Review timed out. Start a new review.") from exc
+    finally:
+        limit.closed = True
+        deadline.reset(token)

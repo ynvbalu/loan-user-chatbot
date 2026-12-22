@@ -2,6 +2,10 @@
 
 Status as of 2026-12-21. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D64 · Let the supervisor authorize each step
+
+**Adopted · 2026-12-21.** Both [review graphs](WEEK3_IMPLEMENTATION_PLAN.md#w314--supervisor-transitions) return worker observations to a deterministic supervisor. Mistral selects passages. Only the server can authorize a citation after checking the source and selection. This avoids an additional routing call and makes the path reproducible from the same observations. A sample lookup may retry once. A paid search requires a new start. Store only step names and reason codes in the decision trace so a replay can explain the original result without additional provider work.
+
 ## D63 · Use live evidence for public document reviews
 
 **PR #64 review · 2026-12-21.** Recover interrupted requests with `replay_only`. An ID can outlive the in-memory result, so sending the original start request again could repeat a paid lookup. Recovery now requires a retained result and never consumes a newer transfer confirmation. Starting again remains an explicit user choice.

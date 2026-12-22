@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**2026-12-21 · W3.1.4 implemented locally.** Open **Supervisor decisions** in a [live review](../loan-user-agentic-python-service/README.md#explicit-file-review) to inspect why it cited a passage, asked for clarification or stopped for manual review. Paid searches require a new start.
+
 **PR #64 review.** Verify that recovery cannot bill a second search, changing review availability cannot silently replace an open panel, and VA citations distinguish both orders of default and reinstatement.
 
 **2026-12-21 · W3.1.3 implemented locally.** The [review action](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) runs live public document checks with Mistral and Qdrant when configured. The graph stays off by default. See the [widget guide](../loan-user-agentic-python-service/README.md#explicit-file-review).
@@ -61,7 +63,9 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 **W3.1.3 · Live check.** Exercise the [explicit review](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) with the existing CFPB and archived VA collections. Check fresh Mistral calls, scoped citations, unsupported questions, replay and isolation before advancing. The public sources cannot determine an applicant's eligibility.
 
-**W3.1.4 · Next proposed change.** Define the supervisor's allowed transitions and terminal states in the [foundation sequence](WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence). Retain the W3.1.3 checks for session isolation, pending transfer expiry, safe retries, reset and the existing chat and document paths.
+**W3.1.4 · Supervisor transitions.** Check the [allowed paths and stop conditions](WEEK3_IMPLEMENTATION_PLAN.md#w314--supervisor-transitions), enforce step, time and call limits and explain each live decision in the widget. Retain the W3.1.3 checks for session isolation, pending transfer expiry, safe retries, reset and the existing chat and document paths.
+
+**W3.1.5 · Next proposed change.** Define shared case state and validate each specialist's inputs and outputs. Keep PDF intake and saved decisions for later increments.
 
 ### Week 2 history and follow-ups
 

@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+The [supervisor tests](../loan-user-agentic-python-service/tests/test_review_supervisor.py) cover skipped steps, wrong workflows, stale attempts, closed deadlines, exhausted budgets and final states. The public API checks empty retrieval, invalid selections and receipt replay. The browser tests include keyboard access to **Supervisor decisions**, a short path without assessment, unsupported evidence, a manual stop and rejection of inconsistent steps and reasons. Opening the explanation must make no review request.
+
 Run each provider once with the graph off and once with it on. Start with the normal [setup](#windows-setup) on Windows or the Mac checks above. The isolated servers inherit the graph switch. On macOS, run the following from the repository root, with `E2E_LIVE` unset.
 
 ```zsh

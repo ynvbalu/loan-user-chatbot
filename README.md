@@ -12,6 +12,8 @@ Enable [View retrieval details](loan-user-agentic-python-service/README.md#view-
 
 Week 3 adds [Review file](loan-user-agentic-python-service/README.md#explicit-file-review) to the existing chatbot. Start FastAPI with `REVIEW_GRAPH_ENABLED=true` and [Mistral financial search](loan-user-agentic-python-service/README.md#financial-document-chat) enabled. Open **Loan assistant → Review file**, select a public source, enter a public question and choose **Start live review**. Each new review incurs provider usage. Four [offline examples](loan-user-agentic-python-service/README.md#scripted-file-review) remain available for local testing.
 
+Expand **Supervisor decisions** under the result to see why the workflow selected each step. The [supervisor](docs/WEEK3_IMPLEMENTATION_PLAN.md#w314--supervisor-transitions) skips model assessment if the search is empty. It can request clarification or stop for manual review without taking any loan action.
+
 | Question | Where to look |
 | --- | --- |
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |

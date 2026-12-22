@@ -144,11 +144,24 @@ export default function EvidenceReview({ choices, ready, sessionId, onBusy, onCa
             {result.cancelled && <Alert severity="info">Pending transfer cancelled. No loans moved.</Alert>}
             <Box sx={{ bgcolor: '#f1f6fc', p: 1.25, borderRadius: 2 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                Retrieve → Assess → {result.reply.financial ? 'Cite evidence' : 'Insufficient evidence'}
+                {result.path.labels.join(' → ')}
               </Typography>
               <Typography variant="caption" color="text.secondary">
                 {result.replayed ? 'Replayed result' : 'New review'} · {result.calls} Mistral model {result.calls === 1 ? 'call' : 'calls'} · {(result.ms / 1000).toFixed(2)} s
               </Typography>
+              {result.path.reasons && <Box component="details" sx={{ mt: 0.75 }}>
+                <Typography component="summary" variant="body2"
+                  sx={{ cursor: 'pointer', display: 'list-item', color: 'primary.dark', fontWeight: 600 }}>
+                  Supervisor decisions
+                </Typography>
+                <Stack component="ol" spacing={0.5} sx={{ my: 0.75, pl: 2.5 }}>
+                  {result.path.reasons.map((reason, index) => (
+                    <Typography component="li" variant="body2" key={result.path.labels[index]}>
+                      <strong>{result.path.labels[index]}</strong> · {reason}
+                    </Typography>
+                  ))}
+                </Stack>
+              </Box>}
             </Box>
             <Typography variant="body2">{result.reply.text}</Typography>
             {result.reply.financial && <FinancialSources evidence={result.reply.financial} />}

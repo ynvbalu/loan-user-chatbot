@@ -51,4 +51,6 @@ Promotional access can expire. Keep claim links, codes, credit balances, renewal
 
 [W3.1.3](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) adds a [public review panel](../loan-user-frontend/src/components/EvidenceReview.tsx) and a [FastAPI router](../loan-user-agentic-python-service/src/api/review.py). The [live graph](../loan-user-agentic-python-service/src/review/evidence.py) uses the existing Mistral embedding, Qdrant and evidence classifier. Review and chat share a session lock and use separate in-memory results. The UI checks the source, request ID, citations and sequence of steps before displaying a result.
 
+[W3.1.4](WEEK3_IMPLEMENTATION_PLAN.md#w314--supervisor-transitions) shares a [deterministic supervisor](../loan-user-agentic-python-service/src/review/supervisor.py) between the two LangGraph workflows. It checks the last observation, attempt number, step and call budgets and the turn deadline. Each workflow has its own permitted nodes and terminal edges. No new dependency is required.
+
 See [production readiness](PRODUCTION_READINESS.md) for possible deployment components. MCP, Redis and AWS remain outside the current implementation scope.
