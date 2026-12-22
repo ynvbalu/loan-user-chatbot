@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, Chip, CircularProgress, FormControlLabel, Stack, Typography } from '@mui/material';
 import FindInPageOutlinedIcon from '@mui/icons-material/FindInPageOutlined';
 import { readExtraction, type ExtractedField } from '../services/extraction';
+import ApplicationClarifications from './ApplicationClarifications';
 
 type Props = {
   endpoint: string; sessionId: string; validationId: string; pages: number; file: File;
@@ -34,7 +35,7 @@ function FieldRow({ field }: { field: ExtractedField }) {
       {evidence.map((proof, i) => <Typography variant="body2" key={i} sx={{ borderLeft: 2,
         borderColor: 'primary.light', pl: 1 }}><strong>Page {proof.page}</strong> · “{proof.quote}”</Typography>)}
       {invalid.map(page => <Typography variant="body2" key={page}>Check the value on page {page}.</Typography>)}
-      {status === 'conflict' && <Typography variant="body2">Confirm which source is correct. No value was selected.</Typography>}
+      {status === 'conflict' && <Typography variant="body2">The PDF contains different values. Your selection is recorded separately.</Typography>}
       {status === 'missing' && <Typography variant="body2">No verified evidence found. Check the original PDF.</Typography>}
     </Stack>
   </Box>;
@@ -153,8 +154,11 @@ export default function ApplicationExtraction({ endpoint, validationId, sessionI
           {result.attempted ? 'Could not verify the specialist response. Check the document manually.'
             : 'Could not read the application text. Check the PDF manually.'}
         </Alert> : <>
-          <Typography variant="body2" color={issues ? 'warning.dark' : 'success.dark'} sx={{ fontWeight: 600 }}>
-            {supported} supported {supported === 1 ? 'field' : 'fields'}{issues ? ' · ' + issues + ' to check' : ''}
+          {issues > 0 && <ApplicationClarifications url={url + '/clarifications'} sessionId={sessionId}
+            validationId={validationId} extractionId={result.id} fields={result.fields}
+            busy={busy} onBusy={onBusy} onCancelledTransfer={onCancelledTransfer} />}
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            Original PDF · {supported} supported {supported === 1 ? 'field' : 'fields'}
           </Typography>
           <Typography variant="caption">Expand a field to check the original words. Verify that each quote supports the model’s interpretation.</Typography>
           <Box sx={{ border: 1, borderColor: 'divider', borderTop: 0, borderRadius: 1 }}>
@@ -163,7 +167,7 @@ export default function ApplicationExtraction({ endpoint, validationId, sessionI
         </>}
         <Box component="details" sx={{ '& summary': { cursor: 'pointer', py: 1, typography: 'body2' } }}>
           <summary>Supervisor decisions</summary>
-          <Typography variant="body2">Validated PDF → Extraction specialist → {result.fields.length
+          <Typography variant="body2">Original review · Validated PDF → Extraction specialist → {result.fields.length
             ? issues ? 'Check missing or disputed values' : 'Show cited fields' : 'Manual review'}.</Typography>
           <Typography variant="caption">Mistral proposes fields. Python checks the cited text and values. The supervisor routes the result.</Typography>
         </Box>

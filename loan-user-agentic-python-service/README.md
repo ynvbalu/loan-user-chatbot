@@ -62,6 +62,16 @@ W3.2.2 uses the existing **Application PDF** panel. Start FastAPI with `REVIEW_G
 
 **API.** `GET /api/v1/review/application/extract` advertises `provider=mistral` and `input=page_text`. POST the original bytes to the same path with the validation upload headers, a fresh `X-Review-Request`, the prior ID in `X-Validation-Request`, and `X-Share-Page-Text: mistral`. Legacy label-only consent is insufficient. A duplicate request with matching bytes returns the receipt with zero new calls. A different payload under the same ID is rejected. After an interrupted response, **Recover extraction** uses a bodyless GET on `/api/v1/review/application/extract/receipt` with the session, validation and extraction IDs. A missing result does not trigger another model request.
 
+## Application clarification
+
+After a successful extraction that needs evidence, **Clarify application** asks about conflicts first, then uncertain fields and missing values. A conflict requires a choice from the cited evidence. If neither value is correct, leave the question open and obtain a corrected file. For a missing or uncertain field, check the source and enter the value only if known. Money uses numbers alone, currency has its own field, rates include a percent sign and dates can use `YYYY-MM-DD`.
+
+**Your answers** identifies the selected page or labels a typed reviewer entry without a citation. **Edit** lets you change an answer or reopen the question. **Leave open** moves to the next question. Use **Resume open questions** in the same panel to return to a deferred question. The original extraction, its supervisor decisions and its quotes stay unchanged. Answering every question does not establish that the file meets policy requirements.
+
+The [application API](src/api/application.py) exposes `GET` and `PUT` on `/api/v1/review/application/extract/clarifications`. Use the same `X-Review-Session`, `X-Review-Request` (extraction ID) and `X-Validation-Request` headers as extraction. GET returns a revision starting at 1, the answers and remaining field keys. PUT sends one change with the current revision. For example, select the second cited amount with `{"revision":1,"key":"amount","action":"select","evidence_index":1}`. The server looks up the value and page. For a rate, use `"action":"enter"` with a `value` such as `"6.5%"`. Use `"action":"reopen"` without a value or index to remove an answer.
+
+[Answer validation](src/review/clarification.py) rejects stale edits (409), unavailable receipts (410) and unsupported changes (422). Saving a change cancels a pending transfer. Repeating the latest identical update or reloading answers does not consume another turn. **Reload answers** uses GET after an interrupted save. No clarification sends a PDF or answer to Mistral, updates a loan or creates a persistent case. New Chat, receipt expiry, eviction or service restart removes access. Changing the PDF starts a separate review. Closing the panel loses the browser's current view.
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

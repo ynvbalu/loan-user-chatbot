@@ -169,7 +169,7 @@ def _duration(raw: str) -> str:
     return f"{count * (12 if unit.startswith('year') else 1)} months"
 
 
-def _values(key: str, raw: str) -> dict[str, str]:
+def normalize_value(key: str, raw: str) -> dict[str, str]:
     if key in ("received", "document_date") or key.startswith("item:"):
         return {key: _date(raw)}
     if key in ("amount", "asset_cost", "cash_flow"):
@@ -213,7 +213,7 @@ def bind(source: PageText, facts: tuple[Fact, ...]) -> tuple[ApplicationField, .
             continue
         quote, raw = verified
         try:
-            values = _values(key, raw)
+            values = normalize_value(key, raw)
         except ValueError:
             invalid[key].add(fact.page)
             continue

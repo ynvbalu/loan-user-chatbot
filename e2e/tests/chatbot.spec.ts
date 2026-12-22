@@ -880,6 +880,91 @@ if (reviewEnabled) {
   });
 
   if (process.env.E2E_PROVIDER !== 'openai') {
+    async function openQuestions(page: Page) {
+      await openChat(page);
+      const panel = await openApplication(page);
+      await panel.locator('input[type=file]').setInputFiles(disputedFile());
+      await panel.getByRole('checkbox').check();
+      await panel.getByRole('button', { name: 'Upload and validate' }).click();
+      await panel.getByRole('checkbox', { name: /Send all page text/ }).check();
+      await panel.getByRole('button', { name: 'Extract fields with Mistral' }).click();
+      const questions = panel.getByRole('region', { name: 'Clarify application' });
+      await expect(questions.getByText('5 open · 0 answered')).toBeVisible();
+      return questions;
+    }
+
+    test('clarification selects a cited conflict, validates entries and reopens a question on mobile', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 720 });
+      const posts: string[] = [];
+      page.on('request', req => { if (req.method() === 'POST') posts.push(new URL(req.url()).pathname); });
+      const panel = await openQuestions(page);
+      const save = panel.getByRole('button', { name: 'Save answer' });
+      await expect(save).toBeDisabled();
+      await expect(panel.getByRole('radio')).toHaveCount(2);
+      await panel.getByRole('radio', { name: /49,000.00 · Page 2/ }).press('Space');
+      await save.press('Enter');
+      await expect(panel.getByText('Selected from page 2')).toBeVisible();
+      // The simulated model marked the second amount and its currency uncertain.
+      await panel.getByRole('textbox', { name: 'Currency' }).fill('USD');
+      await save.click();
+      const rate = panel.getByRole('textbox', { name: 'Annual rate' });
+      await rate.fill('500%');
+      await save.click();
+      await expect(panel.getByRole('alert')).toContainText('Check the value');
+      await rate.fill('6.5%');
+      await save.click();
+      await expect(panel.getByText('Reviewer entry · No PDF citation')).toHaveCount(2);
+      await panel.getByRole('button', { name: 'Leave open' }).click();
+      await panel.getByRole('textbox', { name: 'Application received' }).fill('2026-12-09');
+      await save.click();
+      await panel.getByRole('textbox', { name: 'Loan term' }).fill('five years');
+      await save.click();
+      await expect(panel.getByText(/All questions answered/)).toBeVisible();
+      await expect(panel.getByText('60 months')).toBeVisible();
+      await panel.getByRole('button', { name: 'Edit Requested amount' }).click();
+      await panel.getByRole('radio', { name: /48,000.00 · Page 1/ }).check();
+      await panel.getByRole('button', { name: 'Update answer' }).click();
+      await expect(panel.getByText('Selected from page 1')).toBeVisible();
+      await panel.getByRole('button', { name: 'Edit Annual rate' }).click();
+      await panel.getByRole('button', { name: 'Reopen question' }).click();
+      await expect(panel.getByText('1 open · 4 answered')).toBeVisible();
+      await expect(rate).toHaveValue('');
+      await expect(page.locator('summary').filter({ hasText: 'Requested amount' })).toContainText('Conflict');
+      expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(await page.evaluate(() => JSON.stringify(sessionStorage).includes('49,000.00'))).toBe(false);
+      expect(posts).toEqual(['/api/v1/review/application', '/api/v1/review/application/extract']);
+      await page.locator('input[type=file]').setInputFiles(examplePdf);
+      await expect(panel).toHaveCount(0);
+    });
+
+    test('clarification reloads a lost save without repeating it and rejects mismatched evidence', async ({ page }) => {
+      const panel = await openQuestions(page);
+      let writes = 0;
+      let reads = 0;
+      await page.route(applicationUrl + '/extract/clarifications', async route => {
+        const response = await route.fetch();
+        if (route.request().method() === 'PUT') {
+          writes++;
+          expect(response.status()).toBe(200);
+          return route.abort();
+        }
+        const json = await response.json();
+        if (++reads === 1) json.answers[0].page = 2;
+        return route.fulfill({ response, json });
+      });
+      await panel.getByRole('radio', { name: /48,000.00 · Page 1/ }).check();
+      await panel.getByRole('button', { name: 'Save answer' }).click();
+      const reload = page.getByRole('button', { name: 'Reload answers' });
+      await reload.click();
+      await expect(reload).toBeVisible();
+      await expect(page.getByText('Selected from page 2')).toHaveCount(0);
+      await reload.click();
+      await expect(panel.getByText('Selected from page 1')).toBeVisible();
+      expect([writes, reads]).toEqual([1, 2]);
+      await page.getByRole('button', { name: 'New Chat' }).click();
+      await expect(panel).toHaveCount(0);
+    });
+
     test('oversized application text stops locally without offering recovery', async ({ page }) => {
       await openChat(page);
       const panel = await openApplication(page);

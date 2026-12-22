@@ -61,6 +61,6 @@ export function readExtraction(input: unknown, id: string, validation: string, s
     if (stop.step !== (complete ? 'show_fields' : 'needs_evidence') ||
         stop.reason !== (complete ? 'fields_ready' : 'fields_incomplete')) return;
   } else if (stop.step !== 'manual_review' || stop.reason !== 'unverified') return;
-  return { fields, calls: data.model_calls, cancelled: data.transfer_cancelled,
+  return { id, fields, calls: data.model_calls, cancelled: data.transfer_cancelled,
     replayed: data.replayed, attempted: check.input_valid };
 }

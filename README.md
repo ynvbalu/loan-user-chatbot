@@ -20,6 +20,8 @@ For a [local application check](loan-user-agentic-python-service/README.md#appli
 
 With `LLM_PROVIDER=mistral`, a successful check offers **Extract fields with Mistral**. Confirm separately that Mistral may receive **all page text, including values**, from this fictional file. Each new extraction can make one paid call. Expand an [extracted field](loan-user-agentic-python-service/README.md#application-extraction) to inspect its quote and page. Try the [letter, table and conflicting-amount demo](docs/W3.2.2_DEMO.md).
 
+In **Clarify application**, select a cited value for a conflict or supply a missing field. Choose **Leave open** if you need more evidence. The original quotes stay visible. [Reviewer answers](loan-user-agentic-python-service/README.md#application-clarification) stay in the local session, with no further model calls. Try the [two-file walkthrough](docs/W3.2.3_DEMO.md).
+
 | Question | Where to look |
 | --- | --- |
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |

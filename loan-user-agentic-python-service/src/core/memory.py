@@ -14,6 +14,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from src.core.models import AvailabilityData, ChatResponse, LoanCountData, RetrievalDetails
 from src.rag.strategy import SearchStrategy
 from src.review.application_fields import ExtractionResult
+from src.review.clarification import ClarificationState
 from src.review.models import ApplicationResult, ReviewResult
 
 MAX_EXCHANGES = 10
@@ -131,6 +132,7 @@ class ReviewReceipt:
     scenario: str
     created: float = field(default_factory=monotonic)
     result: ApplicationResult | ExtractionResult | ReviewResult | Reply | None = None
+    clarifications: ClarificationState | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -228,13 +230,21 @@ def conversation(session_id: UUID | None, request_id: UUID | None = None) -> Con
     return _sessions[slot]
 
 
-async def retained_review(session_id: UUID, request_id: UUID) -> ReviewReceipt | None:
-    """Wait for an in-flight check without creating a session or taking a turn."""
+@asynccontextmanager
+async def retained_session(session_id: UUID):
+    """Serialize edits with reset and chat, without creating a missing session."""
     chat = _sessions.get(session_id)
     if chat is None:
-        return None
+        yield None
+        return
     async with chat.serialized():
-        return chat.review_receipt(request_id)
+        yield chat
+
+
+async def retained_review(session_id: UUID, request_id: UUID) -> ReviewReceipt | None:
+    """Wait for an in-flight check without creating a session or taking a turn."""
+    async with retained_session(session_id) as chat:
+        return chat.review_receipt(request_id) if chat else None
 
 
 async def clear_conversation(session_id: UUID) -> None:

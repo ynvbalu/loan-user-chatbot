@@ -2,6 +2,10 @@
 
 Status as of 2026-12-22. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D71 · Keep clarification separate from extracted evidence
+
+**Adopted · 2026-12-22.** Use the existing in-memory extraction receipt for revision-checked reviewer answers. A conflict needs an explicit selection from the original evidence. A missing or uncertain value needs a validated reviewer entry. Keep both kinds visible separately from the original extraction. Reuse the saved result without another model call. Durable resume and policy checks remain later milestones.
+
 ## D70 · Check complete values before saving extraction results
 
 **Adopted · 2026-12-22.** Check value boundaries in the cited page, including when the quote itself is short. Save fields only after verifying a single observed model call and a consistent supervisor decision. Limit browser application requests to local origins. Report text and prompt limits before provider contact so the user can shorten the training file.

@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.2.2 · Application extraction with page references implemented locally · 22 December 2026**
+**W3.2.3 · Clarification of missing and conflicting information · 22 December 2026**
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -169,6 +169,12 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 **Model checks.** Distinguish a purchase price from the principal in prose, convert a term written in words, recognize unfamiliar table captions and retain competing amounts across pages. Test invented or partial values, mismatched quotations, incorrect page numbers, duplicate JSON, document instructions, oversized prompts and legacy consent. Confirm real calls in the existing frontend with fictional PDFs.
 
 **Acceptance checks.** Show product, amount and currency, term, rate, receipt dates, document items and file references beside expandable source rows. Keep equivalent values together with their pages. Highlight missing, malformed and conflicting values without selecting a winner. Refuse invalid specialist responses and unmatched receipts. Cover replacement, reset, lost replies, session isolation, timeouts and disabled mode. Do not index uploads, perform loan actions, infer deadlines or persist a case.
+
+## W3.2.3 · Clarification of missing and conflicting information
+
+After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
+
+**Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
 
 ## Implementation sequence
 
