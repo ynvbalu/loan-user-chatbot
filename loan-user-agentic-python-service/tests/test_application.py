@@ -1,14 +1,17 @@
 """Exercise the application endpoint with real in-memory training PDFs."""
 
+import asyncio
 import os
 import subprocess
+import threading
 import unittest
 from io import BytesIO
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from starlette.requests import Request
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
@@ -172,6 +175,69 @@ class ApplicationTests(unittest.TestCase):
             self.assertNotIn("private", response.text)
             self.assertEqual(self.send(b"private").status_code, 503)
             parse.assert_called_once()
+
+    def test_cancelled_request_keeps_its_slot_until_parser_stops(self):
+        async def exercise():
+            loop = asyncio.get_running_loop()
+            started, finish = asyncio.Event(), threading.Event()
+            slots = self.api.app.state.upload_slots = asyncio.Semaphore(1)
+
+            async def receive():
+                return {"type": "http.request", "body": b"training"}
+
+            def slow_check(content):
+                loop.call_soon_threadsafe(started.set)
+                finish.wait(3)
+                return PdfCheck(outcome="invalid_pdf")
+
+            request = Request({"type": "http", "app": self.api.app,
+                               "headers": [(b"content-type", b"application/pdf")]}, receive)
+            with patch.object(application, "_check_pdf", side_effect=slow_check):
+                check = asyncio.create_task(application.validate_application(
+                    request, application.Response(), self.session, uuid4(), "true"))
+                try:
+                    await asyncio.wait_for(started.wait(), 2)
+                    check.cancel()
+                    await asyncio.sleep(0)  # Deliver cancellation while the thread is blocked.
+                    self.assertTrue(slots.locked())
+                finally:
+                    finish.set()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await check
+                self.assertFalse(slots.locked())
+
+        asyncio.run(exercise())
+
+    def test_read_only_recovery_never_rechecks_or_consumes_a_later_transfer(self):
+        url = URL + "/receipt"
+        ids = {k: v for k, v in self.headers.items() if k.startswith("X-Review-")}
+        self.chat.pending = memory.Transfer("alex", "linda")
+        response = self.send(document(TEXT)).json()
+        self.assertTrue(response["transfer_cancelled"])
+        later = self.chat.pending = memory.Transfer("alex", "jack")
+        with patch.object(application, "_check_pdf") as parse:
+            result = self.api.get(url, headers=ids)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.headers["cache-control"], "no-store")
+            self.assertEqual(result.json(), dict(response, replayed=True))
+            for header in ids:
+                other = uuid4()
+                self.addCleanup(self.api.delete, "/api/v1/sessions/" + str(other))
+                self.assertEqual(self.api.get(url, headers={**ids, header: str(other)}).status_code, 410)
+            self.assertIs(self.chat.pending, later)
+            self.assertEqual(len(self.chat.reviews), 1)
+            self.assertEqual(self.api.delete(self.reset).status_code, 204)
+            self.assertEqual(self.api.get(url, headers=ids).status_code, 410)
+            parse.assert_not_called()
+
+    def test_recovery_rejects_disabled_incomplete_and_unrelated_receipts(self):
+        url = URL + "/receipt"
+        ids = {k: v for k, v in self.headers.items() if k.startswith("X-Review-")}
+        with patch.dict(os.environ, REVIEW_GRAPH_ENABLED="false"), TestClient(create_app(metrics_path=None)) as api:
+            self.assertEqual(api.get(url, headers=ids).status_code, 404)
+        self.chat.reserve_review(UUID(ids["X-Review-Request"]), "missing")
+        self.assertEqual(self.api.get(url, headers=ids).status_code, 410)
+        self.assertEqual(self.api.get(url).status_code, 422)
 
     def test_reject_contradictory_worker_summary(self):
         for fields in (dict(outcome="valid"), dict(outcome="valid", pages=1, text=TEXT),

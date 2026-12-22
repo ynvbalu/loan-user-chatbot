@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Box, Button, Checkbox, Chip, CircularProgress, FormControlLabel, Stack, Typography } from '@mui/material';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import TaskAltOutlinedIcon from '@mui/icons-material/TaskAltOutlined';
-import { readApplication, readLimits, type Limits } from '../services/application';
+import { localApplicationEndpoint, readApplication, readLimits, type Limits } from '../services/application';
 import { chatApiUrl } from '../services/metrics';
 
-const endpoint = chatApiUrl + '/review/application';
+const endpoint = localApplicationEndpoint(chatApiUrl, window.location.origin);
 type Props = {
   sessionId: string;
   onBusy: (busy: boolean) => void;
@@ -19,14 +19,14 @@ export default function ReviewPanel({ children, live, ready, busy, ...props }: P
   const [limits, setLimits] = useState<Limits>();
   const [application, setApplication] = useState(false);
   useEffect(() => {
-    if (!ready) {
+    if (!ready || !endpoint) {
       setLimits(undefined);
       setApplication(false);
       return;
     }
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 5000);
-    fetch(endpoint, { signal: controller.signal, cache: 'no-store' })
+    fetch(endpoint, { signal: controller.signal, cache: 'no-store', redirect: 'error' })
       .then(r => r.ok ? r.json() : undefined)
       .then(value => { if (!controller.signal.aborted) setLimits(readLimits(value)); })
       .catch(() => { /* Older servers offer only the original review. */ })
@@ -56,6 +56,7 @@ function ApplicationReview({ sessionId, limits, busy, onBusy, onCancelledTransfe
 }) {
   const [file, setFile] = useState<File>();
   const [confirmed, setConfirmed] = useState(false);
+  const [recoverId, setRecoverId] = useState<string>();
   const [error, setError] = useState('');
   const [result, setResult] = useState<ReturnType<typeof readApplication>>();
   const picker = useRef<HTMLInputElement>(null);
@@ -73,6 +74,7 @@ function ApplicationReview({ sessionId, limits, busy, onBusy, onCancelledTransfe
 
   function choose(next?: File) {
     setConfirmed(false);
+    setRecoverId(undefined);
     setError('');
     setResult(undefined);
     setFile(undefined);
@@ -85,28 +87,41 @@ function ApplicationReview({ sessionId, limits, busy, onBusy, onCancelledTransfe
   }
 
   async function validate() {
-    if (!file || !confirmed || active.current || result) return;
+    if (!endpoint || !file || !confirmed || active.current || result) return;
     const controller = new AbortController();
-    const id = crypto.randomUUID();
+    const id = recoverId ?? crypto.randomUUID();
     const timer = window.setTimeout(() => controller.abort(), 25000);
     active.current = controller;
     onBusy(true);
     setError('');
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST', signal: controller.signal, body: file, redirect: 'error',
-        headers: { 'Content-Type': 'application/pdf', 'X-Review-Session': sessionId,
-          'X-Review-Request': id, 'X-Training-Only': 'true' },
-      });
+      const options = { signal: controller.signal, redirect: 'error', cache: 'no-store' } as const;
+      const headers = { 'X-Review-Session': sessionId, 'X-Review-Request': id };
+      const response = recoverId
+        ? await fetch(endpoint + '/receipt', { ...options, headers })
+        : await fetch(endpoint, {
+          ...options, method: 'POST', body: file,
+          headers: { ...headers, 'Content-Type': 'application/pdf', 'X-Training-Only': 'true' },
+        });
+      if (active.current !== controller) return;
+      if (recoverId && response.status === 410) {
+        setRecoverId(undefined);
+        setConfirmed(false);
+        setError('No saved result. Confirm the file again to start a new check.');
+        return;
+      }
       if (!response.ok) throw new Error();
-      const verified = readApplication(await response.json(), id, file.size, limits);
+      const verified = readApplication(await response.json(), id, file.size, limits, !!recoverId);
       if (!verified) throw new Error();
       if (active.current === controller) {
         setResult(verified);
         if (verified.cancelled) onCancelledTransfer();
       }
     } catch {
-      if (active.current === controller) setError('Could not verify the file. Check the local service and try again.');
+      if (active.current === controller) {
+        setRecoverId(id);
+        setError('Could not verify the result. Recover it without uploading again or changing a pending transfer.');
+      }
     } finally {
       window.clearTimeout(timer);
       if (active.current === controller) { active.current = null; onBusy(false); }
@@ -147,16 +162,16 @@ function ApplicationReview({ sessionId, limits, busy, onBusy, onCancelledTransfe
           {file && <Button size="small" disabled={busy} onClick={() => choose()}>Remove</Button>}
         </Stack>
       </Stack>
-      {file && !result && <>
+      {file && !result && !recoverId && <>
         <FormControlLabel control={<Checkbox checked={confirmed} disabled={busy}
           onChange={event => setConfirmed(event.target.checked)} />}
           label={<Typography variant="body2">I confirm this file contains only fictional training data.</Typography>} />
         <Typography variant="caption" color="text.secondary">Starting a check clears any pending transfer. The server discards the PDF after checking it.</Typography>
-        <Button variant="contained" disableElevation disabled={busy || !confirmed} onClick={validate}
-          startIcon={busy ? <CircularProgress size={16} /> : <TaskAltOutlinedIcon />}>
-          {busy ? 'Checking PDF…' : 'Upload and validate'}
-        </Button>
       </>}
+      {file && !result && <Button variant="contained" disableElevation disabled={busy || !confirmed} onClick={validate}
+          startIcon={busy ? <CircularProgress size={16} /> : <TaskAltOutlinedIcon />}>
+          {busy ? 'Checking PDF…' : recoverId ? 'Recover result' : 'Upload and validate'}
+      </Button>}
       <Box ref={feedback} sx={{ overflowWrap: 'anywhere' }}>
         {error && <Alert severity="warning">{error}</Alert>}
         {result?.cancelled && <Alert severity="info" sx={{ mb: 1 }}>Pending transfer cancelled. No loans moved.</Alert>}

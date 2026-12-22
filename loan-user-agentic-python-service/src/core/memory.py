@@ -227,6 +227,15 @@ def conversation(session_id: UUID | None, request_id: UUID | None = None) -> Con
     return _sessions[slot]
 
 
+async def retained_review(session_id: UUID, request_id: UUID) -> ReviewReceipt | None:
+    """Wait for an in-flight check without creating a session or taking a turn."""
+    chat = _sessions.get(session_id)
+    if chat is None:
+        return None
+    async with chat.serialized():
+        return chat.review_receipt(request_id)
+
+
 async def clear_conversation(session_id: UUID) -> None:
     chat = _sessions.get(session_id)
     if chat is not None:

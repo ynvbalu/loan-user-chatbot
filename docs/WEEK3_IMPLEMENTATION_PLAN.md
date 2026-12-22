@@ -150,6 +150,8 @@ The [public workflow](../loan-user-agentic-python-service/src/review/evidence.py
 
 ## W3.2.1 · Application document upload and validation
 
+**PR #67 review checks.** Offer the file picker only when the chat API resolves to a loopback address. Accept limits up to the documented caps. A lost response must be recoverable without re-uploading bytes, starting a new check or consuming a later transfer. If no receipt survives, require a new confirmation.
+
 See the [widget and API guide](../loan-user-agentic-python-service/README.md#application-pdf-check), [narrated demo with generated samples](W3.2.1_DEMO.md) and [regression tests](../loan-user-agentic-python-service/tests/test_application.py). Only the file check runs in this increment. Reusing evidence for field extraction requires a later explicit intake step.
 
 **Scope.** Add an **Application PDF** choice inside **Loan assistant → Review file** for one fictional training file. Require explicit confirmation and submission. Check the file locally in FastAPI before any model, index or business operation. Keep the existing public and sample reviews available. Use a 5 MiB limit and up to 20 pages for this training workflow.

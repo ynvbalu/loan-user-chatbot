@@ -2,6 +2,10 @@
 
 Status as of 2026-12-22. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D67 · Recover a completed PDF check without resubmitting the file
+
+**Adopted · 2026-12-22.** A second submission could consume a newer transfer proposal. Use the original session and request headers to read only a completed PDF receipt. A miss requires a new confirmation. Restrict picker discovery to loopback and retain the upload slot while a cancelled parser exits. See the [recovery contract](../loan-user-agentic-python-service/README.md#application-pdf-check).
+
 ## D66 · Validate training PDFs locally
 
 **Adopted · 2026-12-22.** The [application check](WEEK3_IMPLEMENTATION_PLAN.md#w321--application-document-upload-and-validation) streams one raw PDF after explicit training confirmation. This avoids multipart disk spooling and keeps the filename in the browser. Use the existing pypdf dependency in a time-limited child process with no service keys. Limit local training uploads to 5 MiB and 20 readable pages. Fail early on scans or protected files. Keep a session receipt for deduplication and discard the document. The next step cannot retrieve raw files from this cache.

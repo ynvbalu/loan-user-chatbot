@@ -43,6 +43,10 @@ The [application API](src/api/application.py) exposes limits via `GET /api/v1/re
 
 Completed checks report the request ID, byte count, outcome, page count when available, unreadable page numbers, transfer cancellation and replay status. The server discards bytes and text. It keeps a digest and compact result in the existing session receipt cache for up to an hour. Repeating the same request returns the receipt without consuming a newer transfer. Reusing the ID with different bytes returns 409. **New Chat** clears the session. Treat uploaded content as data only.
 
+The browser offers uploads only for HTTP or HTTPS chat endpoints on `localhost`, `127.0.0.1` or `[::1]`. Redirects and limits above the training caps disable the picker. Keep the local service on loopback without forwarding uploads. Each upload slot stays occupied until its parser exits, including during cancellation.
+
+If the reply is lost, choose **Recover result**. The browser sends a bodyless `GET /api/v1/review/application/receipt` with the original session and request headers. Only a matching completed PDF result can return with `replayed=true`. A 410 means the result is unavailable. Confirm again before starting a new upload. Recovery cannot run the parser, create a session or cancel a subsequent transfer.
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

@@ -10,7 +10,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from starlette.requests import ClientDisconnect
 
-from src.core.memory import conversation
+from src.core.memory import conversation, retained_review
 from src.review import pdf_check
 from src.review.models import ApplicationResult, PdfCheck
 
@@ -28,6 +28,24 @@ def _require_enabled(request: Request, response: Response):
 async def application_limits(request: Request, response: Response) -> dict[str, int]:
     _require_enabled(request, response)
     return {"max_bytes": pdf_check.MAX_BYTES, "max_pages": pdf_check.MAX_PAGES}
+
+
+@router.get("/application/receipt")
+async def recover_application(
+    request: Request, response: Response,
+    x_review_session: UUID = Header(), x_review_request: UUID = Header(),
+) -> ApplicationResult:
+    """Recover only a completed result. A miss must never trigger another upload."""
+    _require_enabled(request, response)
+    try:
+        async with asyncio.timeout(20):
+            receipt = await retained_review(x_review_session, x_review_request)
+    except TimeoutError as exc:
+        raise HTTPException(504, "PDF check still pending.", headers=NO_STORE) from exc
+    result = receipt.result if receipt else None
+    if not isinstance(result, ApplicationResult) or result.request_id != x_review_request:
+        raise HTTPException(410, "No saved PDF result.", headers=NO_STORE)
+    return result.model_copy(update={"replayed": True})
 
 
 async def _read_pdf(request: Request) -> bytes:
@@ -89,7 +107,14 @@ async def validate_application(
                 return previous.result.model_copy(update={"replayed": True})
             receipt = chat.reserve_review(x_review_request, identity)
             pending, _, _ = chat.take_turn()
-            check = await asyncio.to_thread(_check_pdf, content)
+            # Cancelling a to_thread await does not stop its subprocess. Keep
+            # the slot until the bounded worker exits, even on request timeout.
+            parser = asyncio.create_task(asyncio.to_thread(_check_pdf, content))
+            try:
+                check = await asyncio.shield(parser)
+            except asyncio.CancelledError:
+                await asyncio.gather(parser, return_exceptions=True)
+                raise
             result = ApplicationResult(request_id=x_review_request, byte_count=len(content),
                                        check=check, transfer_cancelled=pending is not None)
             receipt.result = result

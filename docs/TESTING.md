@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+For PR #67, check that the picker rejects nonlocal API addresses and excessive limits. The browser test drops a completed validation reply and recovers the receipt with one bodyless GET. Wrong IDs, byte counts or replay flags must never show success. A missing receipt requires fresh confirmation. The API suite checks session isolation, reset, preserving a later transfer and retaining an upload slot until a cancelled worker stops.
+
 For the [narrated application demo](W3.2.1_DEMO.md), generate two fictional files outside the checkout. The [generator](../e2e/generate_application_pdfs.py) checks that only one second page contains selectable text. Automated tests run independently of these files. The browser suite uses a checked-in training policy PDF and the API suite builds PDFs in memory.
 
 For W3.2.1, run the [application tests](../loan-user-agentic-python-service/tests/test_application.py) with the rest of the service suite. Check streamed and declared sizes, page limits, malformed and protected PDFs, mixed text and blank pages, request identity, reset and timeout. With reviews enabled, Chrome submits an existing training PDF over HTTP, checks keyboard use on a phone, rejects a renamed file and tests mismatched receipts. For a [manual check](../loan-user-agentic-python-service/README.md#application-pdf-check), compare an all-text training application with a copy whose second page is image-only. Confirm that only the latter requests a replacement for page 2.

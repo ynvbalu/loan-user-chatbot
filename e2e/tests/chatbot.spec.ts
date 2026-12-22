@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { statSync } from 'node:fs';
 import { ask, openChat } from './chat';
 import { backend, chatbot } from '../playwright.config';
+import * as application from '../../loan-user-frontend/src/services/application';
 
 const api = backend + '/api';
 const status = 'Is Alex out of office?';
@@ -880,25 +881,79 @@ if (reviewEnabled) {
     await expect(panel.getByRole('checkbox')).toHaveCount(0);
   });
 
-  test('a mismatched application receipt cannot show success or start another request', async ({ page }) => {
+  test('application settings restrict file checks to local endpoints and bounded limits', () => {
+    const origin = 'http://localhost:3001';
+    for (const base of ['https://example.org/api', '//example.org/api', 'https://localhost.example.org/api',
+      'http://localhost@example.org/api', 'file:///api', 'http://[', '/api?redirect=other']) {
+      expect(application.localApplicationEndpoint(base, origin)).toBeUndefined();
+    }
+    for (const base of ['/api/v1', 'http://127.0.0.1:8000/api/v1', 'https://[::1]/api/v1']) {
+      expect(application.localApplicationEndpoint(base, origin)).toBe(new URL(base, origin).href + '/review/application');
+    }
+    expect(application.localApplicationEndpoint('/api', 'https://example.org')).toBeUndefined();
+    expect(application.readLimits({ max_pages: 21, max_bytes: 5242880 })).toBeUndefined();
+    expect(application.readLimits({ max_pages: 20, max_bytes: 5242881 })).toBeUndefined();
+  });
+
+  test('application recovery gets the saved result without uploading a second time', async ({ page }) => {
     await openChat(page);
     const panel = await openApplication(page);
-    let count = 0;
-    await page.route(applicationUrl, route => {
-      count++;
-      return route.fulfill({ json: {
-        request_id: count === 1 ? 'wrong' : route.request().headers()['x-review-request'],
-        byte_count: statSync(examplePdf).size + (count === 2 ? 1 : 0),
-        transfer_cancelled: false, replayed: false, check: { outcome: 'valid', pages: 1, unreadable_pages: [] } } });
+    let uploads = 0;
+    let recoveries = 0;
+    let requestId: string | undefined;
+    await page.route(applicationUrl, async route => {
+      uploads++;
+      requestId = route.request().headers()['x-review-request'];
+      const original = await route.fetch();
+      expect(original.status()).toBe(200);
+      await route.abort();
+    });
+    await page.route(applicationUrl + '/receipt', async route => {
+      recoveries++;
+      expect(route.request().method()).toBe('GET');
+      expect(route.request().postData()).toBeNull();
+      expect(route.request().headers()['x-review-request'] === requestId).toBeTruthy();
+      await route.continue();
     });
     await panel.locator('input[type=file]').setInputFiles(examplePdf);
     await panel.getByRole('checkbox').check();
-    for (const attempt of [1, 2]) {
-      await panel.getByRole('button', { name: 'Upload and validate' }).click();
+    await panel.getByRole('button', { name: 'Upload and validate' }).click();
+    await expect(panel.getByRole('alert')).toContainText('Could not verify');
+    expect(recoveries).toBe(0);
+    await panel.getByRole('button', { name: 'Recover result' }).click({ timeout: 3000 });
+    await expect(panel.getByRole('status')).toContainText('PDF passed validation');
+    expect(uploads).toBe(1);
+    expect(recoveries).toBe(1);
+  });
+
+  test('application receipt mismatches and eviction require a new confirmation', async ({ page }) => {
+    await openChat(page);
+    const panel = await openApplication(page);
+    let count = 0;
+    await page.route(/\/review\/application(?:\/receipt)?$/, route => {
+      count++;
+      expect(route.request().method()).toBe(count === 1 ? 'POST' : 'GET');
+      if (count === 4) return route.fulfill({ status: 410 });
+      return route.fulfill({ json: {
+        request_id: count === 1 ? 'wrong' : route.request().headers()['x-review-request'],
+        byte_count: statSync(examplePdf).size + (count === 2 ? 1 : 0),
+        transfer_cancelled: false, replayed: count === 2,
+        check: { outcome: 'valid', pages: 1, unreadable_pages: [] } } });
+    });
+    await panel.locator('input[type=file]').setInputFiles(examplePdf);
+    await panel.getByRole('checkbox').check();
+    for (const attempt of [1, 2, 3]) {
+      await panel.getByRole('button', { name: attempt === 1 ? 'Upload and validate' : 'Recover result' }).click();
       await expect(panel.getByRole('alert')).toContainText('Could not verify');
+      await expect(panel.getByRole('button', { name: 'Recover result' })).toBeEnabled();
       await expect(panel.getByText('PDF passed validation')).toHaveCount(0);
       expect(count).toBe(attempt);
     }
+    await panel.getByRole('button', { name: 'Recover result' }).click();
+    await expect(panel.getByRole('alert')).toContainText('No saved result');
+    await expect(panel.getByRole('checkbox')).not.toBeChecked();
+    await expect(panel.getByRole('button', { name: 'Upload and validate' })).toBeDisabled();
+    expect(count).toBe(4);
   });
 
   test('review starts only on an explicit action and shows each real graph path', async ({ page }) => {

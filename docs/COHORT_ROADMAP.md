@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #67 review.** Verify local upload destinations, bounded limits and recovery after a lost validation response. Keep the original transfer cancellation separate from any later proposal.
+
 **2026-12-22 · W3.2.1 implemented locally.** Open **Review file → Application PDF** to check a fictional training document. The [local checker](../loan-user-agentic-python-service/README.md#application-pdf-check) identifies unreadable pages before field extraction.
 
 **PR #66 review.** Check collection and source metadata, reject duplicate passages and preserve distinct extracts from the same location. Keep rejected rankings out of the widget and show a manual stop when a worker returns no update before searching.
