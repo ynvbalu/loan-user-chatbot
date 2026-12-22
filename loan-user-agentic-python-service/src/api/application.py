@@ -15,10 +15,11 @@ from starlette.requests import ClientDisconnect
 
 from src.config.settings import TURN_TIMEOUT_SECONDS
 from src.core.context import ContextLimitExceeded
-from src.core.memory import conversation, retained_review
+from src.core.memory import conversation, retained_review, retained_session
 from src.core.turn_deadline import Deadline
 from src.review import pdf_check
 from src.review.application_fields import ExtractionResult, PageText
+from src.review.clarification import Change, Clarifications, ClarificationState, CurrencyMismatch, StaleRevision
 from src.review.models import ApplicationResult, PdfCheck
 
 router = APIRouter(prefix="/review", tags=["review"])
@@ -254,3 +255,49 @@ async def extract_application(
         raise HTTPException(503, "Unable to verify application fields.", headers=NO_STORE) from None
     finally:
         limit.closed = True
+
+
+async def _clarifications(session: UUID, extraction: UUID, validation: UUID,
+                          change: Change | None = None) -> Clarifications:
+    try:
+        async with asyncio.timeout(10), retained_session(session) as chat:
+            receipt = chat.review_receipt(extraction) if chat else None
+            source = receipt.result if receipt else None
+            if (not chat or not receipt or not isinstance(source, ExtractionResult)
+                    or source.request_id != extraction or source.validation_id != validation
+                    or not source.fields or source.decisions[-1].step != "needs_evidence"):
+                raise HTTPException(410, "No matching questions.", headers=NO_STORE)
+            current = receipt.clarifications or ClarificationState()
+            updated = current.apply(source, change) if change else current
+            if updated is current:
+                return current.view(source)
+            result = updated.view(source, cancelled=chat.pending is not None)
+            chat.take_turn()
+            receipt.clarifications = updated
+            return result
+    except StaleRevision:
+        raise HTTPException(409, "Reload the latest answers.", headers=NO_STORE) from None
+    except CurrencyMismatch:
+        raise HTTPException(422, "currency_mismatch", headers=NO_STORE) from None
+    except ValueError:
+        raise HTTPException(422, "Check your answer.", headers=NO_STORE) from None
+    except TimeoutError:
+        raise HTTPException(504, "Review is busy.", headers=NO_STORE) from None
+
+
+@router.get("/application/extract/clarifications")
+async def read_clarifications(
+    request: Request, response: Response, x_review_session: UUID = Header(),
+    x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> Clarifications:
+    _require_extraction(request, response)
+    return await _clarifications(x_review_session, x_review_request, x_validation_request)
+
+
+@router.put("/application/extract/clarifications")
+async def clarify_application(
+    request: Request, response: Response, change: Change, x_review_session: UUID = Header(),
+    x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> Clarifications:
+    _require_extraction(request, response)
+    return await _clarifications(x_review_session, x_review_request, x_validation_request, change)

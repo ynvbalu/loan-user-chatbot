@@ -1,5 +1,13 @@
 # Brainstorming and open questions
 
+## PR #69 · Can two accurate quotes produce an incorrect answer?
+
+Selecting CAD 49,000 on one page and USD on another would create an unsupported combination. Retain the unit attached to the verified amount, then check the pair before accepting a selection. Allow a reviewer to reopen either field. A bare dollar sign alone still leaves currency unresolved.
+
+## W3.2.3 · What if neither amount can be confirmed?
+
+A model could guess which page supersedes another. That would erase the reason to ask the reviewer. Offer both original passages, leave the question open if neither can be confirmed and allow a corrected PDF to start a new review. Keep typed answers separate so a missing rate cannot acquire an invented citation.
+
 ## PR #68 · When is a literal match incomplete?
 
 The text “five years” occurs inside “twenty-five years”. A copied substring alone is insufficient. Check the characters around the selected value on the physical page, while leaving the choice of field to the model. Verify the original workflow before saving its receipt, since a read-only recovery cannot establish how many calls the first run made.

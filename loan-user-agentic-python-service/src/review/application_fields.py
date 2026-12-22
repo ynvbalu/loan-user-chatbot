@@ -49,6 +49,8 @@ class Evidence(Contract):
     page: int = Field(ge=1, le=MAX_PAGES)
     value: str = Field(min_length=1, max_length=96)
     quote: str = Field(min_length=1, max_length=200)
+    # Preserve the unit of this exact amount without parsing its surrounding quote.
+    amount_currency: str | None = Field(default=None, exclude=True)
 
 
 class ApplicationField(Contract):
@@ -169,7 +171,7 @@ def _duration(raw: str) -> str:
     return f"{count * (12 if unit.startswith('year') else 1)} months"
 
 
-def _values(key: str, raw: str) -> dict[str, str]:
+def normalize_value(key: str, raw: str) -> dict[str, str]:
     if key in ("received", "document_date") or key.startswith("item:"):
         return {key: _date(raw)}
     if key in ("amount", "asset_cost", "cash_flow"):
@@ -213,12 +215,13 @@ def bind(source: PageText, facts: tuple[Fact, ...]) -> tuple[ApplicationField, .
             continue
         quote, raw = verified
         try:
-            values = _values(key, raw)
+            values = normalize_value(key, raw)
         except ValueError:
             invalid[key].add(fact.page)
             continue
         for name, value in values.items():
-            proof = Evidence(page=fact.page, value=value, quote=quote)
+            proof = Evidence(page=fact.page, value=value, quote=quote,
+                             amount_currency=values.get("currency") if name == "amount" else None)
             if fact.uncertain:
                 uncertain[name].append(proof)
             elif proof not in evidence[name]:

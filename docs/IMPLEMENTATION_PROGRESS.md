@@ -1,5 +1,23 @@
 # Implementation progress
 
+## 2026-12-22 · W3.2.3 review of PR #69
+
+**Findings and fixes.** Two API tests and two browser scenarios initially failed. The service accepted CAD 49,000 paired with USD. The widget could also accept a save that replaced an earlier selection with a different page or reload older answers. [D72](DECISION_LOG.md#d72--validate-related-answers-together) keeps each cited amount's explicit currency with its evidence and checks either order of entry. The widget now validates the revision and unchanged answers before displaying a save. Recovery reads the same receipt again.
+
+**Live checks.** The [two fictional applications](W3.2.3_DEMO.md#follow-up-verification-for-pr-69) each used one fresh Mistral call through the API. Saving, replaying, rejecting a stale edit, reopening and checking the original extraction used no additional calls. A reviewer still needs to check the PDF. Answers expire with the in-memory receipt.
+
+**Verification on macOS.** All 46 focused tests passed. All 673 Python tests passed in each of eight configurations and again with locked dependencies. Chrome passed 253 scripted checks (71 and 66 with review enabled, 58 per provider disabled) plus a separate read-only live Mistral smoke test. Nine Spring tests, lint, TypeScript, production build, Poetry lock and wheel inspection passed. Four financial previews passed, 330 policy chunks matched and 60 saved evaluation rows verified offline. Vite still warns about bundle size. Windows and a new paid financial comparison were outside this run.
+
+## 2026-12-22 · W3.2.3 application clarification
+
+The [live demo evidence (PDF)](W3.2.3_CLARIFICATION_EVIDENCE.pdf) documents both fictional applications and includes the final Chrome view of the letter.
+
+**What changed.** [D71](DECISION_LOG.md#d71--keep-clarification-separate-from-extracted-evidence) keeps reviewer answers on the in-memory extraction receipt. The [chatbot panel](../loan-user-frontend/src/components/ApplicationClarifications.tsx) asks about conflicts, uncertain fields and missing information. Reviewers can defer, answer, edit or reopen a question. The API checks the session, validation, extraction, revision and source evidence. The original extraction stays intact. A lost reply can be checked with a read-only request.
+
+**Live results.** The [narrated Chrome walkthrough](W3.2.3_DEMO.md) used two fictional files and two live Mistral calls. Selecting and reopening the disputed amount preserved both page quotes. Deferring the missing rate, rejecting an invalid rate and entering an example with a percent sign used no additional model calls. The optional purpose was absent from the letter on this run. Typed answers remain reviewer statements. This step covers field clarification only. Policy checklists, durable resume and the end-to-end scorecard remain open.
+
+**Verification on macOS.** All 43 focused tests passed. The full suite passed 670 Python tests in each of eight configurations and in the locked environment. The two new Chrome tests initially expected four questions. The simulated provider also flagged currency, yielding five. Both corrected tests passed, followed by 252 scripted Chrome checks (70 and 66 with review on, 58 per provider off) and a separate live read-only Mistral smoke test. Nine Spring tests, lint, TypeScript, production build, Poetry lock and wheel inspection passed. Four financial previews passed, both policy strategies reproduced 330 chunks in total and 60 saved evaluation rows verified offline. The browser suite held the Vite preview lock, so the live demo used the production build on a separate loopback server. Windows and a new paid financial comparison were outside this run.
+
 ## 2026-12-22 · W3.2.2 review of PR #68
 
 **Findings and fixes.** Seven new Python tests initially reported 15 failures, including subtests. A short quote could turn `USD 50 000` into 50, `.75%` into 75% or `twenty-five years` into five years. The checker now inspects the surrounding page text before accepting a value. A run with fields must record one model call and a consistent supervisor decision before the service saves a receipt. The application routes reject nonlocal browser origins. Oversized page text and prompts stop before model contact. Chrome now asks for a shorter file without offering recovery. See [D70](DECISION_LOG.md#d70--check-complete-values-before-saving-extraction-results).
