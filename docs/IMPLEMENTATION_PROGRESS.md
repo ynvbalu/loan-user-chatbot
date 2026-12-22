@@ -2,6 +2,8 @@
 
 ## 2026-12-22 · W3.2.1 application document upload and validation
 
+The [validation report](W3.2.1_UPLOAD_EVIDENCE.pdf) shows the two Chrome results side by side on page 1 and summarizes checks and limitations for `47d8431` on page 2.
+
 **Goal.** Catch unreadable application pages before a specialist tries to extract fields. The [application guide](../loan-user-agentic-python-service/README.md#application-pdf-check) covers the new **Review file → Application PDF** panel, training data confirmation, limits, replacement and reset. The server discards the PDF and page text after checking them. It keeps a digest and a short result in the session for retries.
 
 **Live frontend.** In Chrome, a fictional two-page application with an image on page 2 prompted a replacement and identified that page. The text-based copy passed both pages. Selection alone sent nothing. Each confirmed upload made one local validation request, with no chat, model, indexing or loan operations. The separate read-only Mistral browser smoke test passed.
