@@ -2,6 +2,16 @@
 
 Status as of 2026-12-21. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D63 · Use live evidence for public document reviews
+
+**Adopted · 2026-12-21.** Extend [D62](#d62--require-an-explicit-review-action) with a separate read-only graph for the existing public library. Only **Start live review** submits one question and source. Reuse the verified Week 2 shortlist, Mistral evidence selection and citation validation. This keeps the public documents out of the business agent and prevents sample data from filling gaps in real evidence. The trade-off is billable usage. Show the model call count and replay status, reserve the ID before retrieval and require a fresh action to start another paid review.
+
+## D62 · Require an explicit review action
+
+**Adopted · 2026-12-21.** [W3.1.3](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) starts the scripted graph through a separate endpoint. Only **Start review** sends a chosen sample. The user can inspect options without losing a draft or consuming a transfer confirmation. A typed request can offer directions. Neither a model decision nor a document search can start the graph.
+
+An accepted start consumes the session's pending confirmation before the graph runs. A separate, bounded receipt cache protects later proposals from duplicate submissions without evicting business replies. This requires a session and request ID and provides replay protection only while the receipt is retained. Saved cases and human approval remain future work.
+
 ## D61 · Keep the first graph local and scripted
 
 **Adopted · 2026-12-21.** [W3.1.2](WEEK3_IMPLEMENTATION_PLAN.md#w312--langgraph-foundation) implements the foundation of D60. Compile one graph per enabled FastAPI app, pass only a named example to each run and leave the chat routes untouched. This lets us test conditional execution, isolation and termination before exposing review inputs. The command-line demonstration uses the same factory and needs no credentials. The wider design remains proposed.

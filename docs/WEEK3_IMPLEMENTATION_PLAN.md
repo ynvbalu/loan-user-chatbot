@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.1.2 · Scripted foundation implemented locally · 21 December 2026**
+**W3.1.3 · Explicit workflow routing implemented locally · 21 December 2026**
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -95,13 +95,24 @@ Use the existing Mistral integration for extraction and explanation where needed
 
 ## W3.1.2 · LangGraph foundation
 
-The FastAPI application factory and the [offline demo](../loan-user-agentic-python-service/README.md#scripted-file-review) use the same default-off graph. Leave HTTP routing for W3.1.3. The [foundation tests](../loan-user-agentic-python-service/tests/test_review_graph.py) and existing regression suites cover these acceptance checks.
+The FastAPI application factory and the [offline demo](../loan-user-agentic-python-service/README.md#scripted-file-review) use the same default-off graph. The [foundation tests](../loan-user-agentic-python-service/tests/test_review_graph.py) and existing regression suites cover these acceptance checks.
 
 - Keep the service's Python 3.11, LangChain Classic, Core and Pydantic pins compatible. Update the project dependencies, requirements and Poetry lock together.
 - With the switch off, start without importing the graph or needing any review configuration. With it on, compile once per app and keep each run independent.
 - Exercise a complete file, missing cash-flow summary, successful retry and repeated timeout. Stop after at most two policy attempts. Bound the graph separately and never produce a draft after a failed check.
 - Use fixed local inputs only. Verify no model, tracing service, business tool, file upload, checkpoint or network access. The demonstration tests control flow. Document verification, policy arithmetic, human decisions and durable resume come later.
 - Run the graph inside another LangChain call and verify that the caller's callbacks receive only their own events. Make command help available with the switch off. Disabled runs and invalid arguments must exit with an error and no scenario output.
+
+## W3.1.3 · Explicit workflow routing
+
+**Live public document review.** With the graph and Mistral financial search enabled, let the processor choose a reviewed CFPB or archived VA source and enter a fresh public question. An explicit start runs scoped retrieval, evidence classification and citation checks in LangGraph. Show the actual path, usage and pinned extracts or stop when support is missing. Keep the scripted examples for offline regression. Verify that invalid and replayed requests make no new calls, no loan tools run, and no chat draft or applicant data enters the graph automatically.
+
+The [Review file action](../loan-user-agentic-python-service/README.md#explicit-file-review) discovers available sources when the widget opens. With financial chat configured, **Start live review** submits one public question. Offline, **Start review** submits a sample. The action stays hidden for an older or disabled service and while in the separate financial chat mode. The [routing tests](../loan-user-agentic-python-service/tests/test_review_routing.py) and [browser tests](../e2e/tests/chatbot.spec.ts) cover these checks.
+
+- Accept a session ID, request ID and named scenario at a separate FastAPI endpoint. Reject extra fields and unknown scenarios. Direct requests such as “Review my loan application” in ordinary chat should explain how to start without running the graph.
+- Serialize starts with chat and reset. Clear a pending transfer before processing, even on failure. Retries of the same submission must leave later proposals alone. Keep the bounded replay cache separate from business replies and clear it on reset.
+- Show the actual steps and outcome in the widget. Preserve unsent drafts, policy strategy and source boundaries. Distinguish missing evidence, a draft and manual review. Never pass review results into model history, refresh Spring data or fall back to a chat turn after an error.
+- Test the four samples, disabled mode, malformed input, replay, pending transfers, concurrent turns, keyboard controls, narrow screens and New Chat. File uploads, real policy retrieval inside reviews and saved cases remain later milestones.
 
 ## Implementation sequence
 

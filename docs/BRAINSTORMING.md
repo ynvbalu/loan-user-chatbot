@@ -1,5 +1,11 @@
 # Brainstorming and open questions
 
+## 2026-12-21 · What should start a file review?
+
+The four sample paths explain control flow but cannot check a new question. The [public review graph](DECISION_LOG.md#d63--use-live-evidence-for-public-document-reviews) can check the existing public library without uploading a case. Keep the historical VA edition visible. A question about current operations still needs independent current evidence.
+
+A model could infer intent, but “review this policy” could mean a document search. A new source in the search dropdown would mix a multistep task with reference material. A dedicated button lets the processor inspect examples before using a turn. [D62](DECISION_LOG.md#d62--require-an-explicit-review-action) records the choice. When uploads arrive, decide how to preview the selected evidence and what to retain after cancellation.
+
 ## 2026-12-21 · Which file review should we build first?
 
 Start with the [missing cash-flow summary](WEEK3_IMPLEMENTATION_PLAN.md#worked-example). It exercises evidence, a pause and a revised deadline using the existing training policies. A checklist alone would be simpler, so compare it with the proposed workflow on time, corrections and missed exceptions. A separate application would duplicate the current evidence and chat controls. [Officer coverage](WEEK2_REASSIGNMENT_PLAN.md) still lacks verified role data.

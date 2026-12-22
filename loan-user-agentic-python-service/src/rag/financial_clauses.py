@@ -65,6 +65,18 @@ def alternatives(question, hits):
     return matches[0] if len(matches) == 1 else {}
 
 
+def default_after_reinstatement(text):
+    """Require the event in order, not merely both words in a passage."""
+    return bool(re.search(r"\bdefault(?:s|ed)?(?:\s+again)?\s+after\s+"
+                          r"(?:(?:it|the\s+loan)\s+(?:(?:has|was|is)\s+)?)?"
+                          r"(?:reinstatement|reinstated)\b", text, re.I))
+
+
+def _assignment_term(word):
+    term = word.removesuffix("s")
+    return "reinstate" if term in ("reinstatement", "reinstated") else term
+
+
 def assignment_event(question, hits):
     """For a single recipient lookup, prefer the complete event over earlier background."""
     query = " ".join(question.lower().split())
@@ -77,7 +89,11 @@ def assignment_event(question, hits):
         return None
     # Retain subject, event and qualifiers, including numbers. Only ignore the
     # question frame and recurrence words when the source states the sequence.
-    words = {word.removesuffix("s") for word in re.findall(r"\w+", query)
+    # "the case" can frame a question whose actual subject is the loan.
+    query = re.sub(r"^(who (?:gets|receives|is assigned)) (?:the |a )?case "
+                   r"(?=(?:when|if|once|after) (?:a |the )?loan\b)", r"\1 ", query)
+    recurrence = default_after_reinstatement(query)
+    words = {_assignment_term(word) for word in re.findall(r"\w+", query)
              if word not in {"who", "gets", "receives", "is", "assigned", "when", "after", "if",
                              "once", "previously", "again", "the", "a", "an", "it"}}
     if len(words) < 3:
@@ -87,7 +103,8 @@ def assignment_event(question, hits):
         for sentence in re.split(r"(?<=[.!?])\s+", " ".join(hit["text"].lower().split())):
             if (re.search(r"\b(?:after|once|subsequently|again)\b", sentence)
                     and re.search(r"\bassigned to\b", sentence)
-                    and words <= {w.removesuffix("s") for w in re.findall(r"\w+", sentence)}):
+                    and (not recurrence or default_after_reinstatement(sentence))
+                    and words <= {_assignment_term(w) for w in re.findall(r"\w+", sentence)}):
                 direct.add(i)
     if len(direct) != 1:
         return None

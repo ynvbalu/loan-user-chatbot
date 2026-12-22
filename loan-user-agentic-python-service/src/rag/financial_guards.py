@@ -3,7 +3,7 @@
 import re
 
 from src.rag.financial_clauses import (alternatives, asks_for_contingency, assignment_event,
-                                        parent_links, procedure_pair)
+                                        default_after_reinstatement, parent_links, procedure_pair)
 
 # Ask for a value explicitly. Telephone availability is a separate fact.
 _PHONE_LABEL = r"(?:phone|telephone|contact|callback|hotline|mobile|cell)"
@@ -205,6 +205,10 @@ def _reference_selection(question, hits, chosen, links):
 
 
 def _single_assignment(question, hits, chosen):
+    if (default_after_reinstatement(question)
+            and all(h["citation"]["authority"] == "historical_manual" for h in hits)
+            and not any(default_after_reinstatement(hits[i]["text"]) for i in chosen)):
+        return set()
     direct = assignment_event(question, hits)
     if direct is None:
         return chosen

@@ -1,5 +1,22 @@
 # Loan chatbot service
 
+## Explicit file review
+
+W3.1.3 connects the [chat widget](../loan-user-frontend/src/components/ChatbotWidget.tsx) to the [review API](src/api/review.py). Set `REVIEW_GRAPH_ENABLED=true` in the FastAPI process environment before starting the service. Restart it if already running. The default is off. The rest of the [local setup](../README.md) stays the same.
+
+1. Open the chatbot in **Loan assistant** mode. Choose **Review file**. The button stays hidden in public document searches and on disabled or older servers.
+2. With [financial chat](#financial-document-chat) configured (`LLM_PROVIDER=mistral`, `FINANCIAL_CHAT_ENABLED=true`, existing verified index and provider access), the panel offers CFPB Regulation X, its official interpretations and archived VA Manual 26-3. Enter public text only. Do not include applicant details. Browsing the choices leaves your draft and pending transfer intact.
+3. **Start live review** sends the public question through [LangGraph](src/review/evidence.py). It retrieves passages using a fresh Mistral embedding and Qdrant, uses Mistral to select evidence and validates the citations. Missing support leads to an insufficient-evidence result. A new review incurs provider usage and cancels a pending transfer in this session. No loans move. Enable `RAG_RETRIEVAL_DETAILS_ENABLED=true` to inspect the ranking.
+4. **Back to chat** restores the composer. **New Chat** resets the session. Typing “Review my loan application” in ordinary chat gives directions to the button without starting a review.
+
+Try “According to Regulation X section 1024.40(a)(1), when must personnel be assigned to a delinquent borrower?” Then choose the VA manual and ask “In the archived VA manual, who is assigned the case if the loan defaults again after reinstatement?” Check the cited edition and location for each. The sources are pinned historical copies. The graph does not fetch new editions, accept uploads or assess a borrower.
+
+The widget discovers live choices through `GET /api/v1/review/sources`. The [live endpoint](src/api/routes.py) at `POST /api/v1/review/evidence` requires `session_id` and `request_id` as UUIDs, `financial_source` and `text`. The response includes the observed steps, request identity, replay and cancellation flags, validated extracts when supported, and usage for this request. An error never automatically resends a paid question or switches to samples.
+
+Without a configured public review, the enabled graph offers [offline examples](#scripted-file-review) through `GET /api/v1/review/scenarios`. In that mode only, select a sample and press **Start review**. The separate `POST /api/v1/review/start` accepts the two UUIDs plus one named `scenario`. Its steps use no paid calls.
+
+The [session lock](src/core/memory.py) orders reviews with chat and reset. A retry with the same ID and inputs returns the original result while retained. Review receipts stay in memory for up to one hour, at most 128 per session, separate from business replies. Reset or restart clears them. They provide no case history or resume. Disabled, conflicting and invalid starts return 404, 409 and 422 respectively. Unavailable or timed-out runs return 503 or 504 without switching to ordinary chat. See the [routing tests](tests/test_review_routing.py) and [public review checks](tests/test_financial_chat.py).
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.
@@ -27,7 +44,7 @@ cmd.exe /c "set REVIEW_GRAPH_ENABLED=true&& .venv\Scripts\python.exe -B -m src.r
 
 Each line comes from a node update. The document list and policy responses are scripted. A draft step only signals readiness for human review. There is no actual policy search, saved case, model call, loan decision or transfer. Each run isolates its node events from the caller's LangChain callbacks and disables LangSmith tracing.
 
-FastAPI reads `REVIEW_GRAPH_ENABLED` when it creates the app. Only `true` enables the graph. The default leaves `app.state.review_graph` empty and skips importing LangGraph. Enabling it compiles one graph per app, with fresh state per run. Neither mode adds an HTTP endpoint or a chat command. See the [implementation sequence](../docs/WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence) and [offline tests](tests/test_review_graph.py).
+FastAPI reads `REVIEW_GRAPH_ENABLED` when it creates the app. Only `true` enables the graph. The default leaves `app.state.review_graph` empty and skips importing LangGraph. Enabling it compiles one graph per app, with fresh state per run. See the [implementation sequence](../docs/WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence) and [offline tests](tests/test_review_graph.py).
 
 ## Financial comparison
 

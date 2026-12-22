@@ -1,6 +1,6 @@
 # Cohort roadmap
 
-**W3.1.2 · PR #63 review.** Check that parent LangChain callbacks cannot observe the offline graph. Verify command help and exit codes without activating the graph or importing LangGraph.
+**2026-12-21 · W3.1.3 implemented locally.** The [review action](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) runs live public document checks with Mistral and Qdrant when configured. The graph stays off by default. See the [widget guide](../loan-user-agentic-python-service/README.md#explicit-file-review).
 
 **2026-12-21 · W3.1.2 implemented locally.** The [scripted graph](../loan-user-agentic-python-service/README.md#scripted-file-review) demonstrates missing evidence, a successful check, one retry and manual review. The [30 proposed scenarios](WEEK3_EVALUATION_PLAN.md) still require the full workflow.
 
@@ -50,14 +50,16 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 | --- | --- | --- |
 | Week 1 · Released | Agent tools, user context, approvals, reliability and measurement | [Merged baseline and test history](IMPLEMENTATION_PROGRESS.md). [Week 1 release v1.0.0](https://github.com/ynvbalu/loan-user-chatbot/releases/tag/v1.0.0) at `20104c8`. |
 | Week 2 · Tagged | Trace policy answers from search to citation | [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`, [financial comparison](WEEK2_FINANCIAL_EVALUATION_REPORT.md) and [implementation sequence](WEEK2_IMPLEMENTATION_PLAN.md#implementation-sequence) |
-| Week 3 · Planned | Coordinate document intake, policy checks and exception review | [Implementation sequence](WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence), cited draft, human corrections and [workflow scorecard](WEEK3_EVALUATION_PLAN.md) |
+| Week 3 · In progress | Coordinate document intake, policy checks and exception review | [Implementation sequence](WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence), cited draft, human corrections and [workflow scorecard](WEEK3_EVALUATION_PLAN.md) |
 | Week 4 · Open | Evaluate reliability and operational performance | Review targets, traces and regression evidence after the Week 3 pilot |
 | Week 5 · Tentative | Revisit staging alongside the cohort work | Reproducible build, persistent test data, access controls and recovery rehearsal |
 | Week 6 · Tentative | Demonstrate the integrated product and review release risks | [Production evidence](PRODUCTION_READINESS.md). Defer deployment if critical checks remain unresolved. |
 
 ### Where to resume
 
-**W3.1.3 · Next proposed change.** Route only an explicit review action into the graph. Keep ordinary chat, policy search and financial source choices separate. Define how review start clears a pending transfer under the same session lock. See [W3.1.2 checks](WEEK3_IMPLEMENTATION_PLAN.md#w312--langgraph-foundation) for the current boundary.
+**W3.1.3 · Live check.** Exercise the [explicit review](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) with the existing CFPB and archived VA collections. Check fresh Mistral calls, scoped citations, unsupported questions, replay and isolation before advancing. The public sources cannot determine an applicant's eligibility.
+
+**W3.1.4 · Next proposed change.** Define the supervisor's allowed transitions and terminal states in the [foundation sequence](WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence). Retain the W3.1.3 checks for session isolation, pending transfer expiry, safe retries, reset and the existing chat and document paths.
 
 ### Week 2 history and follow-ups
 

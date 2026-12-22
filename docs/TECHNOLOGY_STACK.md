@@ -49,4 +49,6 @@ Promotional access can expire. Keep claim links, codes, credit balances, renewal
 
 [W3.1.2](WEEK3_IMPLEMENTATION_PLAN.md#w312--langgraph-foundation) uses LangGraph 1.3.5 alongside LangChain Classic 1.1.0, Core 1.9.4 and Pydantic 2.14.4. The [scripted graph](../loan-user-agentic-python-service/src/review/graph.py) uses conditional edges, a two-attempt policy limit and a separate execution limit. The LangSmith tracing context disables remote tracing during local runs. The existing agent keeps its tools. [Officer coverage](WEEK2_REASSIGNMENT_PLAN.md) remains deferred.
 
+[W3.1.3](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) adds a [public review panel](../loan-user-frontend/src/components/EvidenceReview.tsx) and a [FastAPI router](../loan-user-agentic-python-service/src/api/review.py). The [live graph](../loan-user-agentic-python-service/src/review/evidence.py) uses the existing Mistral embedding, Qdrant and evidence classifier. Review and chat share a session lock and use separate in-memory results. The UI checks the source, request ID, citations and sequence of steps before displaying a result.
+
 See [production readiness](PRODUCTION_READINESS.md) for possible deployment components. MCP, Redis and AWS remain outside the current implementation scope.

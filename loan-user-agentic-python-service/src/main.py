@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from src.api.metrics import router as metrics_router
+from src.api.review import router as review_router
 from src.api.routes import router
 from src.config.settings import METRICS_DB_PATH, PROMPT_VERSION, setup_logging
 from src.core.metrics_store import MetricsStore
@@ -68,6 +69,12 @@ def create_app(metrics_path: Path | None = METRICS_DB_PATH) -> FastAPI:
 
     app.state.metrics = MetricsStore(metrics_path) if metrics_path is not None else None
     app.state.review_graph = create_review_graph()
+    app.state.evidence_graph = None
+    if app.state.review_graph is not None:
+        from src.core import financial_chat
+        if financial_chat.sources():
+            from src.review.evidence import EvidenceGraph
+            app.state.evidence_graph = EvidenceGraph()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],  # Allows all origins
@@ -78,6 +85,7 @@ def create_app(metrics_path: Path | None = METRICS_DB_PATH) -> FastAPI:
 
     # Include API routes
     app.include_router(router, prefix="/api/v1", tags=["process"])
+    app.include_router(review_router, prefix="/api/v1")
     app.include_router(metrics_router, prefix="/api/v1", tags=["metrics"])
     app.add_exception_handler(RequestValidationError, invalid_request)
     app.get("/health", tags=["health"])(health_check)
