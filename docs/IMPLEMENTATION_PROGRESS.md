@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-21 · PR #65 review
+
+**Findings and fixes.** Regression tests reproduced a crash on an empty sample update, acceptance of inconsistent supervisor history, assessment of mixed or stale passages and display of citations with contradictory usage. The [supervisor](../loan-user-agentic-python-service/src/review/supervisor.py) checks the starting reason and prior call budget. The [review graph](../loan-user-agentic-python-service/src/review/evidence.py) stops before sending an invalid shortlist to Mistral. The [widget](../loan-user-frontend/src/services/review.ts) checks the recorded calls and the pinned edition. All 73 passages in the current index passed validation.
+
+**Live checks.** At `ba1488f`, three Mistral API checks reproduced the original frontend outcomes. Each replay returned the same supervisor decisions with zero model and tool calls. Reset made all three receipts unavailable. The separate live browser smoke test passed. Page 4 of the [evidence report](W3.1.4_SUPERVISOR_EVIDENCE.pdf) records the rerun.
+
+**Verification on macOS.** All 614 Python tests passed in each of eight scripted configurations and the locked environment. Each provider passed 55 Chrome tests with reviews enabled and 53 disabled. Nine Spring tests, lint, TypeScript, build, Poetry lock validation, wheel inspection and four offline financial previews passed. The 330 policy chunks and 60 stored evaluation rows matched. Vite still warns about bundles over 500 kB. Windows and a fresh paid 60-run comparison were outside this review.
+
 ## 2026-12-21 · W3.1.4 supervisor transitions
 
 [Review evidence (PDF)](W3.1.4_SUPERVISOR_EVIDENCE.pdf) includes the transition diagram, live frontend results, citation links and test matrix for commit `312ba6d`.
