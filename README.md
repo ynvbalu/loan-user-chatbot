@@ -10,7 +10,7 @@ The [financial document search](loan-user-agentic-python-service/README.md#finan
 
 Enable [View retrieval details](loan-user-agentic-python-service/README.md#view-retrieval-details) to inspect the original ranking, model inputs, citations and timings below a document reply. Expanding a saved reply makes no new request.
 
-Week 3 starts with an [offline LangGraph demonstration](loan-user-agentic-python-service/README.md#scripted-file-review). Try a complete business file, a missing cash-flow summary or a policy lookup that times out. The graph is off by default. Chat routing and the widget are unchanged.
+Week 3 adds [Review file](loan-user-agentic-python-service/README.md#explicit-file-review) to the existing chatbot. Start FastAPI with `REVIEW_GRAPH_ENABLED=true` and [Mistral financial search](loan-user-agentic-python-service/README.md#financial-document-chat) enabled. Open **Loan assistant → Review file**, select a public source, enter a public question and choose **Start live review**. Each new review incurs provider usage. Four [offline examples](loan-user-agentic-python-service/README.md#scripted-file-review) remain available for local testing.
 
 | Question | Where to look |
 | --- | --- |

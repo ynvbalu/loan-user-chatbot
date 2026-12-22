@@ -18,6 +18,7 @@ with patch.dict(os.environ, {"MISTRAL_API_KEY": "offline", "OPENAI_API_KEY": "of
 
 URL = "/api/v1/process"
 SOURCES = "/api/v1/financial/sources"
+REVIEW = "/api/v1/review/evidence"
 
 
 def hit(source="regulation", anchor="b-2", quote="Records:"):
@@ -53,6 +54,93 @@ class FinancialChatTests(unittest.TestCase):
         body = {"text": "Which records?", "financial_source": "regulation",
                 "session_id": str(self.session), **fields}
         return self.client.post(URL if plain else URL + "/structured", json=body)
+
+    def review_client(self, enabled=True):
+        with patch.dict(os.environ, REVIEW_GRAPH_ENABLED=str(enabled)):
+            return self.enterContext(TestClient(create_app(metrics_path=None)))
+
+    def question(self):
+        return dict(text="Which records?", financial_source="regulation",
+                    request_id=str(uuid4()), session_id=str(self.session))
+
+    def test_document_graph_only_accepts_explicit_public_questions(self):
+        body = self.question()
+        disabled = self.review_client(False)
+        self.assertEqual(disabled.get("/api/v1/review/sources").json(), [])
+        self.assertEqual(disabled.post(REVIEW, json=body).status_code, 404)
+        api = self.review_client()
+        self.assertEqual(api.get("/api/v1/review/sources").json(), api.get(SOURCES).json())
+        for change in (dict(financial_source=None), dict(scenario="complete"), dict(text=" "),
+                       dict(search_strategy="semantic"), dict(session_id=None), dict(text="€" * 700)):
+            self.assertEqual(api.post(REVIEW, json={**body, **change}).status_code, 422)
+        with patch.object(settings, "FINANCIAL_CHAT_ENABLED", False):
+            self.assertEqual(api.post(REVIEW, json=body).status_code, 404)
+        self.search.assert_not_called()
+        self.model.invoke.assert_not_called()
+
+    def test_review_retrieves_verifies_and_replays_without_a_second_charge(self):
+        api, body = self.review_client(), self.question()
+        session = memory.conversation(self.session)
+        session.pending = memory.Transfer("alex", "linda")
+        result = api.post(REVIEW, json=body).json()
+        self.assertEqual(result["steps"], ["retrieve", "assess", "cite"])
+        self.assertEqual(result["metadata"]["tool_calls"], 1)
+        self.assertEqual(result["data"]["source"], "regulation")
+        self.assertEqual(result["request_id"], body["request_id"])
+        self.assertFalse(result["replayed"])
+        self.assertTrue(result["transfer_cancelled"])
+        self.assertIsNone(session.pending)
+        self.assertFalse(session.history.messages)
+        session.pending = later = memory.Transfer("tom", "linda")
+        replay = api.post(REVIEW, json=body).json()
+        self.assertTrue(replay["replayed"])
+        self.assertEqual(replay["metadata"]["tool_calls"], 0)
+        for change in (dict(text="Something else"), dict(financial_source="historical_manual")):
+            self.assertEqual(api.post(REVIEW, json={**body, **change}).status_code, 409)
+        self.assertEqual(api.post(URL, json=body).status_code, 409)
+        self.assertIs(session.pending, later)
+        self.search.assert_called_once_with("Which records?", issuer="CFPB", authority="regulation", live=True)
+        self.model.invoke.assert_called_once()
+
+    def test_lost_reply_recovery_cannot_restart_paid_work_after_reset_or_eviction(self):
+        api, body = self.review_client(), self.question()
+        recovery = dict(body, replay_only=True)
+        self.assertEqual(api.post(REVIEW, json=body).status_code, 200)
+        self.assertTrue(api.post(REVIEW, json=recovery).json()["replayed"])
+        changed = dict(recovery, text="A different question")
+        self.assertEqual(api.post(REVIEW, json=changed).status_code, 409)
+        session = memory.conversation(self.session)
+        with patch.object(memory, "MAX_REPLIES", 1):
+            session.reserve_review(uuid4(), "complete")
+        session.pending = later = memory.Transfer("tom", "linda")
+        self.assertEqual(api.post(REVIEW, json=recovery).status_code, 410)
+        self.assertIs(session.pending, later)
+        self.assertEqual(api.delete("/api/v1/sessions/" + str(self.session)).status_code, 204)
+        self.assertEqual(api.post(REVIEW, json=recovery).status_code, 410)
+        self.assertFalse(memory.conversation(self.session).reviews)
+        self.assertEqual(api.post(REVIEW, json=dict(body, replay_only="false")).status_code, 422)
+        self.search.assert_called_once()
+        self.model.invoke.assert_called_once()
+
+    def test_document_graph_has_no_synthetic_fallback_or_retry(self):
+        api = self.review_client()
+        self.model.invoke.return_value = AIMessage(content='{"parts":[[]]}')
+        body = dict(self.question(), financial_source="historical_manual")
+        self.search.return_value = {"candidates": [hit("historical_manual")]}
+        result = api.post(REVIEW, json=body).json()
+        self.assertEqual(result["steps"], ["retrieve", "assess", "insufficient"])
+        self.assertEqual(result["status"], "MESSAGE")
+        self.assertIsNone(result["data"])
+        self.search.assert_called_once_with("Which records?", issuer="VA", authority="historical_manual", live=True)
+        for error, code in [(TimeoutError(), 504), (RuntimeError("private error"), 503)]:
+            self.search.side_effect = error
+            body = self.question()
+            reply = api.post(REVIEW, json=body)
+            self.assertEqual(reply.status_code, code)
+            self.assertNotIn("private", reply.text)
+            self.assertEqual(api.post(REVIEW, json=body).status_code, 503)
+        self.assertEqual(self.search.call_count, 3)
+        self.model.invoke.assert_called_once()
 
     def test_capabilities_disabled_unknown_mixed_and_oversized(self):
         self.assertEqual(self.client.get(SOURCES).json(),

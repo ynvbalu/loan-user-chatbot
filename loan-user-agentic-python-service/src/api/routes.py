@@ -7,6 +7,7 @@ from time import monotonic
 from hashlib import sha256
 from uuid import NAMESPACE_URL, UUID, uuid5
 
+from src.api.review import EvidenceResponse, EvidenceStart, review_evidence
 from src.config.pricing import RATES
 from src.config import settings
 from src.rag.strategy import SearchStrategy
@@ -118,14 +119,27 @@ async def process_structured(user_input: UserInput, request: Request = None) -> 
                                   retrieval=reply.retrieval if settings.RAG_RETRIEVAL_DETAILS_ENABLED else None)
 
 
-async def _measured_request(user_input: UserInput, request: Request | None) -> tuple[Reply, RequestMetrics]:
+@router.post("/review/evidence", response_model=EvidenceResponse, tags=["review"])
+async def review_public_document(body: EvidenceStart, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    reply, usage = await _measured_request(body, request)
+    return EvidenceResponse(**reply.structured.model_dump(), metadata=usage, retrieval=reply.retrieval,
+                            request_id=body.request_id, financial_source=body.financial_source,
+                            steps=reply.steps, transfer_cancelled=reply.transfer_cancelled, replayed=reply.replayed)
+
+
+async def _measured_request(user_input: UserInput | EvidenceStart, request: Request | None) -> tuple[Reply, RequestMetrics]:
     # Keep usage outside cached replies so a replay never reports the original spend.
     store = request.app.state.metrics if request is not None else None
     reply = None
     http_status = 500
     with track_usage(RATES.get((LLM_PROVIDER, LLM_MODEL))) as tracker:
         try:
-            reply = await _process(user_input)
+            if isinstance(user_input, EvidenceStart):
+                reply = await review_evidence(user_input, request)
+            else:
+                review_enabled = request is not None and request.app.state.review_graph is not None
+                reply = await _process(user_input, review_enabled=review_enabled)
             http_status = 200
         except HTTPException as exc:
             http_status = exc.status_code
@@ -164,7 +178,7 @@ def _timeout(fingerprint: bytes, scope: FinancialSource | None) -> Reply:
     return _notice(fingerprint, message, "TIMEOUT")
 
 
-async def _process(user_input: UserInput) -> Reply:
+async def _process(user_input: UserInput, *, review_enabled: bool = False) -> Reply:
     text = user_input.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Enter a message.")
@@ -193,7 +207,7 @@ async def _process(user_input: UserInput) -> Reply:
     token = backend.deadline.set(limit)
     try:
         async with asyncio.timeout(TURN_TIMEOUT_SECONDS):
-            return await _process_turn(user_input, text, chat, fingerprint)
+            return await _process_turn(user_input, text, chat, fingerprint, review_enabled)
     except TimeoutError:
         if limit.write_started:
             return _notice(fingerprint, UNCERTAIN, "UNCERTAIN")
@@ -204,10 +218,17 @@ async def _process(user_input: UserInput) -> Reply:
         backend.deadline.reset(token)
 
 
-async def _process_turn(user_input: UserInput, text: str, chat: Conversation, fingerprint: bytes) -> Reply:
+async def _process_turn(user_input: UserInput, text: str, chat: Conversation, fingerprint: bytes,
+                        review_enabled: bool) -> Reply:
     started = monotonic()
 
     async def answer(operation_id):
+        # Match only stand-alone requests. Questions about review policy and
+        # explicit financial searches retain their existing routes.
+        if review_enabled and not user_input.financial_source and _REVIEW_REQUEST.fullmatch(text):
+            chat.take_turn()
+            return _notice(fingerprint, "Which document do you want to review? Choose Review file "
+                           "to see what is available and start the review.", "NEEDS_INPUT")
         if not settings.RAG_RETRIEVAL_DETAILS_ENABLED:
             return await _answer(user_input, text, chat, operation_id, fingerprint)
         trace = retrieval_details.RetrievalTrace(started)
@@ -229,6 +250,8 @@ async def _process_turn(user_input: UserInput, text: str, chat: Conversation, fi
             return await answer(None)
 
         # Check under the session lock, before removing a pending approval.
+        if chat.review_receipt(key):
+            raise HTTPException(status_code=409, detail="Request ID already used for a review.")
         previous = chat.replay(key)
         if previous:
             if previous.fingerprint != fingerprint:
@@ -252,17 +275,17 @@ async def _process_turn(user_input: UserInput, text: str, chat: Conversation, fi
         return reply
 
 
+_REVIEW_REQUEST = re.compile(
+    r"(?:(?:can|could|would) you )?(?:please )?(?:start (?:a )?)?review"
+    r"(?: (?:this|my|the|a))?(?: (?:business|home|personal))?(?: loan)?"
+    r" (?:application|file|documents?)(?: please)?[.!?]*", re.I,
+)
+
+
 async def _answer(user_input: UserInput, text: str, chat: Conversation,
                   operation_id: UUID | None, fingerprint: bytes) -> Reply:
     outcome = None
-    # Only the immediately following message can confirm a proposal, once.
-    pending, chat.pending = chat.pending, None
-    # Replays return before this point. Every new turn consumes the lookup topic,
-    # including early returns for policy answers, failed requests and approvals.
-    previous_read_tool, chat.last_read_tool = chat.last_read_tool, None
-    # Consume this one-turn hint even on an intervening command or source change.
-    # Store no policy text, retrieved excerpts, participant names or generated instructions.
-    needs_role, chat.needs_workload_role = chat.needs_workload_role, False
+    pending, previous_read_tool, needs_role = chat.take_turn()
     # This must precede confirmation parsing, even for a literal "yes". Never
     # include business history in a search or save extracts in future prompts.
     if user_input.financial_source:

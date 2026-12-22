@@ -13,6 +13,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from src.core.models import AvailabilityData, ChatResponse, LoanCountData, RetrievalDetails
 from src.rag.strategy import SearchStrategy
+from src.review.models import ReviewResult
 
 MAX_EXCHANGES = 10
 MAX_SESSIONS = 256
@@ -125,6 +126,13 @@ class Reply:
 
 
 @dataclass
+class ReviewReceipt:
+    scenario: str
+    created: float = field(default_factory=monotonic)
+    result: ReviewResult | Reply | None = None
+
+
+@dataclass
 class Conversation:
     history: InMemoryChatMessageHistory = field(default_factory=InMemoryChatMessageHistory)
     business: BusinessContext = field(default_factory=BusinessContext)
@@ -135,6 +143,29 @@ class Conversation:
     last_used: float = field(default_factory=monotonic)
     participants: int = 0
     replies: dict[UUID, Reply] = field(default_factory=dict)
+    # A burst of scripted reviews must never evict a business write receipt.
+    reviews: dict[UUID, ReviewReceipt] = field(default_factory=dict)
+
+    def take_turn(self) -> tuple[Transfer | None, str | None, bool]:
+        """Consume the one-turn state only after validating and checking replay."""
+        previous = self.pending, self.last_read_tool, self.needs_workload_role
+        self.pending = self.last_read_tool = None
+        self.needs_workload_role = False
+        return previous
+
+    def review_receipt(self, request_id: UUID) -> ReviewReceipt | None:
+        receipt = self.reviews.get(request_id)
+        if receipt and monotonic() - receipt.created >= IDLE_SECONDS:
+            del self.reviews[request_id]
+            return None
+        return receipt
+
+    def reserve_review(self, request_id: UUID, scenario: str) -> ReviewReceipt:
+        if len(self.reviews) >= MAX_REPLIES:
+            del self.reviews[next(iter(self.reviews))]
+        receipt = ReviewReceipt(scenario)
+        self.reviews[request_id] = receipt
+        return receipt
 
     def replay(self, request_id: UUID) -> Reply | None:
         reply = self.replies.get(request_id)
@@ -202,8 +233,8 @@ async def clear_conversation(session_id: UUID) -> None:
         async with chat.serialized():
             chat.history.clear()
             chat.replies.clear()
+            chat.reviews.clear()
             chat.business = BusinessContext()
-            chat.last_read_tool = None
-            chat.pending = None
+            chat.take_turn()
             if chat.participants == 1 and _sessions.get(session_id) is chat:
                 del _sessions[session_id]

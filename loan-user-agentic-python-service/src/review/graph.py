@@ -6,19 +6,14 @@ from typing import TypedDict
 from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
-from pydantic import BaseModel
 
 from .fixtures import REQUIRED, SCENARIOS
+from .models import Step
 
 
 # LangGraph needs one more tick to detect END after the fourth node update.
 RECURSION_LIMIT = 5
 TERMINALS = ("needs_evidence", "draft", "manual_review")
-
-
-class Step(BaseModel, frozen=True):
-    node: str
-    detail: str
 
 
 class _State(TypedDict, total=False):

@@ -2,6 +2,24 @@
 
 On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-checks) using Chrome, the service's Unix virtual environment and `mvn`. The same scenarios use native select type-ahead on Mac and arrow keys on Windows. Both paths check the selected values, submitted strategies, and new-chat reset. The commands below use Windows PowerShell.
 
+## Explicit review routing
+
+Run each provider once with the graph off and once with it on. Start with the normal [setup](#windows-setup) on Windows or the Mac checks above. The isolated servers inherit the graph switch. On macOS, run the following from the repository root, with `E2E_LIVE` unset.
+
+```zsh
+for enabled in false true; do
+  for provider in mistral openai; do
+    REVIEW_GRAPH_ENABLED="$enabled" E2E_PROVIDER="$provider" E2E_BROWSER=chrome npm --prefix e2e test || break 2
+  done
+done
+```
+
+In PowerShell, set `$env:REVIEW_GRAPH_ENABLED` to `'true'` or `'false'` for each run in the test terminal. Use the Windows runner below. Both modes check unavailable discovery, lost replies, retry identity and preservation of the unsent draft. Enabled runs also exercise all four graph paths over HTTP, keyboard controls, New Chat and transfer cancellation on a narrow screen. The [API suite](../loan-user-agentic-python-service/tests/test_review_routing.py) checks replay, session boundaries, errors and a simultaneous confirmation. For a manual walkthrough, see [Explicit file review](../loan-user-agentic-python-service/README.md#explicit-file-review).
+
+The public review browser regression intercepts the network and checks lost responses, gateway errors, recovery after eviction, changing source availability and draft isolation. The [FastAPI tests](../loan-user-agentic-python-service/tests/test_financial_chat.py) exercise the real graph using local replacements for paid services. Verify that replay-only requests after reset or eviction return 410, preserve later proposals and make no model or tool calls. The [selection tests](../loan-user-agentic-python-service/tests/test_financial_selection.py) check both event orders and missing evidence.
+
+For an authorized live check, follow the [review guide](../loan-user-agentic-python-service/README.md#explicit-file-review). Verify a new request, model usage and the cited passage. The VA recurrence example should cite the archived manual's page 17. Inspect the retrieved candidates to distinguish the specific event from the general assignment rule on page 16.
+
 ## Windows setup
 
 Run from the repository root in PowerShell. Complete the [first-run setup](../README.md#first-run-on-windows) through dependency installation. The E2E runner uses the service's Python 3.11 virtual environment, Maven, JDK 21, Node, npm and installed Microsoft Edge. You can leave your regular app open.

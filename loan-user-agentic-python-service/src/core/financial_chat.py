@@ -44,15 +44,24 @@ def _location(hit: dict) -> tuple:
     return ref["source_id"], ref.get("page", 0), anchor, ref.get("start", 0)
 
 
-def _extract(question: str, scope: FinancialSource) -> ChatResponse:
-    model, budget = chat.client()
+def retrieve(question: str, scope: FinancialSource) -> dict:
     with measure_tool():
-        report = financial_search.run(question, issuer="VA" if scope == "historical_manual" else "CFPB",
-                                      authority=scope, live=True)
-    hits = report["candidates"]
+        return financial_search.run(question, issuer="VA" if scope == "historical_manual" else "CFPB",
+                                    authority=scope, live=True)
+
+
+def assess(question: str, hits: list, model, budget):
     decision, chosen = financial_evidence.classify(question, hits, model, budget)
     if (trace := retrieval_details.current.get()) and trace.ranking:
         trace.cited.update(hits[i]["citation"]["chunk_id"] for i in chosen)
+    return decision, chosen
+
+
+def _extract(question: str, scope: FinancialSource) -> ChatResponse:
+    model, budget = chat.client()
+    report = retrieve(question, scope)
+    hits = report["candidates"]
+    decision, chosen = assess(question, hits, model, budget)
     return format_selection(scope, hits, decision, chosen, report.get("prompt_tokens"))
 
 

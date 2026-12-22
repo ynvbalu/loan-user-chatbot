@@ -1,5 +1,31 @@
 # Implementation progress
 
+## 2026-12-21 · PR #64 review
+
+**Findings and fixes.** A question about reinstatement after default could select a passage about the reverse sequence. The [assignment check](../loan-user-agentic-python-service/src/rag/financial_clauses.py) now distinguishes both sequences, and the [evidence guard](../loan-user-agentic-python-service/src/rag/financial_guards.py) requires the requested order. A lost reply could trigger another paid lookup after receipt eviction. [Recovery](../loan-user-agentic-python-service/src/api/review.py) now checks for the original receipt before consuming a turn. Reopening the panel after a source disappeared could switch to offline samples and lose the question. The [widget](../loan-user-frontend/src/components/ChatbotWidget.tsx) keeps the chosen mode and disables submission until the source is available. Regression tests reproduced all three problems before the fixes.
+
+**Verification on macOS.** All 600 Python tests passed in each of eight scripted configurations and again with the locked dependencies. Each provider passed 52 Chrome tests with the graph on and 50 with it off. All nine Spring tests, lint, TypeScript, production build, Poetry lock validation and the wheel contents check passed. The isolated wheel build needed a retry with access to PyPI. Vite warned about bundles above 500 kB. Four offline financial previews, 330 policy chunks and the 60-row replay matched the baseline.
+
+**Live Mistral checks.** The read-only browser smoke test passed against the isolated loan database. Separately, the public review API cited CFPB § 1024.40(a)(1) and the archived VA manual § 2.05 on page 17. Recovering each saved reply made zero new model or tool calls. After reset both recovery requests returned 410. Windows and a new 60-run paid evaluation were outside this check.
+
+## 2026-12-21 · W3.1.3 live public document review
+
+**Implemented locally.** [Review file](../loan-user-agentic-python-service/README.md#explicit-file-review) now offers the reviewed CFPB and archived VA collections when configured. The [live graph](../loan-user-agentic-python-service/src/review/evidence.py) retrieves passages, assesses support and returns verified quotations or stops for insufficient evidence. The [panel](../loan-user-frontend/src/components/EvidenceReview.tsx) shows the observed path, model calls, duration, edition and optional retrieval details. No automatic fallback to examples, loan tools or another paid search.
+
+**Live verification.** The first VA request retrieved the specific rule at rank one but cited the general passage on page 16. A regression reproduced the issue with the noun “reinstatement” and the phrase “assigned the case.” The check now recognizes the event and requires the correct order. The identical question then cited § 2.05 on page 17 of the 2017 archive in 1.16 seconds. CFPB Regulation X returned § 1024.40(a)(1) from the 2023 edition in 1.03 seconds. Each successful example used a fresh embedding and a Mistral model call, selecting one of five passages. These results demonstrate public evidence review only. No borrower files, underwriting decisions or loan changes were involved.
+
+**Regression on macOS.** All 598 Python tests passed in each of eight configurations. Both scripted providers passed 50 Chrome tests apiece with the graph on and 48 apiece with it off. The live checks above ran separately in the frontend. All nine Spring tests, lint, TypeScript and build passed after fixing component styling props. Vite warned about bundle size. The four financial previews, 330 chunks and 60-row offline replay matched. Windows and a fresh 60-run paid evaluation were outside this check.
+
+## 2026-12-21 · W3.1.3 initial offline routing
+
+**Implemented locally.** The [chatbot panel](../loan-user-frontend/src/components/FileReview.tsx) starts a named example through a [dedicated API](../loan-user-agentic-python-service/src/api/review.py). Selecting a sample preserves the draft. Starting a review consumes any pending transfer confirmation under the chat lock. Retries use a separate receipt so they cannot evict business replies. [D62](DECISION_LOG.md#d62--require-an-explicit-review-action) explains the choice.
+
+**Checks and fixes.** Initial tests reproduced the missing route and a direct review request reaching the agent. The two chat endpoints now give directions for requests such as “Review this loan application” when enabled. Fixed TypeScript component errors and compacted the controls after checking the layout on a phone-sized screen. Try [Missing item, One timeout and Policy outage](../loan-user-agentic-python-service/README.md#explicit-file-review) and use **Back to chat** to return to the composer.
+
+**Verification on macOS.** All 594 Python tests passed in each of eight configurations covering both scripted providers, retrieval details and the graph on and off. All 594 also passed with locked dependencies. For each provider Chrome passed 49 scenarios with the graph on and 47 with it off. All nine Spring tests, lint, TypeScript and production build passed. Vite warned about bundles over 500 kB. Four offline financial previews passed, all 330 policy chunks matched and replay reproduced the 60-row financial CSV.
+
+**Limits.** No Windows or paid provider run. The [scripted graph](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) runs locally with sample documents and policy responses. Real file intake, verified policy lookup within the workflow, saved cases and human decisions remain planned. W3.1.4 covers supervisor transitions.
+
 ## 2026-12-21 · PR #63 review
 
 **Isolation and command behavior.** A parent LangChain callback received the scripted graph's intermediate steps despite disabled tracing. Each run now starts in its own Python context. A 100-run concurrent check preserved all four outputs and kept node events with the graph. The command now shows help without importing LangGraph and returns exit status 2 for disabled runs or unknown scenarios. Three new [regression tests](../loan-user-agentic-python-service/tests/test_review_graph.py) reproduced both issues before the fixes.

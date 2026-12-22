@@ -91,6 +91,31 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(guard("Under archived procedures, " + question, [direct, earlier], [0, 1]),
                          ("supported", [0]))
 
+    def test_repeated_default_after_reinstatement_needs_the_specific_event(self):
+        self.question = ("In the archived VA manual, who is assigned the case if the loan "
+                         "defaults again after reinstatement?")
+        earlier = hit("A loan in default is assigned to a technician until reinstated.", "3", page=5)
+        event = hit("If a loan goes into default after it has reinstated, it is assigned to a new technician.",
+                    "3", page=6)
+        self.rules = [event, earlier]
+        self.assertEqual(self.invoke({"parts": [["E2"]]}), ("invalid_citation", []))
+        self.assertEqual(self.invoke({"parts": [["E1"]]}), ("supported", [0]))
+        self.assertEqual(guard(self.question, [earlier, event], [0, 1]), ("supported", [1]))
+        self.assertEqual(guard(self.question, [earlier], [0]), ("abstain", []))
+        reversed_event = hit("After a loan is in default, its reinstatement is assigned to a clerk.", "3", page=7)
+        self.assertEqual(guard(self.question, [reversed_event], [0]), ("abstain", []))
+
+    def test_reinstatement_after_default_cannot_cite_a_subsequent_default(self):
+        self.question = "Who gets the loan if it is reinstated after default?"
+        wrong = hit("If a loan goes into default after it has reinstated, it is assigned to a technician.",
+                    "3", page=7)
+        right = hit("If a loan is reinstated after default, it is assigned to a clerk.", "3", page=8)
+        self.assertEqual(guard(self.question, [wrong], [0]), ("abstain", []))
+        self.assertEqual(guard(self.question, [wrong, right], [0, 1]), ("supported", [1]))
+        self.rules = [wrong, right]
+        self.assertEqual(self.invoke({"parts": [["E1"]]}), ("invalid_citation", []))
+        self.assertEqual(self.invoke({"parts": [["E2"]]}), ("supported", [1]))
+
     def test_multi_part_or_ambiguous_event_keeps_complementary_pages(self):
         direct = hit("If a file reopens after it closed, it is assigned to the next inspector.", "2.04", page=6)
         earlier = hit("A file is assigned to the original inspector until closed.", "2.04", page=5)

@@ -745,6 +745,111 @@ const financialScopes = ['regulation', 'official_interpretation', 'historical_ma
 const cfpb = 'Consumer Financial Protection Bureau (CFPB)';
 const va = 'U.S. Department of Veterans Affairs (VA)';
 const sourcePicker = (page: Page) => page.getByRole('combobox', { name: 'Chat source' });
+
+const reviewButton = (page: Page) => page.getByRole('button', { name: 'Review file', exact: true });
+const startUrl = '**/api/v1/review/start';
+const reviewOptions = '**/api/v1/review/scenarios';
+const reviewEnabled = process.env.REVIEW_GRAPH_ENABLED?.trim().toLowerCase() === 'true';
+
+test('review discovery is optional and older services leave chat available', async ({ page }) => {
+  const response = page.waitForResponse(reviewOptions);
+  await openChat(page);
+  await response;
+  if (reviewEnabled) await expect(reviewButton(page)).toBeVisible();
+  else await expect(reviewButton(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close chatbot' }).click();
+  await page.route(reviewOptions, route => route.fulfill({ status: 404 }));
+  const old = page.waitForResponse(reviewOptions);
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await old;
+  await expect(reviewButton(page)).toHaveCount(0);
+  await ask(page, 'Count users', /There are 4 users/);
+});
+
+test('review never sends drafts or falls back to chat on a mismatched or lost response', async ({ page }) => {
+  await page.route(reviewOptions, route => route.fulfill({ json: ['missing', 'complete'] }));
+  await page.route(scopeUrl, route => route.fulfill({ json: financialScopes }));
+  await page.route(strategiesUrl, route => route.fulfill({ json: strategyOptions }));
+  const starts: Record<string, string>[] = [];
+  let chatRequests = 0;
+  page.on('request', req => { if (req.url().includes('/process')) chatRequests++; });
+  await page.route(startUrl, route => {
+    const body = route.request().postDataJSON();
+    starts.push(body);
+    if (starts.length === 1) return route.abort();
+    return route.fulfill({ json: { request_id: body.request_id, scenario: 'complete', transfer_cancelled: false,
+      steps: [{ node: 'intake', detail: 'Wrong sample' }, { node: 'policy', detail: 'Wrong policy' },
+        { node: 'draft', detail: 'Wrong draft' }] } });
+  });
+  await openChat(page);
+  await strategyPicker(page).selectOption('keyword');
+  await page.getByPlaceholder(/Type your message/).fill('Keep my draft');
+  await sourcePicker(page).selectOption('regulation');
+  await expect(reviewButton(page)).toHaveCount(0);
+  await sourcePicker(page).selectOption('');
+  await reviewButton(page).click();
+  await page.getByRole('button', { name: 'Start review' }).click();
+  await page.getByRole('button', { name: 'Retry review' }).click();
+  await expect.poll(() => starts.length).toBe(2);
+  await expect(page.getByRole('alert')).toContainText('No verified result');
+  expect(Object.keys(starts[0]).sort()).toEqual(['request_id', 'scenario', 'session_id']);
+  expect(starts[1]).toEqual(starts[0]);
+  expect(chatRequests).toBe(0);
+  await expect(page.getByText('Wrong draft')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to chat' }).click();
+  await expect(strategyPicker(page)).toHaveValue('keyword');
+  await expect(page.getByPlaceholder(/Type your message/)).toHaveValue('Keep my draft');
+});
+
+if (reviewEnabled) {
+  test('review starts only on an explicit action and shows each real graph path', async ({ page }) => {
+    let starts = 0;
+    page.on('request', req => { if (req.url().endsWith('/review/start')) starts++; });
+    await openChat(page);
+    await ask(page, 'Review this loan application', /Choose Review file/);
+    await reviewButton(page).press('Enter');
+    const panel = page.getByRole('region', { name: 'File review' });
+    const traffic: string[] = [];
+    page.on('request', req => {
+      if (req.url().startsWith(backend + '/') || req.url().includes('/process')) traffic.push(req.method());
+    });
+    const cases = [
+      ['Missing item', 2, 'cash-flow summary and its receipt date'],
+      ['Complete file', 3, 'ready for human review'],
+      ['One timeout', 4, 'ready for human review'],
+      ['Policy outage', 4, 'Refer to a reviewer'],
+    ] as const;
+    for (const [index, [label, count, outcome]] of cases.entries()) {
+      await panel.getByRole('button', { name: new RegExp(label) }).press('Space');
+      expect(starts).toBe(index);
+      await panel.getByRole('button', { name: 'Start review' }).press('Enter');
+      await expect(panel.getByRole('listitem')).toHaveCount(count);
+      await expect(panel.getByRole('listitem').last()).toContainText(outcome);
+      expect(starts).toBe(index + 1);
+    }
+    expect(traffic).toEqual([]);
+    await page.getByRole('button', { name: 'New Chat' }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByLabel('Chat history').locator('pre')).toHaveCount(0);
+    await reviewButton(page).click();
+    await expect(panel.getByRole('listitem')).toHaveCount(0);
+  });
+
+  test('review cancels a pending transfer without changing ownership on a phone', async ({ page, request }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await openChat(page);
+    await propose(page);
+    const before = await loans(request, 'alex');
+    await reviewButton(page).click();
+    await page.getByRole('button', { name: 'Start review' }).click();
+    await expect(page.getByText('Pending transfer cancelled. No loans moved.')).toBeVisible();
+    const panel = page.getByRole('region', { name: 'File review' });
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Back to chat' }).click();
+    await ask(page, 'Yes', /no pending transfer/i);
+    expect(await loans(request, 'alex')).toEqual(before);
+  });
+}
 const financeReply = {
   status: 'SUCCESS', tool_used: 'search_financial_documents', message: 'Public extract',
   data: { source: 'regulation', retrieved: 5, historical: false, citations: [{
@@ -753,6 +858,98 @@ const financeReply = {
     url: 'https://www.consumerfinance.gov/rules-policy/regulations/1024/40/#b-2',
   }] },
 };
+
+test('explicit public review isolates the draft, binds the evidence and retries the same request', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
+  const starts: Record<string, string>[] = [];
+  let unexpected = 0;
+  page.on('request', req => {
+    if (req.url().includes('/process') || req.url().endsWith('/review/start')) unexpected++;
+  });
+  await page.route('**/api/v1/review/evidence', route => {
+    const body = route.request().postDataJSON();
+    starts.push(body);
+    if (starts.length === 1) return route.abort();
+    return route.fulfill({ json: { ...financeReply, financial_source: 'regulation', request_id: body.request_id,
+      replayed: true, transfer_cancelled: false, steps: ['retrieve', 'assess', 'cite'],
+      metadata: { model_calls: 0, latency_ms: 5 } } });
+  });
+  await openChat(page);
+  await page.getByPlaceholder(/Type your message/).fill('Keep this private draft');
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  const askPublic = panel.getByRole('textbox', { name: 'Public question' });
+  const start = panel.getByRole('button', { name: 'Start live review' });
+  await expect(start).toBeDisabled();
+  await expect(askPublic).toHaveValue('');
+  await askPublic.fill('Which records?');
+  expect(starts).toHaveLength(0);
+  await start.click();
+  await panel.getByRole('button', { name: 'Retry review' }).click();
+  await expect(panel.getByRole('blockquote')).toContainText('Example extract');
+  expect(starts).toHaveLength(2);
+  expect(starts[1]).toEqual({ ...starts[0], replay_only: true });
+  expect(starts[0].text).toBe('Which records?');
+  await panel.getByRole('combobox').selectOption('historical_manual');
+  await expect(askPublic).toHaveValue('');
+  await askPublic.fill('Which manual?');
+  await start.click();
+  await expect(panel.getByRole('alert')).toContainText('No verified result');
+  await expect(panel.getByRole('blockquote')).toHaveCount(0);
+  expect(unexpected).toBe(0);
+  await page.getByRole('button', { name: 'Back to chat' }).click();
+  await expect(page.getByPlaceholder(/Type your message/)).toHaveValue('Keep this private draft');
+});
+
+test('a gateway error can only recover an existing review before a new paid start', async ({ page }) => {
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
+  const requests: { request_id: string; replay_only?: boolean }[] = [];
+  await page.route('**/api/v1/review/evidence', route => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    if (requests.length === 1) return route.fulfill({ status: 502 });
+    if (requests.length === 2) return route.fulfill({ status: 410 });
+    return route.fulfill({ json: { ...financeReply, financial_source: 'regulation', request_id: body.request_id,
+      replayed: false, transfer_cancelled: false, steps: ['retrieve', 'assess', 'cite'],
+      metadata: { model_calls: 1, latency_ms: 90 } } });
+  });
+  await openChat(page);
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  await panel.getByRole('textbox').fill('Which records?');
+  const start = panel.getByRole('button', { name: 'Start live review' });
+  await start.click();
+  await expect(panel.getByRole('alert')).toContainText('saved result');
+  await panel.getByRole('button', { name: 'Retry review' }).click();
+  await expect(panel.getByRole('alert')).toContainText('No saved result');
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toEqual({ ...requests[0], replay_only: true });
+  await start.click();
+  await expect(panel.getByRole('blockquote')).toContainText('Example extract');
+  expect(requests[2].request_id).not.toBe(requests[0].request_id);
+  expect(requests[2].replay_only).toBeFalsy();
+});
+
+test('reopening a review cannot switch from live documents to samples or discard the question', async ({ page }) => {
+  let online = true;
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: online ? financialScopes : [] }));
+  await page.route(reviewOptions, route => route.fulfill({ json: ['complete'] }));
+  await openChat(page);
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  await panel.getByRole('textbox').fill('Which records?');
+  await page.getByRole('button', { name: 'Close chatbot' }).click();
+  online = false;
+  await page.getByRole('button', { name: 'Open chatbot' }).click();
+  await expect(panel.getByRole('alert')).toContainText('unavailable');
+  await expect(panel.getByRole('textbox')).toHaveValue('Which records?');
+  await expect(panel.getByRole('button', { name: 'Start live review' })).toBeDisabled();
+  await expect(page.getByRole('region', { name: 'File review' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to chat' }).click();
+  await reviewButton(page).click();
+  await expect(page.getByRole('region', { name: 'File review' })).toBeVisible();
+});
 
 test('financial source picker shows full agency names without submitting a search', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 });

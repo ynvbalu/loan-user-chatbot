@@ -1,6 +1,6 @@
 """Request-local token counts and elapsed times for model and tool calls."""
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import Context, ContextVar
 from dataclasses import dataclass, field
 from decimal import Decimal
 from threading import Lock
@@ -108,6 +108,13 @@ class UsageTracker:
 
 
 _current: ContextVar[UsageTracker | None] = ContextVar("usage_tracker", default=None)
+
+
+def usage_context() -> Context:
+    """Share the request's counters without inheriting a caller's tracing callbacks."""
+    context = Context()
+    context.run(_current.set, _current.get())
+    return context
 
 
 @contextmanager

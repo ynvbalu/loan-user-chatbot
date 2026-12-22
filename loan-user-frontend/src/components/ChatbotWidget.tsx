@@ -17,6 +17,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import SendIcon from '@mui/icons-material/Send';
 import MicIcon from '@mui/icons-material/Mic';
 import MicOffIcon from '@mui/icons-material/MicOff';
+import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { useDispatch } from 'react-redux';
 import { silentFetchLoans } from '../store/slices/loanSlice';
 import { silentFetchUsers } from '../store/slices/userSlice';
@@ -28,6 +30,9 @@ import {
 import PolicySources from './PolicySources';
 import FinancialSources from './FinancialSources';
 import RetrievalDetails from './RetrievalDetails';
+import FileReview from './FileReview';
+import EvidenceReview from './EvidenceReview';
+import { readSamples, type Sample } from '../services/review';
 import { readRetrieval } from '../services/retrieval';
 import {
   financialAgency, financialHeading, financialLabel, isFinancialSource, readFinancial, type FinancialSource,
@@ -110,6 +115,11 @@ const ChatbotWidget: React.FC = () => {
   const [retry, setRetry] = useState<Submission | null>(null);
   const [options, setOptions] = useState<SearchOptions>();
   const [sources, setSources] = useState<FinancialSource[]>([]);
+  const [samples, setSamples] = useState<Sample[]>([]);
+  const [reviewSources, setReviewSources] = useState<FinancialSource[]>([]);
+  const [reviewing, setReviewing] = useState<'live' | 'sample' | null>(null);
+  const [reviewReady, setReviewReady] = useState(false);
+  const [reviewBusy, setReviewBusy] = useState(false);
   const [source, setSource] = useState<FinancialSource | undefined>(initial.source);
   const sourceUnavailable = source !== undefined && !sources.includes(source);
   const drafts = useRef<Partial<Record<FinancialSource | 'loan', string>>>({});
@@ -123,6 +133,42 @@ const ChatbotWidget: React.FC = () => {
   const latestExtract = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const dispatch = useDispatch<AppDispatch>();
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    let closed = false;
+    async function discoverReviews() {
+      let available: Sample[] = [];
+      let publicSources: FinancialSource[] = [];
+      try {
+        const [response, live] = await Promise.all(['/review/scenarios', '/review/sources'].map(
+          path => fetch(API_URL + path, { signal: controller.signal })));
+        if (live.ok) {
+          const value = await live.json();
+          if (!Array.isArray(value) || !value.every(isFinancialSource)) return;
+          publicSources = [...new Set(value)];
+        } else if (live.status !== 404) return;
+        if (!publicSources.length && response.ok) available = readSamples(await response.json());
+      } catch {
+        // Older services and unavailable review routes leave ordinary chat intact.
+      } finally {
+        window.clearTimeout(timer);
+        if (!closed) {
+          setSamples(available);
+          setReviewSources(publicSources);
+          setReviewReady(true);
+        }
+      }
+    }
+    void discoverReviews();
+    return () => {
+      closed = true;
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -176,7 +222,7 @@ const ChatbotWidget: React.FC = () => {
     } else {
       chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [chatHistory, open]);
+  }, [chatHistory, open, reviewing]);
 
   useEffect(() => {
     // Initialize speech recognition
@@ -221,6 +267,8 @@ const ChatbotWidget: React.FC = () => {
   }, [sessionId, chatHistory, source]);
 
   const handleNewChat = async () => {
+    setReviewing(null);
+    setReviewBusy(false);
     setRetry(null);
     setChoice(undefined);
     setSource(undefined);
@@ -237,7 +285,10 @@ const ChatbotWidget: React.FC = () => {
     }
   };
 
-  const handleToggle = () => setOpen((prev) => !prev);
+  const handleToggle = () => {
+    setReviewReady(false);
+    setOpen((prev) => !prev);
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInputText(e.target.value);
@@ -341,6 +392,16 @@ const ChatbotWidget: React.FC = () => {
     }
   };
 
+  const reviewProps = {
+    sessionId,
+    ready: reviewReady,
+    onBusy: setReviewBusy,
+    onCancelledTransfer: () => {
+      setRetry(null);
+      setChatHistory(prev => [...prev, { sender: 'bot', text: 'File review cancelled the pending transfer. No loans moved.' }]);
+    },
+  };
+
   return (
     <Box
       sx={{
@@ -385,9 +446,24 @@ const ChatbotWidget: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              '@media (max-width: 400px)': {
+                px: 0.75, pt: 1, '& .MuiTypography-h6': { fontSize: 16 },
+                '& .MuiButton-root': { minWidth: 0, px: 0.5, whiteSpace: 'nowrap' },
+              },
             }}
           >
-            <Typography variant="h6" sx={{ flex: 1 }}>Chatbot</Typography>
+            {reviewing ? (
+              <Button size="small" startIcon={<ArrowBackIcon />} disabled={reviewBusy}
+                onClick={() => setReviewing(null)} sx={{ mr: 'auto' }}>Back to chat</Button>
+            ) : <>
+              <Typography variant="h6" sx={{ flex: 1 }}>Chatbot</Typography>
+              {!source && reviewReady && (samples.length > 0 || reviewSources.length > 0) && (
+                <Button size="small" disabled={loading || isListening} onClick={() => setReviewing(reviewSources.length ? 'live' : 'sample')}
+                  startIcon={<FactCheckOutlinedIcon />} sx={{ '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } }}>
+                  Review file
+                </Button>
+              )}
+            </>}
             <Button size="small" disabled={loading || isListening} onClick={handleNewChat}>
               New Chat
             </Button>
@@ -395,6 +471,11 @@ const ChatbotWidget: React.FC = () => {
               <CloseIcon />
             </IconButton>
           </Box>
+          {reviewing ? (
+            reviewing === 'live'
+              ? <EvidenceReview key={sessionId} choices={reviewSources} {...reviewProps} />
+              : <FileReview key={sessionId} choices={samples} {...reviewProps} />
+          ) : <>
           {(sources.length > 0 || source) && (
             <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
               <TextField
@@ -581,6 +662,7 @@ const ChatbotWidget: React.FC = () => {
               {error}
             </Typography>
           )}
+          </>}
         </Paper>
       </Fade>
     </Box>
