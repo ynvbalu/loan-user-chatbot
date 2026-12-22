@@ -1,5 +1,19 @@
 # Implementation progress
 
+## 2026-12-21 · PR #63 review
+
+**Isolation and command behavior.** A parent LangChain callback received the scripted graph's intermediate steps despite disabled tracing. Each run now starts in its own Python context. A 100-run concurrent check preserved all four outputs and kept node events with the graph. The command now shows help without importing LangGraph and returns exit status 2 for disabled runs or unknown scenarios. Three new [regression tests](../loan-user-agentic-python-service/tests/test_review_graph.py) reproduced both issues before the fixes.
+
+**Verification on macOS.** All 587 tests passed in each of the eight scripted Python configurations and in the separate environment matching the lockfile. All 45 Chrome scenarios passed for both providers with the graph off and on. Poetry verified the lock and built a wheel containing the review modules. Spring, frontend lint, TypeScript, production build and the offline regression checks below passed again. The existing Vite bundle warning remains. Windows and live provider checks remain unverified.
+
+## 2026-12-21 · W3.1.2 LangGraph foundation
+
+**Implemented locally.** The [FastAPI factory](../loan-user-agentic-python-service/src/main.py) and [scripted demonstration](../loan-user-agentic-python-service/README.md#scripted-file-review) share a default-off LangGraph 1.3.5 graph. The initial limit allowed four updates but missed the final completion check, producing a second outcome after a retry. The graph now allows that check and discards provisional terminal output if the limit is reached. [Eight tests](../loan-user-agentic-python-service/tests/test_review_graph.py) cover the four scenarios, concurrent runs, the execution limit, disabled startup without LangGraph, unchanged API routes and offline execution.
+
+**Verification on macOS.** Poetry validated the lock. Existing locked versions were preserved. All 584 Python tests passed in each of eight configurations combining scripted OpenAI and Mistral, retrieval details off and on, and the review graph off and on. A separate clean environment using locked dependencies passed 584 tests. All 45 Chrome scenarios passed for each provider with the graph disabled and enabled. Nine Spring tests, frontend lint, TypeScript and the production build passed. Vite warned about bundles above 500 kB.
+
+**Offline checks and limits.** Reproduced all 330 policy chunks, the expected citations for five prompt versions, four financial previews and the exact 60-row financial CSV. Windows and live providers were not exercised. The four examples use scripted inputs and responses. The 30 end-to-end cases, PDF processing, durable resume and human decisions remain planned. W3.1.3 proposes explicit review routing.
+
 ## 2026-12-21 · W3.1.1 loan file review plan
 
 **Documentation only.** Confirmed that [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) and the starting `main` both point to `859b34e`. Added the [business and implementation plan](WEEK3_IMPLEMENTATION_PLAN.md) and [evaluation plan](WEEK3_EVALUATION_PLAN.md). Updated the project guide, vision, roadmap, open questions and decision log. W3.1.2 is the next proposed code change.

@@ -1,6 +1,8 @@
 # Cohort roadmap
 
-**2026-12-21 · W3.1.1 documented.** The [Week 3 plan](WEEK3_IMPLEMENTATION_PLAN.md) follows a synthetic business application from missing evidence to a human-reviewed brief in the existing chatbot. The [30 proposed scenarios](WEEK3_EVALUATION_PLAN.md) cover success, clarification, exceptions, resume and failure. No Week 3 runtime changes have shipped.
+**W3.1.2 · PR #63 review.** Check that parent LangChain callbacks cannot observe the offline graph. Verify command help and exit codes without activating the graph or importing LangGraph.
+
+**2026-12-21 · W3.1.2 implemented locally.** The [scripted graph](../loan-user-agentic-python-service/README.md#scripted-file-review) demonstrates missing evidence, a successful check, one retry and manual review. The [30 proposed scenarios](WEEK3_EVALUATION_PLAN.md) still require the full workflow.
 
 **PR #61 verified on macOS.** The [financial picker](../loan-user-agentic-python-service/README.md#financial-document-chat) identifies each agency on narrow screens and restored replies. The [review](IMPLEMENTATION_PROGRESS.md#2026-12-20--pr-61-review-and-financial-agency-names) covered incomplete notes, qualified roles, matching example values and altered PDF cells.
 
@@ -55,7 +57,7 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 ### Where to resume
 
-**W3.1.2 · Next proposed change.** Check LangGraph compatibility with the existing Python dependencies. Demonstrate a disabled-by-default graph using scripted nodes, bounded execution and no provider calls. Verify normal startup, existing chat contracts, policy routing and transfer confirmations before adding uploads. See [D60](DECISION_LOG.md#d60--add-a-separate-review-workflow-to-the-existing-chatbot).
+**W3.1.3 · Next proposed change.** Route only an explicit review action into the graph. Keep ordinary chat, policy search and financial source choices separate. Define how review start clears a pending transfer under the same session lock. See [W3.1.2 checks](WEEK3_IMPLEMENTATION_PLAN.md#w312--langgraph-foundation) for the current boundary.
 
 ### Week 2 history and follow-ups
 
