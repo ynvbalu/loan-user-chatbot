@@ -2,6 +2,8 @@
 
 ## 2026-12-22 · W3.1.5 shared state and specialist validation
 
+The [validation report (PDF)](W3.1.5_VALIDATION_EVIDENCE.pdf) records the three live frontend results and the test matrix for `43f01ea`. A pre-commit rerun of all 624 Python tests with both flags enabled and scripted Mistral passed, along with lint and TypeScript.
+
 Each review starts with isolated [working state](WEEK3_IMPLEMENTATION_PLAN.md#w315--shared-state-and-specialist-validation). Intake, policy, retrieval and assessment now validate inputs and outputs. The server holds the original evidence and rejects stale or inconsistent updates. In **Loan assistant → Review file**, expand **Validation checks** under a result to see the checks and counts. See the [walkthrough](../loan-user-agentic-python-service/README.md#explicit-file-review).
 
 **Live Mistral on macOS.** Three fresh Chrome reviews each made one search and one model assessment. Each retrieved five passages. Regulation X cited § 1024.40(a)(1) in 1.48 s. The archived VA manual supplied no evidence of current staffing in 1.06 s and cited § 2.05 on page 17 for default after reinstatement in 1.23 s. Each supported answer selected one passage. The separate read-only Mistral browser smoke test passed.
