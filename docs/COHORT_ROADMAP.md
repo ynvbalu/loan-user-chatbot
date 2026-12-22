@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**2026-12-22 · W3.1.5 implemented locally.** Each review has separate working state. Expand **Validation checks** to inspect what passed between retrieval and assessment. See the [live and automated results](IMPLEMENTATION_PROGRESS.md).
+
 **PR #65 review.** Verify manual stops on missing updates and invalid public passages. Check the recorded calls against the supervisor path before showing a citation, including after recovery.
 
 **2026-12-21 · W3.1.4 implemented locally.** Open **Supervisor decisions** in a [live review](../loan-user-agentic-python-service/README.md#explicit-file-review) to inspect why it cited a passage, asked for clarification or stopped for manual review. Paid searches require a new start.
@@ -63,11 +65,13 @@ For each approved step, add tests, run the [Windows checks](../AGENTS.md#windows
 
 ### Where to resume
 
+**Next · W3.2.1.** Start [application intake](WEEK3_IMPLEMENTATION_PLAN.md#implementation-sequence) with an explicit attachment action and upload checks. Preserve the separation between public sources, application evidence and loan operations.
+
 **W3.1.3 · Live check.** Exercise the [explicit review](WEEK3_IMPLEMENTATION_PLAN.md#w313--explicit-workflow-routing) with the existing CFPB and archived VA collections. Check fresh Mistral calls, scoped citations, unsupported questions, replay and isolation before advancing. The public sources cannot determine an applicant's eligibility.
 
 **W3.1.4 · Supervisor transitions.** Check the [allowed paths and stop conditions](WEEK3_IMPLEMENTATION_PLAN.md#w314--supervisor-transitions), enforce step, time and call limits and explain each live decision in the widget. Retain the W3.1.3 checks for session isolation, pending transfer expiry, safe retries, reset and the existing chat and document paths.
 
-**W3.1.5 · Next proposed change.** Define shared case state and validate each specialist's inputs and outputs. Keep PDF intake and saved decisions for later increments.
+**W3.1.5 · Shared state and specialist validation.** Check typed inputs, scoped outputs, evidence integrity, isolation and replay in [both review modes](WEEK3_IMPLEMENTATION_PLAN.md#w315--shared-state-and-specialist-validation). Confirm that the widget distinguishes an invalid handoff from a valid result with no support. Keep PDF intake and saved decisions for later increments.
 
 ### Week 2 history and follow-ups
 

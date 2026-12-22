@@ -17,6 +17,40 @@ interface Props {
   onCancelledTransfer: () => void;
 }
 
+type Validation = NonNullable<NonNullable<ReturnType<typeof readEvidence>>['validation']>;
+
+function ValidationChecks({ validation }: { validation: Validation }) {
+  const { checks, revision } = validation;
+  if (!checks.length) return null;
+  const stopped = checks.some(check => !check.output_valid);
+  return (
+    <Box component="details" sx={{ mt: 0.75 }}>
+      <Typography component="summary" variant="body2" sx={{ cursor: 'pointer', display: 'list-item',
+        color: stopped ? 'warning.dark' : 'primary.dark', fontWeight: 600 }}>
+        Validation checks · {stopped ? 'Review stopped' : 'Passed'}
+      </Typography>
+      <Stack spacing={0.75} sx={{ mt: 0.75 }}>
+        <Typography variant="caption" color="text.secondary">
+          Review revision {revision} · Checks apply to the data exchanged at each step.
+        </Typography>
+        {checks.map(({ worker, count, input_valid, output_valid }) => (
+          <Box key={worker} sx={{ bgcolor: 'background.paper', px: 1, py: 0.75, borderRadius: 1 }}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              {worker === 'retrieve' ? 'Document retrieval' : 'Evidence assessment'}
+            </Typography>
+            <Typography variant="body2" color={output_valid ? 'success.dark' : 'warning.dark'}>
+              {!input_valid ? 'Input rejected · Step skipped' : !output_valid ? 'Input valid · Output rejected'
+                : worker === 'retrieve' ? `Input valid · ${count} passage${count === 1 ? '' : 's'} passed source checks`
+                : count ? `Input valid · ${count} passage${count === 1 ? '' : 's'} selected from the verified results`
+                : 'Input valid · No supporting passage selected'}
+            </Typography>
+          </Box>
+        ))}
+      </Stack>
+    </Box>
+  );
+}
+
 export default function EvidenceReview({ choices, ready, sessionId, onBusy, onCancelledTransfer }: Props) {
   const [source, setSource] = useState(choices[0]);
   const [question, setQuestion] = useState('');
@@ -162,6 +196,7 @@ export default function EvidenceReview({ choices, ready, sessionId, onBusy, onCa
                   ))}
                 </Stack>
               </Box>}
+              {result.validation && <ValidationChecks validation={result.validation} />}
             </Box>
             <Typography variant="body2">{result.reply.text}</Typography>
             {result.reply.financial && <FinancialSources evidence={result.reply.financial} />}

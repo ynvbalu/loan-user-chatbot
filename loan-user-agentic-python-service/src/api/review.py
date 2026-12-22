@@ -18,7 +18,7 @@ from src.core.turn_deadline import Deadline, deadline, remaining
 from src.rag.mistral_embeddings import MAX_INPUT_BYTES
 from src.review.fixtures import SCENARIOS
 from src.review.models import ReviewResult, ReviewStart
-from src.review.supervisor import Decision
+from src.review.supervisor import Decision, ValidationSummary
 
 router = APIRouter(prefix="/review", tags=["review"])
 
@@ -36,13 +36,15 @@ class EvidenceResponse(StructuredChatResponse):
     financial_source: FinancialSource
     steps: tuple[str, ...]
     supervisor: tuple[Decision, ...]
+    validation: ValidationSummary
     transfer_cancelled: bool
     replayed: bool
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class EvidenceReply(Reply):
-    supervisor: tuple[Decision, ...] = ()
+    supervisor: tuple[Decision, ...]
+    validation: ValidationSummary
     transfer_cancelled: bool = False
 
 
@@ -88,20 +90,25 @@ async def review_evidence(body: EvidenceStart, request: Request) -> EvidenceRepl
             receipt = chat.reserve_review(key, identity)
             pending, _, _ = chat.take_turn()
             try:
-                result, decisions = await asyncio.to_thread(graph.run, text, source)
+                result, case = await asyncio.to_thread(graph.run, text, source,
+                                                       session_id=body.session_id, request_id=key)
+                if case.session_id != body.session_id or case.request_id != key:
+                    raise ValueError("Mismatched review")
+                decisions = case.decisions
                 remaining()
             except TimeoutError:
                 raise
             except Exception as exc:
                 raise HTTPException(503, "Could not verify public evidence.") from exc
             details = None
-            if trace and decisions[-1].reason != "invalid_passages":
+            if trace and case.checks and all(check.output_valid for check in case.checks):
                 try:
                     details = trace.finish(result)
                 except ValueError:
                     pass  # Optional ranking diagnostics must not trigger a second paid lookup.
             receipt.result = EvidenceReply(fingerprint, result.message, result, retrieval=details,
-                                           supervisor=decisions, transfer_cancelled=pending is not None)
+                                           supervisor=decisions, validation=case.summary(),
+                                           transfer_cancelled=pending is not None)
             return receipt.result
     except TimeoutError as exc:
         raise HTTPException(504, "Review timed out. No automatic retry.") from exc
@@ -147,7 +154,7 @@ async def start_review(body: ReviewStart, request: Request, response: Response) 
             receipt = chat.reserve_review(key, body.scenario)
             pending, _, _ = chat.take_turn()
             try:
-                steps = await asyncio.to_thread(graph.run, body.scenario)
+                steps = await asyncio.to_thread(graph.run, body)
                 remaining()
                 receipt.result = ReviewResult(request_id=key, scenario=body.scenario,
                                               transfer_cancelled=pending is not None, steps=steps)

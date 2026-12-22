@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.1.4 · Supervisor transitions implemented locally · 21 December 2026**
+**W3.1.5 · Shared state and specialist validation implemented locally · 22 December 2026**
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -138,11 +138,19 @@ Use a deterministic supervisor in both review graphs. Allow only the next step j
 
 **Acceptance checks.** Keep the four sample paths. In public reviews skip assessment on an empty search, cite only verified selections and ask for clarification when support is missing. Show the actual path and reasons in the widget, including on receipt replay. Test invalid transitions, exhausted budgets, repeated state, timeout, reset and isolation from loan actions. Check both existing public collections with fresh Mistral calls. Shared specialist contracts and uploads remain separate steps.
 
+## W3.1.5 · Shared state and specialist validation
+
+Each run has its own [in-memory case](../loan-user-agentic-python-service/src/review/supervisor.py), bound to the session, request and first revision. The supervisor assigns one step at a time within the existing deadline and call limits. The graph passes each specialist only the inputs it needs and verifies the returned case, revision, step and attempt before accepting a result. Starting a new run creates fresh state. Replaying a completed receipt returns the original checks without resuming a case.
+
+The [public workflow](../loan-user-agentic-python-service/src/review/evidence.py) keeps an immutable copy of the verified shortlist. The assessor can select positions or abstain. A changed passage, invalid position or unexpected field stops the review without a citation. The [offline workflow](../loan-user-agentic-python-service/src/review/graph.py) checks the sample checklist and each policy attempt before allowing a draft. The widget shows the outcome under **Validation checks** for public reviews and on individual steps for offline examples.
+
+**Acceptance checks.** Exercise intake and policy in the offline graph and retrieval and assessment in the public graph. Check isolation between concurrent runs, invalid input before dispatch, malformed output, a valid abstention and replay without another charge. Show a compact validation record in the widget without identifiers or private data. Verify the current CFPB and archived VA paths with live Mistral. SQLite resume, PDF intake and new specialist capabilities are separate increments.
+
 ## Implementation sequence
 
 Deliver one independently testable change at a time. Proposed file locations are relative to the existing services. Use the outer Python `src/` tree. Preserve the [Week 2 baseline](WEEK2_FINANCIAL_EVALUATION_REPORT.md) throughout.
 
-**Start with the foundation.** W3.1.1 captures the plan. W3.1.2 exercises a bounded graph with scripted nodes. W3.1.3 adds explicit routing and W3.1.4 enforces allowed transitions. In W3.1.5 validate shared state and each specialist's input and output before connecting application PDFs or new specialists.
+**Foundation.** W3.1.1 captures the plan. W3.1.2 exercises a bounded graph with scripted nodes. W3.1.3 adds explicit routing and W3.1.4 enforces allowed transitions. W3.1.5 validates shared state and each specialist's inputs and outputs before application intake.
 
 | Work | Scope and likely touchpoints | Acceptance check |
 | --- | --- | --- |

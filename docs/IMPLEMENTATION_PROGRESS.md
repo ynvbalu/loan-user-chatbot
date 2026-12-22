@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-22 · W3.1.5 shared state and specialist validation
+
+Each review starts with isolated [working state](WEEK3_IMPLEMENTATION_PLAN.md#w315--shared-state-and-specialist-validation). Intake, policy, retrieval and assessment now validate inputs and outputs. The server holds the original evidence and rejects stale or inconsistent updates. In **Loan assistant → Review file**, expand **Validation checks** under a result to see the checks and counts. See the [walkthrough](../loan-user-agentic-python-service/README.md#explicit-file-review).
+
+**Live Mistral on macOS.** Three fresh Chrome reviews each made one search and one model assessment. Each retrieved five passages. Regulation X cited § 1024.40(a)(1) in 1.48 s. The archived VA manual supplied no evidence of current staffing in 1.06 s and cited § 2.05 on page 17 for default after reinstatement in 1.23 s. Each supported answer selected one passage. The separate read-only Mistral browser smoke test passed.
+
+**Regression checks.** All 624 Python tests passed in each of eight scripted configurations and again with locked dependencies. Each scripted provider passed 55 Chrome tests with reviews disabled and 57 enabled. Nine Spring tests, lint, TypeScript, production build, lockfile validation, wheel inspection and four offline financial previews passed. Reproduced 330 policy chunks and the saved 60-row evaluation CSV byte for byte.
+
+**Findings and limits.** The first contract rejected the index's citation title. Added the field and checked all 73 indexed passages before the demo. One Chrome suite failed during Vite startup while a build ran. Both enabled suites passed when rerun separately. Vite still warns about chunks over 500 kB. Windows checks and a new paid 60-run comparison were outside this run. PDF intake and saved case recovery remain planned.
+
 ## 2026-12-21 · PR #65 review
 
 **Findings and fixes.** Regression tests reproduced a crash on an empty sample update, acceptance of inconsistent supervisor history, assessment of mixed or stale passages and display of citations with contradictory usage. The [supervisor](../loan-user-agentic-python-service/src/review/supervisor.py) checks the starting reason and prior call budget. The [review graph](../loan-user-agentic-python-service/src/review/evidence.py) stops before sending an invalid shortlist to Mistral. The [widget](../loan-user-frontend/src/services/review.ts) checks the recorded calls and the pinned edition. All 73 passages in the current index passed validation.

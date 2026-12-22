@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## 2026-12-22 · What should a specialist remember?
+
+Giving every worker the whole case simplifies coordination but exposes unrelated data and allows accidental changes to the evidence. Chat history can also contain earlier questions from a different review. [D65](DECISION_LOG.md#d65--validate-each-specialist-handoff) keeps the case with the supervisor and sends each specialist a validated assignment. When human corrections arrive, which edits invalidate extracted fields, policy checks or the entire draft?
+
 ## 2026-12-21 · Who decides what runs next?
 
 Checking only the selected citation leaves the rest of the model input unchecked. Silently dropping bad candidates could change evidence labels or remove a required lead-in. [D64](DECISION_LOG.md#d64--let-the-supervisor-authorize-each-step) stops that review before assessment.

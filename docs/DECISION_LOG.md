@@ -1,6 +1,10 @@
 # Decision log
 
-Status as of 2026-12-21. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-22. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D65 · Validate each specialist handoff
+
+**Adopted · 2026-12-22.** Keep [working state](WEEK3_IMPLEMENTATION_PLAN.md#w315--shared-state-and-specialist-validation) private to one run. A specialist with access to a mutable case could change evidence or routing decisions. Give each specialist a frozen Pydantic input and validate its result against the assigned case, revision, step and attempt. Resolve selected positions against the original evidence on the server. Invalid data stops the review. A valid abstention asks for clarification. Only the compact checks accompany the result on replay. Saving a case for later work remains part of W3.5.
 
 ## D64 · Let the supervisor authorize each step
 
