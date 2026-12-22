@@ -2,6 +2,8 @@
 
 ## 2026-12-21 · W3.1.4 supervisor transitions
 
+[Review evidence (PDF)](W3.1.4_SUPERVISOR_EVIDENCE.pdf) includes the transition diagram, live frontend results, citation links and test matrix for commit `312ba6d`.
+
 Both review graphs now return to a [supervisor](../loan-user-agentic-python-service/src/review/supervisor.py) before each step. Empty searches skip model assessment, unsupported questions prompt clarification and an unverified selection stops for manual inspection. The [public panel](../loan-user-frontend/src/components/EvidenceReview.tsx) displays the actual route and **Supervisor decisions**, including on replay. Only a sample policy lookup can retry automatically. See the [widget guide](../loan-user-agentic-python-service/README.md#explicit-file-review).
 
 **Live Mistral on macOS.** Three new frontend reviews each recorded one search and one model call. The CFPB review cited § 1024.40(a)(1) in 1.29 s. The archived VA manual could not establish current staffing and the supervisor requested clarification in 0.98 s. A question about default after reinstatement cited § 2.05 on page 17 in 1.19 s. Both supported reviews selected one of five passages. The separate read-only Mistral browser smoke test also passed.
