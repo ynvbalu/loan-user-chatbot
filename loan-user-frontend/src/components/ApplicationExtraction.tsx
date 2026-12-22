@@ -154,9 +154,9 @@ export default function ApplicationExtraction({ endpoint, validationId, sessionI
           {result.attempted ? 'Could not verify the specialist response. Check the document manually.'
             : 'Could not read the application text. Check the PDF manually.'}
         </Alert> : <>
-          {issues > 0 && <ApplicationClarifications url={url + '/clarifications'} sessionId={sessionId}
+          <ApplicationClarifications url={url + '/clarifications'} sessionId={sessionId}
             validationId={validationId} extractionId={result.id} fields={result.fields}
-            busy={busy} onBusy={onBusy} onCancelledTransfer={onCancelledTransfer} />}
+            busy={busy} onBusy={onBusy} onCancelledTransfer={onCancelledTransfer} />
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
             Original PDF · {supported} supported {supported === 1 ? 'field' : 'fields'}
           </Typography>

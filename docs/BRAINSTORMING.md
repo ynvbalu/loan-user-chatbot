@@ -1,5 +1,13 @@
 # Brainstorming and open questions
 
+## PR #70 · What does a number alone prove?
+
+The same percentage can appear beside both fixed and variable terms. A second request in CAD can also lose its currency if extraction returns only the digits. Check the immediate page context and keep only qualifiers covered by the quote. Ask for evidence when the citation is too short.
+
+## W3.2.4 · When is intake ready for the next step?
+
+A typed rate can answer a question without establishing what the document says. Counting answered questions alone would hide this gap. Derive readiness from the current receipt and retain separate source labels for PDF values, cited choices and reviewer entries. The next specialist will check which documents a product requires.
+
 ## PR #69 · Can two accurate quotes produce an incorrect answer?
 
 Selecting CAD 49,000 on one page and USD on another would create an unsupported combination. Retain the unit attached to the verified amount, then check the pair before accepting a selection. Allow a reviewer to reopen either field. A bare dollar sign alone still leaves currency unresolved.

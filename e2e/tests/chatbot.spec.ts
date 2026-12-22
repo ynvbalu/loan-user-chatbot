@@ -813,11 +813,11 @@ if (reviewEnabled) {
     return page.getByRole('region', { name: 'Application document check' });
   }
 
-  // Tiny ASCII PDF with a different requested amount on each physical page.
-  function disputedFile(extraText = '') {
+  // Tiny ASCII PDF with an optional second requested amount.
+  function disputedFile(extraText = '', conflict = true) {
     const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>'];
     for (const rows of [['Facility: Equipment loan' + extraText, 'Costs USD 75,000 and we seek USD 48,000'],
-      ['Dossier JW-021', 'Financing sought USD 49,000']]) {
+      ['Dossier JW-021', conflict ? 'Financing sought USD 49,000' : 'End of application']]) {
       const stream = 'BT /F1 12 Tf 20 450 Td (' + rows.join(') Tj 0 -20 Td (') + ') Tj ET\n';
       objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /Resources << /Font << /F1 7 0 R >> >>' +
         ' /Contents ' + (objects.length + 2) + ' 0 R >>', `<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
@@ -880,18 +880,96 @@ if (reviewEnabled) {
   });
 
   if (process.env.E2E_PROVIDER !== 'openai') {
-    async function openQuestions(page: Page) {
+    async function extractApplication(page: Page, file = disputedFile()) {
       await openChat(page);
       const panel = await openApplication(page);
-      await panel.locator('input[type=file]').setInputFiles(disputedFile());
+      await panel.locator('input[type=file]').setInputFiles(file);
       await panel.getByRole('checkbox').check();
       await panel.getByRole('button', { name: 'Upload and validate' }).click();
       await panel.getByRole('checkbox', { name: /Send all page text/ }).check();
       await panel.getByRole('button', { name: 'Extract fields with Mistral' }).click();
+      return panel;
+    }
+
+    async function openQuestions(page: Page) {
+      const panel = await extractApplication(page);
       const questions = panel.getByRole('region', { name: 'Clarify application' });
       await expect(questions.getByText('5 open · 0 answered')).toBeVisible();
       return questions;
     }
+
+    const terms = ' 36 months at 6.5% Received 7 December 2026';
+    test('intake stays blocked when the extracted quote omits the rate type', async ({ page }) => {
+      // The test provider quotes only "36 months at 6.5%" and misses the next word.
+      const panel = await extractApplication(page, disputedFile(terms.replace('6.5%', '6.5% fixed'), false));
+      const check = panel.getByRole('region', { name: 'Intake check' });
+      await expect(check).toContainText('Clarification needed');
+      await expect(check).toContainText('7 of 8 fields cited');
+      await panel.getByRole('textbox', { name: 'Annual rate' }).fill('6.5% fixed');
+      await panel.getByRole('button', { name: 'Save answer' }).click();
+      await expect(check).toContainText('PDF evidence needed');
+      await check.locator('summary').press('Enter');
+      await expect(check.getByText('Reviewer entry · No citation · Check page 1')).toBeVisible();
+      await expect(check).not.toContainText('Ready for policy review');
+    });
+
+    test('intake checks a complete PDF without questions and rechecks without resubmitting it', async ({ page }) => {
+      const writes: string[] = [];
+      page.on('request', request => {
+        if (['POST', 'PUT'].includes(request.method())) writes.push(new URL(request.url()).pathname);
+      });
+      const panel = await extractApplication(page, disputedFile(terms, false));
+      const check = panel.getByRole('region', { name: 'Intake check' });
+      await expect(check).toContainText('Ready for policy review');
+      await expect(check).toContainText('8 of 8 fields cited');
+      await expect(panel.getByRole('region', { name: 'Clarify application' })).toHaveCount(0);
+      await check.locator('summary').press('Enter');
+      await expect(check.getByText(/File reference · JW-021/)).toBeVisible();
+      const read = page.waitForResponse(r => r.url().endsWith('/clarifications') && r.request().method() === 'GET');
+      await check.getByRole('button', { name: 'Recheck intake' }).press('Enter');
+      await read;
+      await expect(check).toContainText('Ready for policy review');
+      await panel.locator('input[type=file]').setInputFiles(disputedFile());
+      await expect(check).toHaveCount(0);
+      expect(writes).toEqual(['/api/v1/review/application', '/api/v1/review/application/extract']);
+    });
+
+    test('intake follows the exact cited choice and revokes readiness on reopen', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 720 });
+      const panel = await extractApplication(page, disputedFile(terms));
+      const check = panel.getByRole('region', { name: 'Intake check' });
+      await expect(check).toContainText('Clarification needed');
+      await panel.getByRole('radio', { name: /49,000.00 · Page 2/ }).press('Space');
+      await panel.getByRole('button', { name: 'Save answer' }).press('Enter');
+      await expect(check).toContainText('Ready for policy review');
+      await check.locator('summary').press('Enter');
+      await expect(check.getByText('Choice · Page 2')).toBeVisible();
+      await expect(check.getByText('Requested amount · 49,000.00')).toBeVisible();
+      expect(await check.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await panel.getByRole('button', { name: 'Edit Requested amount' }).click();
+      await panel.getByRole('button', { name: 'Reopen question' }).click();
+      await expect(check).toContainText('Clarification needed');
+      await expect(check).not.toContainText('Choice · Page 2');
+      await expect(check).not.toContainText('Ready for policy review');
+    });
+
+    test('intake rejects a false ready response and mismatched sources before recovery', async ({ page }) => {
+      let reads = 0;
+      await page.route(applicationUrl + '/extract/clarifications', async route => {
+        const response = await route.fetch();
+        const json = await response.json();
+        if (++reads === 1) json.intake.status = 'ready_for_policy';
+        else if (reads === 2) json.intake.cited[0] = 'amount';
+        await route.fulfill({ response, json });
+      });
+      const panel = await extractApplication(page);
+      for (let i = 0; i < 2; i++) {
+        await expect(panel.getByText('Ready for policy review')).toHaveCount(0);
+        await panel.getByRole('button', { name: 'Reload answers' }).click();
+      }
+      await expect(panel.getByText('Clarification needed')).toBeVisible();
+      expect(reads).toBe(3);
+    });
 
     test('clarification selects a cited conflict, validates entries and reopens a question on mobile', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 720 });
@@ -925,6 +1003,10 @@ if (reviewEnabled) {
       await panel.getByRole('textbox', { name: 'Loan term' }).fill('five years');
       await save.click();
       await expect(panel.getByText(/All questions answered/)).toBeVisible();
+      const intake = page.getByRole('region', { name: 'Intake check' });
+      await expect(intake).toContainText('PDF evidence needed');
+      await expect(intake).toContainText('Needs PDF evidence · Currency, Annual rate, Loan term, Application received');
+      await expect(intake).not.toContainText('Ready for policy review');
       await expect(panel.getByText('60 months')).toBeVisible();
       await panel.getByRole('button', { name: 'Edit Requested amount' }).click();
       await panel.getByRole('radio', { name: /48,000.00 · Page 1/ }).check();

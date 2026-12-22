@@ -1,5 +1,9 @@
 # Cohort roadmap
 
+**PR #70 review.** Check that shortening a monetary value or rate cannot erase a conflict or make a file ready with an incomplete citation. Keep the other fields available for review.
+
+**W3.2.4 · Complete intake validation.** [Check the current evidence](WEEK3_IMPLEMENTATION_PLAN.md#w324--complete-intake-validation) in the existing Application PDF panel. Show open fields, evidence gaps and readiness on first load, edits and recovery. Test a cited selection, a reviewer entry and a complete file with no questions. Policy checks are next.
+
 **PR #69 review.** Keep the currency of a cited amount consistent with the selected currency. Test both answer orders and make sure saving one answer cannot change another or restore a stale revision in the widget.
 
 **2026-12-22 · W3.2.3 implemented locally.** The chatbot asks about missing, uncertain and conflicting application fields. Edits retain original page evidence and recovery makes no model call. See the [acceptance checks](WEEK3_IMPLEMENTATION_PLAN.md#w323--clarification-of-missing-and-conflicting-information) and [live walkthrough](W3.2.3_DEMO.md).

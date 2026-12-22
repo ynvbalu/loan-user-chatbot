@@ -265,8 +265,8 @@ async def _clarifications(session: UUID, extraction: UUID, validation: UUID,
             source = receipt.result if receipt else None
             if (not chat or not receipt or not isinstance(source, ExtractionResult)
                     or source.request_id != extraction or source.validation_id != validation
-                    or not source.fields or source.decisions[-1].step != "needs_evidence"):
-                raise HTTPException(410, "No matching questions.", headers=NO_STORE)
+                    or not source.fields or source.decisions[-1].step not in ("needs_evidence", "show_fields")):
+                raise HTTPException(410, "No matching intake.", headers=NO_STORE)
             current = receipt.clarifications or ClarificationState()
             updated = current.apply(source, change) if change else current
             if updated is current:

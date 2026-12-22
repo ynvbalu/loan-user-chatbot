@@ -74,6 +74,20 @@ The [application API](src/api/application.py) exposes `GET` and `PUT` on `/api/v
 
 [Answer validation](src/review/clarification.py) rejects stale edits (409), unavailable receipts (410) and unsupported changes (422). Saving a change cancels a pending transfer. Repeating the latest identical update or reloading answers does not consume another turn. **Reload answers** uses GET after an interrupted save. No clarification sends a PDF or answer to Mistral, updates a loan or creates a persistent case. New Chat, receipt expiry, eviction or service restart removes access. Changing the PDF starts a separate review. Closing the panel loses the browser's current view.
 
+## Intake validation
+
+An amount or rate can lose meaning if the model copies only the number. The [citation check](src/review/application_fields.py) looks at the text immediately beside the value. For example, a quoted `CAD 49,000` retains its currency even when the model selects `49,000`. A quote that omits an adjacent currency or rate type, or that repeats the selected number ambiguously, requires verification. Typed entries do not repair a missing citation.
+
+After every successful application extraction, including one with no questions, the widget requests the current revision from the [clarification endpoint](#application-clarification). The [service](src/review/clarification.py) derives an `intake` object on GET and PUT. Its `cited` and `needs_evidence` lists and the existing `remaining` list partition the fields for that revision. The client checks the lists against the extracted fields and saved answers before showing a result.
+
+| Status | Meaning | Next action |
+| --- | --- | --- |
+| `needs_clarification` | One or more questions remain. Previously answered fields can also have gaps. | Check the original quotes. Select a supported value or leave the question open. |
+| `needs_evidence` | All questions have answers, but a typed entry lacks a citation or another page still needs checking. | Obtain a corrected PDF and start a new extraction with consent. |
+| `ready_for_policy` | Every displayed field has PDF evidence, including any explicit choices among competing values. | Verify the quotes before a separate policy review. |
+
+The seven core fields are product, amount, currency, annual rate, term, application receipt date and file reference. Additional fields count when extracted. **Review field sources** uses the current selection and retains the original evidence below. **Recheck intake** refreshes the same receipt when no answer is being edited. Neither action makes a model request. Reopening a question removes readiness. Product-specific requirements, deadline calculations and human approval remain separate. See the [demo](../docs/W3.2.4_DEMO.md).
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

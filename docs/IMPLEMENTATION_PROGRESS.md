@@ -1,5 +1,23 @@
 # Implementation progress
 
+## 2026-12-22 · W3.2.4 review of PR #70
+
+**Findings and fixes.** A numeric-only model value could pair CAD 49,000 with USD from another page or hide a difference between fixed and variable rates. Using the first match in a quote could also select the wrong occurrence of a repeated number. Five new Python tests and one Chrome scenario reproduced these problems. [D74](DECISION_LOG.md#d74--preserve-units-in-intake-evidence) keeps adjacent qualifiers only when the quote supports them. Incomplete or ambiguous citations now flag the affected page and prevent a ready result.
+
+**Live recheck.** Each of the [three fictional applications](W3.2.4_DEMO.md#follow-up-verification-for-pr-70) used one fresh Mistral call through the API. The disputed application still needed its file reference. The letter still needed evidence for the typed rate. The fully cited term sheet retained CAD 64,000 and 7.25% fixed. All rechecks and edits ran locally. The [original walkthrough PDF](W3.2.4_INTAKE_EVIDENCE.pdf) remains unchanged.
+
+**Verification on macOS.** All 55 focused application tests and nine focused Chrome scenarios passed. The 682 Python tests passed in each of eight configurations and again with locked dependencies. Chrome passed 257 scripted checks (75 and 66 with review enabled, 58 per provider disabled) plus the separate live Mistral smoke test. All nine Spring tests, frontend lint, TypeScript, production build, Poetry lock and wheel checks passed. Four financial previews passed, 330 policy chunks matched and all 60 saved financial rows verified offline. Vite still warns about bundle size. Windows and a fresh paid benchmark were outside this run.
+
+## 2026-12-22 · W3.2.4 complete intake validation
+
+The [live demo evidence (PDF)](W3.2.4_INTAKE_EVIDENCE.pdf) shows the missing rate, the selected amount and the fully cited term sheet.
+
+**What changed.** [D73](DECISION_LOG.md#d73--check-evidence-on-every-intake-revision) adds an [intake check](../loan-user-frontend/src/components/ApplicationIntake.tsx) to the Application PDF panel. It covers the seven core fields and any additional fields returned by the specialist. The service checks the current revision on a read or save. A cited choice can resolve a conflict. Typed answers and unresolved page checks still need evidence. The browser rejects inconsistent statuses and field lists, and shows which values came from which pages. Policy requirements, deadlines and durable cases remain open.
+
+**Live results.** The [narrated walkthrough](W3.2.4_DEMO.md) used three fictional files in Chrome. The letter remained at 8 of 9 fields cited after entry of an example rate. Selecting page 2 moved the disputed file from 10 to 11 of 12 cited. The model missed its reference. The term sheet had 9 of 9 and remained ready on recheck. The recorder lost the first letter response after Mistral returned successfully. The resumed recording used visible browser results. Four live extractions including that repeat succeeded. Edits and rechecks added zero provider calls. The demo used a separate local API port to preserve older sessions. The private replay and narration stay outside the repository.
+
+**Verification on macOS.** Four new API tests failed before implementation. All 50 focused application tests then passed. All 677 Python tests passed in each of eight configurations and again with locked dependencies. Chrome passed eight focused scenarios and 256 scripted checks (74 and 66 with review enabled, 58 per provider disabled), plus a separate live Mistral smoke test. Nine Spring tests, frontend lint, TypeScript, the production build, Poetry lock and wheel checks passed. Four financial previews passed, both strategies reproduced 330 policy chunks in total and all 60 saved evaluation rows verified offline. Vite still warns about bundle size. Windows and a new paid benchmark were outside this run.
+
 ## 2026-12-22 · W3.2.3 review of PR #69
 
 **Findings and fixes.** Two API tests and two browser scenarios initially failed. The service accepted CAD 49,000 paired with USD. The widget could also accept a save that replaced an earlier selection with a different page or reload older answers. [D72](DECISION_LOG.md#d72--validate-related-answers-together) keeps each cited amount's explicit currency with its evidence and checks either order of entry. The widget now validates the revision and unchanged answers before displaying a save. Recovery reads the same receipt again.

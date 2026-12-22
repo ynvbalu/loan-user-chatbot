@@ -7,7 +7,28 @@ export type Change = { key: string } & (
 export type Answers = {
   extraction_id: string; validation_id: string; revision: number;
   answers: Answer[]; remaining: string[]; transfer_cancelled: boolean; model_calls: number;
+  intake: {
+    status: 'needs_clarification' | 'needs_evidence' | 'ready_for_policy';
+    cited: string[]; needs_evidence: string[];
+  };
 };
+
+function matchesIntake(data: Answers, fields: ExtractedField[]) {
+  // Derive the expected partition independently from the PDF and the checked answers.
+  const cited: string[] = [];
+  const gaps: string[] = [];
+  for (const field of fields) {
+    if (data.remaining.includes(field.key)) continue;
+    const answer = data.answers.find(a => a.key === field.key);
+    if (answer?.page === null || field.invalid_pages.length) gaps.push(field.key);
+    else cited.push(field.key);
+  }
+  const status = data.remaining.length ? 'needs_clarification' : gaps.length ? 'needs_evidence' : 'ready_for_policy';
+  const matches = (keys: string[], expected: string[]) => Array.isArray(keys) &&
+    keys.length === expected.length && keys.every((k, i) => k === expected[i]);
+  return fields.length > 0 && data.intake?.status === status && matches(data.intake.cited, cited) &&
+    matches(data.intake.needs_evidence, gaps);
+}
 
 export function readAnswers(input: unknown, extraction: string, validation: string, fields: ExtractedField[]) {
   if (!input || typeof input !== 'object') return;
@@ -27,7 +48,7 @@ export function readAnswers(input: unknown, extraction: string, validation: stri
     open.delete(field.key);
   }
   for (const key of data.remaining) if (!open.delete(key)) return;
-  if (open.size) return;
+  if (open.size || !matchesIntake(data, fields)) return;
   return data;
 }
 
