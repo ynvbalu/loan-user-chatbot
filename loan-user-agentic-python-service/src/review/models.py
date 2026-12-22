@@ -5,11 +5,13 @@ from uuid import UUID
 from pydantic import BaseModel, field_validator
 
 from .fixtures import SCENARIOS
+from .supervisor import Check
 
 
 class Step(BaseModel, frozen=True):
     node: str
     detail: str
+    check: Check | None = None
 
 
 class ReviewStart(BaseModel, extra="forbid"):

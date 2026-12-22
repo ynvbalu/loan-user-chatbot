@@ -152,7 +152,7 @@ export default function FileReview({ choices, ready, sessionId, onBusy, onCancel
           {steps.length > 0 && <>
             <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Review steps · {samples[scenario].name}</Typography>
             <Box component="ol" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1 }}>
-              {steps.map(({ node, detail }, index) => {
+              {steps.map(({ node, detail, check }, index) => {
                 const last = index === steps.length - 1;
                 const tone = node === 'draft' ? 'success' : last ? 'warning' : 'primary';
                 return (
@@ -165,6 +165,10 @@ export default function FileReview({ choices, ready, sessionId, onBusy, onCancel
                     <Box>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>{index === 2 && node === 'policy' ? 'Policy retry' : titles[node]}</Typography>
                       <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{detail}</Typography>
+                      {check && <Typography variant="caption" color={check.output_valid ? 'success.dark' : 'warning.dark'}>
+                        {check.output_valid ? 'Input and output checked' :
+                          check.input_valid ? 'Output rejected' : 'Input rejected'}
+                      </Typography>}
                     </Box>
                   </Box>
                 );

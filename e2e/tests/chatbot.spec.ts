@@ -824,6 +824,7 @@ if (reviewEnabled) {
       expect(starts).toBe(index);
       await panel.getByRole('button', { name: 'Start review' }).press('Enter');
       await expect(panel.getByRole('listitem')).toHaveCount(count);
+      await expect(panel.getByText('Input and output checked')).toHaveCount(count - 1);
       await expect(panel.getByRole('listitem').last()).toContainText(outcome);
       expect(starts).toBe(index + 1);
     }
@@ -861,6 +862,8 @@ const financeReply = {
 
 const retrieveDecision = { step: 'retrieve', reason: 'source_selected' };
 const assessDecision = { step: 'assess', reason: 'passages_found' };
+const retrievalCheck = { worker: 'retrieve', input_valid: true, output_valid: true, count: 5 };
+const selectionCheck = { worker: 'assess', input_valid: true, output_valid: true, count: 1 };
 
 test('explicit public review isolates the draft, binds the evidence and retries the same request', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
@@ -876,6 +879,7 @@ test('explicit public review isolates the draft, binds the evidence and retries 
     if (starts.length === 1) return route.abort();
     return route.fulfill({ json: { ...financeReply, financial_source: 'regulation', request_id: body.request_id,
       replayed: true, transfer_cancelled: false, steps: ['retrieve', 'assess', 'cite'],
+      validation: { revision: 1, checks: [retrievalCheck, selectionCheck] },
       supervisor: [retrieveDecision, assessDecision, { step: 'cite', reason: 'verified' }],
       metadata: { model_calls: 0, tool_calls: 0, latency_ms: 5 } } });
   });
@@ -895,6 +899,9 @@ test('explicit public review isolates the draft, binds the evidence and retries 
   await expect(panel.getByText(/Replayed result · 0 Mistral model calls/)).toBeVisible();
   await panel.getByText('Supervisor decisions').press('Enter');
   await expect(panel.getByText(/passed the evidence and source checks/)).toBeVisible();
+  await panel.getByText('Validation checks · Passed').press('Enter');
+  await expect(panel.getByText(/5 passages passed source checks/)).toBeVisible();
+  await expect(panel.getByText(/1 passage selected from the verified results/)).toBeVisible();
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
   expect(starts).toHaveLength(2);
   expect(starts[1]).toEqual({ ...starts[0], replay_only: true });
@@ -942,6 +949,135 @@ test('supervisor explains skipped assessment, unsupported questions and manual s
     if (i === 0) await expect(panel.getByText('Retrieve → Insufficient evidence')).toBeVisible();
     expect(starts).toBe(i + 1);
   }
+});
+
+test('the review distinguishes valid abstention from rejected output', async ({ page }) => {
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
+  let starts = 0;
+  await page.route('**/api/v1/review/evidence', route => {
+    const rejected = ++starts === 2;
+    const last = rejected ? { step: 'manual_review', reason: 'unverified' } :
+      { step: 'insufficient', reason: 'unsupported' };
+    return route.fulfill({ json: {
+      ...financeReply, status: 'MESSAGE', data: null, financial_source: 'regulation',
+      request_id: route.request().postDataJSON().request_id, transfer_cancelled: false, replayed: false,
+      steps: ['retrieve', 'assess', last.step], supervisor: [retrieveDecision, assessDecision, last],
+      validation: { revision: 1, checks: [retrievalCheck,
+        { ...selectionCheck, output_valid: !rejected, count: rejected ? null : 0 }] },
+      metadata: { model_calls: 1, tool_calls: 1, latency_ms: 50 },
+    } });
+  });
+  await openChat(page);
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  await panel.getByRole('textbox').fill('Which records?');
+  await panel.getByRole('button', { name: 'Start live review' }).click();
+  await panel.getByText('Validation checks · Passed').click();
+  await expect(panel.getByText(/No supporting passage selected/)).toBeVisible();
+  await panel.getByRole('button', { name: 'Run again' }).click();
+  await panel.getByText('Validation checks · Review stopped').click();
+  await expect(panel.getByText(/Output rejected/)).toBeVisible();
+  await expect(panel.getByRole('blockquote')).toHaveCount(0);
+  expect(starts).toBe(2);
+});
+
+test('the review cannot cite when validation is stale or differs from the displayed evidence', async ({ page }) => {
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
+  const invalid = [
+    { revision: 2, checks: [retrievalCheck, selectionCheck] },
+    { revision: 1, checks: [selectionCheck, retrievalCheck] },
+    { revision: 1, checks: [retrievalCheck, { ...selectionCheck, count: 2 }] },
+    { revision: 1, checks: [{ ...retrievalCheck, count: 4 }, selectionCheck] },
+    { revision: 1, checks: [retrievalCheck, { ...selectionCheck, input_valid: false }] },
+  ];
+  let starts = 0;
+  await page.route('**/api/v1/review/evidence', route => route.fulfill({ json: {
+    ...financeReply, financial_source: 'regulation', request_id: route.request().postDataJSON().request_id,
+    transfer_cancelled: false, replayed: false, steps: ['retrieve', 'assess', 'cite'],
+    supervisor: [retrieveDecision, assessDecision, { step: 'cite', reason: 'verified' }],
+    validation: invalid[starts++], metadata: { model_calls: 1, tool_calls: 1, latency_ms: 80 },
+  } }));
+  await openChat(page);
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  for (const i of invalid.keys()) {
+    await panel.getByRole('textbox').fill('Which records? ' + i);
+    await panel.getByRole('button', { name: 'Start live review' }).click();
+    await expect(panel.getByRole('alert')).toContainText('No verified result');
+    await expect(panel.getByRole('blockquote')).toHaveCount(0);
+  }
+  expect(starts).toBe(invalid.length);
+});
+
+test('review handles a missing worker update before a search without prompting for a retry', async ({ page }) => {
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
+  await page.route('**/api/v1/review/evidence', route => route.fulfill({ json: {
+    ...financeReply, status: 'MESSAGE', data: null, financial_source: 'regulation',
+    request_id: route.request().postDataJSON().request_id, transfer_cancelled: false, replayed: false,
+    steps: ['retrieve', 'manual_review'],
+    supervisor: [retrieveDecision, { step: 'manual_review', reason: 'no_progress' }],
+    validation: { revision: 1, checks: [{ ...retrievalCheck, output_valid: false, count: null }] },
+    metadata: { model_calls: 0, tool_calls: 0, latency_ms: 5 },
+  } }));
+  await openChat(page);
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  await panel.getByRole('textbox').fill('Which records?');
+  await panel.getByRole('button', { name: 'Start live review' }).click();
+  await expect(panel.getByText('Validation checks · Review stopped')).toBeVisible({ timeout: 3000 });
+  await expect(panel.getByRole('button', { name: 'Retry review' })).toHaveCount(0);
+});
+
+test('review hides diagnostics after failed validation or inconsistent abstention', async ({ page }) => {
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
+  const passage = { ...ranking.passages[0], previous_rank: null, document_id: 'CFPB-1024.40',
+    version: '2023-04-19', section: 'b-2', page: null, cited: false };
+  const retrieval = { ...ranking, scope: 'regulation', strategy: 'semantic', as_of: passage.version,
+    candidates: 1, passages: [passage] };
+  let i = 0;
+  await page.route('**/api/v1/review/evidence', route => {
+    const rejected = i === 0;
+    const last = rejected ? { step: 'manual_review', reason: 'unverified' }
+      : { step: 'insufficient', reason: 'unsupported' };
+    const count = i++ === 1 ? 2 : 1;
+    return route.fulfill({ json: {
+      ...financeReply, status: 'MESSAGE', data: null, financial_source: 'regulation', retrieval,
+      request_id: route.request().postDataJSON().request_id, transfer_cancelled: false, replayed: false,
+      steps: ['retrieve', 'assess', last.step], supervisor: [retrieveDecision, assessDecision, last],
+      validation: { revision: 1, checks: [{ ...retrievalCheck, count },
+        { ...selectionCheck, output_valid: !rejected, count: rejected ? null : 0 }] },
+      metadata: { model_calls: 1, tool_calls: 1, latency_ms: 5 },
+    } });
+  });
+  await openChat(page);
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  for (const index of [0, 1, 2]) {
+    await panel.getByRole('textbox').fill('Which records? ' + index);
+    await panel.getByRole('button', { name: 'Start live review' }).click();
+    await expect(panel.getByText(/Validation checks/)).toBeVisible();
+    await expect(panel.getByText('View retrieval details')).toHaveCount(index === 2 ? 1 : 0, { timeout: 1800 });
+  }
+});
+
+test('review rejects repeated citations even when their count matches the summary', async ({ page }) => {
+  await page.route('**/api/v1/review/sources', route => route.fulfill({ json: financialScopes }));
+  const citation = financeReply.data.citations[0];
+  await page.route('**/api/v1/review/evidence', route => route.fulfill({ json: {
+    ...financeReply, financial_source: 'regulation', request_id: route.request().postDataJSON().request_id,
+    data: { ...financeReply.data, citations: [citation, citation] },
+    replayed: false, transfer_cancelled: false, steps: ['retrieve', 'assess', 'cite'],
+    supervisor: [retrieveDecision, assessDecision, { step: 'cite', reason: 'verified' }],
+    validation: { revision: 1, checks: [retrievalCheck, { ...selectionCheck, count: 2 }] },
+    metadata: { model_calls: 1, tool_calls: 1, latency_ms: 15 },
+  } }));
+  await openChat(page);
+  await reviewButton(page).click();
+  const panel = page.getByRole('region', { name: 'Public document review' });
+  await panel.getByRole('textbox').fill('Which records?');
+  await panel.getByRole('button', { name: 'Start live review' }).click();
+  await expect(panel.getByRole('alert')).toContainText('No verified result', { timeout: 3000 });
+  await expect(panel.getByRole('blockquote')).toHaveCount(0);
 });
 
 test('the widget suppresses citations when supervisor decisions disagree with the path', async ({ page }) => {

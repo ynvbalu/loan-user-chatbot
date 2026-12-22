@@ -84,6 +84,12 @@ class FinancialChatTests(unittest.TestCase):
         session.pending = memory.Transfer("alex", "linda")
         result = api.post(REVIEW, json=body).json()
         self.assertEqual(result["steps"], ["retrieve", "assess", "cite"])
+        self.assertEqual(result["validation"], {"revision": 1, "checks": [
+            {"worker": "retrieve", "input_valid": True, "output_valid": True, "count": 1},
+            {"worker": "assess", "input_valid": True, "output_valid": True, "count": 1},
+        ]})
+        self.assertNotIn(str(self.session), str(result))
+        self.assertNotIn("case_id", str(result))
         self.assertEqual(result["supervisor"], [
             {"step": "retrieve", "reason": "source_selected"},
             {"step": "assess", "reason": "passages_found"},
@@ -100,6 +106,7 @@ class FinancialChatTests(unittest.TestCase):
         replay = api.post(REVIEW, json=body).json()
         self.assertTrue(replay["replayed"])
         self.assertEqual(replay["supervisor"], result["supervisor"])
+        self.assertEqual(replay["validation"], result["validation"])
         self.assertEqual(replay["metadata"]["tool_calls"], 0)
         for change in (dict(text="Something else"), dict(financial_source="historical_manual")):
             self.assertEqual(api.post(REVIEW, json={**body, **change}).status_code, 409)
@@ -109,10 +116,12 @@ class FinancialChatTests(unittest.TestCase):
         self.model.invoke.assert_called_once()
 
     def test_empty_scope_skips_the_model_and_replays_the_short_path(self):
-        self.search.return_value = {"candidates": []}
+        self.search.return_value = {"candidates": [], "status": "empty_scope", "eligible": 0}
         api, body = self.review_client(), self.question()
         result = api.post(REVIEW, json=body).json()
         self.assertEqual(result["steps"], ["retrieve", "insufficient"])
+        self.assertEqual(result["validation"]["checks"], [
+            {"worker": "retrieve", "input_valid": True, "output_valid": True, "count": 0}])
         self.assertEqual(result["supervisor"][-1]["reason"], "no_passages")
         self.assertEqual(result["metadata"]["model_calls"], 0)
         self.assertIsNone(result["data"])
@@ -140,6 +149,8 @@ class FinancialChatTests(unittest.TestCase):
         result = api.post(REVIEW, json=self.question()).json()
         self.assertEqual(result["steps"], ["retrieve", "manual_review"])
         self.assertEqual(result["supervisor"][-1]["reason"], "no_progress")
+        self.assertEqual(result["metadata"]["tool_calls"], 0)
+        self.assertFalse(result["validation"]["checks"][0]["output_valid"])
         self.model.invoke.assert_not_called()
 
     @patch.object(settings, "RAG_RETRIEVAL_DETAILS_ENABLED", True)
@@ -193,6 +204,79 @@ class FinancialChatTests(unittest.TestCase):
         self.assertEqual(result["supervisor"][-1]["reason"], "unverified")
         self.assertIsNone(result["data"])
 
+    def test_changed_passage_text_cannot_be_cited_or_leak_on_replay(self):
+        def alter_text(question, hits, *_):
+            hits[0]["text"] = "Changed after retrieval"
+            return "supported", [0]
+
+        api, body = self.review_client(), self.question()
+        with patch("src.core.financial_chat.assess", side_effect=alter_text) as assess:
+            for retry in (False, True):
+                result = api.post(REVIEW, json=dict(body, replay_only=retry)).json()
+                self.assertEqual(result["steps"][-1], "manual_review")
+                self.assertFalse(result["validation"]["checks"][-1]["output_valid"])
+                self.assertNotIn("Changed after retrieval", str(result))
+                self.assertIsNone(result["data"])
+                self.assertIsNone(result.get("retrieval"))
+            assess.assert_called_once()
+        self.assertEqual(self.search.return_value["candidates"][0]["text"], "Records:")
+
+    def test_invalid_report_fields_duplicates_and_mismatched_filters_stop_before_model(self):
+        api = self.review_client()
+        for change in (dict(extra="private value"), dict(prompt_tokens=True), dict(candidates=[hit(), hit()]),
+                       dict(issuer="VA"), dict(authority="official_interpretation"), dict(edition="1999-01-01"),
+                       dict(candidates=[dict(hit(), rank=3)]), dict(candidates=[dict(hit(), override="private value")])):
+            self.search.return_value = {"candidates": [hit()], **change}
+            result = api.post(REVIEW, json=self.question()).json()
+            self.assertEqual(result["steps"], ["retrieve", "manual_review"])
+            self.assertFalse(result["validation"]["checks"][0]["output_valid"])
+            self.assertNotIn("private value", str(result))
+        self.model.invoke.assert_not_called()
+
+    def test_inconsistent_retrieval_metadata_stops_before_assessment(self):
+        api = self.review_client()
+        for change in (dict(collection="different"), dict(eligible=0), dict(eligible=True),
+                       dict(candidates=[], status="empty_scope", eligible=1),
+                       dict(candidates=[], edition="1999-01-01"), dict(candidates=[], source_id="VA-26-3")):
+            with self.subTest(fields=tuple(change)):
+                self.search.return_value = {"candidates": [hit()], **change}
+                result = api.post(REVIEW, json=self.question()).json()
+                self.assertEqual(result["steps"], ["retrieve", "manual_review"])
+                self.assertFalse(result["validation"]["checks"][0]["output_valid"])
+                self.assertIsNone(result.get("retrieval"))
+        self.model.invoke.assert_not_called()
+
+    def test_repeated_passage_with_different_ids_cannot_reach_assessment(self):
+        api = self.review_client()
+        first, second = hit(), hit()
+        first["citation"]["chunk_id"] = "a" * 64
+        second["citation"]["chunk_id"] = "b" * 64
+        self.search.return_value = {"candidates": [first, second]}
+        result = api.post(REVIEW, json=self.question()).json()
+        self.assertEqual(result["steps"], ["retrieve", "manual_review"])
+        self.assertFalse(result["validation"]["checks"][0]["output_valid"])
+        self.model.invoke.assert_not_called()
+
+    def test_distinct_extracts_at_the_same_location_remain_eligible(self):
+        api = self.review_client()
+        self.search.return_value = {
+            "collection": financial_search.FINANCIAL.name, "issuer": "CFPB", "authority": "regulation",
+            "source_id": "CFPB-1024.40", "edition": "2023-04-19", "status": "candidates", "eligible": 2,
+            "candidates": [hit(quote="First extract."), hit(quote="Second extract.")],
+        }
+        with patch("src.core.financial_chat.assess", return_value=("supported", [0, 1])):
+            result = api.post(REVIEW, json=self.question()).json()
+        self.assertEqual(result["steps"], ["retrieve", "assess", "cite"])
+        self.assertEqual([c["quote"] for c in result["data"]["citations"]], ["First extract.", "Second extract."])
+
+    def test_case_state_and_specialist_outputs_are_never_client_overrides(self):
+        api = self.review_client()
+        for key in ("case_id", "revision", "checks", "decisions", "observation", "chosen", "validation"):
+            result = api.post(REVIEW, json={**self.question(), key: "private value"})
+            self.assertEqual(result.status_code, 422)
+            self.assertNotIn("private value", result.text)
+        self.search.assert_not_called()
+
     def test_lost_reply_recovery_cannot_restart_paid_work_after_reset_or_eviction(self):
         api, body = self.review_client(), self.question()
         recovery = dict(body, replay_only=True)
@@ -221,6 +305,8 @@ class FinancialChatTests(unittest.TestCase):
         result = api.post(REVIEW, json=body).json()
         self.assertEqual(result["steps"], ["retrieve", "assess", "insufficient"])
         self.assertEqual(result["supervisor"][-1]["reason"], "unsupported")
+        self.assertEqual(result["validation"]["checks"][-1],
+                         {"worker": "assess", "input_valid": True, "output_valid": True, "count": 0})
         self.assertEqual(result["status"], "MESSAGE")
         self.assertIsNone(result["data"])
         self.search.assert_called_once_with("Which records?", issuer="VA", authority="historical_manual", live=True)

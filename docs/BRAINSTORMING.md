@@ -1,5 +1,11 @@
 # Brainstorming and open questions
 
+## 2026-12-22 · What should a specialist remember?
+
+Two extracts can share a page and section. Deduplicating by location alone would suppress one of them. Checking only the chunk ID would let two copies of the same extract count as separate evidence. Check both the ID and the combination of location and text.
+
+Giving every worker the whole case simplifies coordination but exposes unrelated data and allows accidental changes to the evidence. Chat history can also contain earlier questions from a different review. [D65](DECISION_LOG.md#d65--validate-each-specialist-handoff) keeps the case with the supervisor and sends each specialist a validated assignment. When human corrections arrive, which edits invalidate extracted fields, policy checks or the entire draft?
+
 ## 2026-12-21 · Who decides what runs next?
 
 Checking only the selected citation leaves the rest of the model input unchecked. Silently dropping bad candidates could change evidence labels or remove a required lead-in. [D64](DECISION_LOG.md#d64--let-the-supervisor-authorize-each-step) stops that review before assessment.

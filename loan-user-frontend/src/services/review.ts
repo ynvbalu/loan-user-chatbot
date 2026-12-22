@@ -9,9 +9,21 @@ export const samples = {
 };
 
 export type Sample = keyof typeof samples;
+type Check = { worker: string; input_valid: boolean; output_valid: boolean; count: number | null };
+
+function isCheck(value: unknown, worker: string): value is Check {
+  if (!value || typeof value !== 'object') return false;
+  const check = value as Record<string, unknown>;
+  return check.worker === worker && typeof check.input_valid === 'boolean' &&
+    typeof check.output_valid === 'boolean' && (!check.output_valid || check.input_valid) &&
+    (check.count === null || (check.output_valid && typeof check.count === 'number' &&
+      Number.isInteger(check.count) && check.count >= 0 && check.count <= 5));
+}
+
 export type ReviewStep = {
   node: 'intake' | 'policy' | 'needs_evidence' | 'draft' | 'manual_review';
   detail: string;
+  check?: Check | null;
 };
 
 export function readSamples(value: unknown): Sample[] {
@@ -36,6 +48,19 @@ export function readReview(value: unknown, scenario: Sample, id: string) {
     retry: 'intake/policy/policy/draft', outage: 'intake/policy/policy/manual_review',
   };
   if (path !== expected[scenario] && !/^intake(\/policy){0,2}\/manual_review$/.test(path)) return;
+  if (steps.some(step => step.check !== undefined)) {
+    for (const [index, step] of steps.entries()) {
+      if (index === steps.length - 1) {
+        if (step.check != null) return;
+      } else {
+        if (!isCheck(step.check, step.node)) return;
+        if (!step.check.output_valid && steps[index + 1].node !== 'manual_review') return;
+        if (step.node === 'intake' && step.check.output_valid &&
+            step.check.count !== (scenario === 'missing' ? 3 : 4)) return;
+        if (step.node === 'policy' && step.check.count !== null) return;
+      }
+    }
+  }
   return { steps: steps as ReviewStep[], transferCancelled: result.transfer_cancelled };
 }
 
@@ -85,7 +110,29 @@ function readPath(steps: unknown, supervisor: unknown) {
     if (decision?.step !== step || !allowed[step].includes(reason)) return;
     reasons.push(explanations[reason as keyof typeof explanations]);
   }
-  return { labels, end, reasons };
+  return { labels, end, reasons, reason: supervisor[supervisor.length - 1].reason as string };
+}
+
+function readValidation(value: unknown, path: NonNullable<ReturnType<typeof readPath>>,
+                        financial: ReturnType<typeof chatReply>['financial']) {
+  if (!value || typeof value !== 'object' || !path.reasons) return;
+  const { revision, checks } = value as Record<string, unknown>;
+  if (revision !== 1 || !Array.isArray(checks) || checks.length !== path.labels.length - 1) return;
+  const rows: Check[] = [];
+  for (const [index, check] of checks.entries()) {
+    if (!isCheck(check, index === 0 ? 'retrieve' : 'assess')) return;
+    const failed = index === checks.length - 1 &&
+      ['invalid_passages', 'unverified', 'no_progress'].includes(path.reason);
+    if (failed === check.output_valid || (check.output_valid && check.count === null)) return;
+    rows.push(check);
+  }
+  const retrieved = rows[0]?.count;
+  const selected = rows[1]?.count;
+  if (financial && (retrieved !== financial.retrieved || selected !== financial.citations.length)) return;
+  if (rows.length === 2 && (!retrieved || (selected != null && selected > retrieved))) return;
+  if (path.reason === 'no_passages' && retrieved !== 0) return;
+  if (path.reason === 'unsupported' && selected !== 0) return;
+  return { revision, checks: rows };
 }
 
 export function readEvidence(value: unknown, source: FinancialSource, id: string) {
@@ -103,21 +150,39 @@ export function readEvidence(value: unknown, source: FinancialSource, id: string
       ((body.replayed || path.labels.length < 3) && calls !== 0) ||
       typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return;
   if (path.reasons) {
-    const expectedSearches = body.replayed || path.labels.length === 1 ? 0 : 1;
     // An assessment can stop before the model call on a context limit.
-    if (tools !== expectedSearches ||
-        (!body.replayed && path.labels.length === 3 && path.end !== 'manual_review' && calls !== 1)) return;
+    if (!body.replayed && path.labels.length === 3 && path.end !== 'manual_review' && calls !== 1) return;
   }
   const reply = chatReply(body, source);
+  const edition = source === 'historical_manual' ? '2017-06-09' : '2023-04-19';
   if (body.status === 'SUCCESS') {
-    const edition = source === 'historical_manual' ? '2017-06-09' : '2023-04-19';
-    if (path.end !== 'cite' || !reply.financial ||
-        reply.financial.citations.some(citation => citation.edition !== edition)) return;
+    if (path.end !== 'cite' || !reply.financial) return;
+    const seen = new Set<string>();
+    for (const citation of reply.financial.citations) {
+      const key = JSON.stringify([citation.document_id, citation.anchor, citation.page, citation.quote]);
+      if (citation.edition !== edition || seen.has(key)) return;
+      seen.add(key);
+    }
   } else {
     if (body.status !== 'MESSAGE' || path.end === 'cite' || body.data != null) return;
     reply.text = path.end === 'manual_review'
       ? 'Check the selected source manually. No case was submitted.'
       : 'Which section or event should I check? Narrow the question or choose another source.';
   }
-  return { reply, path, calls, ms, replayed: body.replayed, cancelled: body.transfer_cancelled };
+  const validation = readValidation(body.validation, path, reply.financial);
+  if (body.validation !== undefined && !validation) return;
+  if (path.reasons) {
+    const skipped = validation?.checks[0]?.input_valid === false;
+    // An empty worker update can stop retrieval before the search tool is reached.
+    const stoppedBeforeSearch = path.reason === 'no_progress' && path.labels.length === 2 &&
+      validation?.checks[0]?.output_valid === false && tools === 0;
+    if (tools !== (body.replayed || path.labels.length === 1 || skipped || stoppedBeforeSearch ? 0 : 1)) return;
+    if (validation?.checks[1]?.input_valid === false && calls !== 0) return;
+  }
+  // Optional diagnostics must never display a rejected or unrelated shortlist.
+  if (reply.retrieval && (path.end === 'manual_review' || reply.retrieval.as_of !== edition ||
+      path.labels.length < 3 || (validation && validation.checks[0].count !== reply.retrieval.passages.length))) {
+    delete reply.retrieval;
+  }
+  return { reply, path, validation, calls, ms, replayed: body.replayed, cancelled: body.transfer_cancelled };
 }

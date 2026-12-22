@@ -126,6 +126,7 @@ async def review_public_document(body: EvidenceStart, request: Request, response
     return EvidenceResponse(**reply.structured.model_dump(), metadata=usage, retrieval=reply.retrieval,
                             request_id=body.request_id, financial_source=body.financial_source,
                             steps=tuple(d.step for d in reply.supervisor), supervisor=reply.supervisor,
+                            validation=reply.validation,
                             transfer_cancelled=reply.transfer_cancelled, replayed=reply.replayed)
 
 

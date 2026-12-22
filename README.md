@@ -14,6 +14,8 @@ Week 3 adds [Review file](loan-user-agentic-python-service/README.md#explicit-fi
 
 Expand **Supervisor decisions** under the result to see why the workflow selected each step. The [supervisor](docs/WEEK3_IMPLEMENTATION_PLAN.md#w314--supervisor-transitions) skips model assessment if the search is empty. It can request clarification or stop for manual review without taking any loan action.
 
+Open **Validation checks** to see how many passages passed the source checks and how many supported the question. A review can pass every check and still report **Insufficient evidence**. Each new review starts with [its own working memory](docs/WEEK3_IMPLEMENTATION_PLAN.md#w315--shared-state-and-specialist-validation).
+
 | Question | Where to look |
 | --- | --- |
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |
