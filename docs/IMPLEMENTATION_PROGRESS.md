@@ -1,8 +1,16 @@
 # Implementation progress
 
+## 2026-12-22 · PR #67 review
+
+**Findings.** The widget offered a local upload even for a remote chat API. A lost response let the user repeat the entire upload with a new ID, potentially cancelling a newer pending transfer. Cancelling a request released the upload slot while its parser was still running. New regression tests failed before the changes. [D67](DECISION_LOG.md#d67--recover-a-completed-pdf-check-without-resubmitting-the-file) records the recovery decision.
+
+**Fixes and demonstration.** At `39c68ea`, the picker requires a loopback API, refuses redirects and enforces the training caps. A cancelled worker keeps its slot until it exits. In an isolated Chrome run the scan failed on page 2. The text copy passed, but we deliberately dropped its response. **Recover result** used a single read-only GET with no upload body. Recovery preserved the newer proposal in the API test. Missing or expired receipts require a new confirmation. See [screenshots on pages 1 and 2 and test results on page 3](W3.2.1_UPLOAD_EVIDENCE.pdf).
+
+**Verification on macOS.** All 640 Python tests passed in each of eight configurations and the locked environment. Each simulated provider passed 65 Chrome tests with review enabled and 58 disabled, for 246 executions. Both enabled suites ran again after the cancellation fix. A separate read-only live Mistral browser smoke test passed. No application data went to Mistral. Nine Spring tests, lint, TypeScript, production build and the Poetry lock check passed. All 63 Python sources in the wheel matched the checkout. Four offline previews passed, 330 policy chunks matched and all 60 saved financial rows reproduced. Vite warned about chunks over 500 kB. Windows and a fresh paid 60-run comparison were outside this review.
+
 ## 2026-12-22 · W3.2.1 application document upload and validation
 
-The [validation report](W3.2.1_UPLOAD_EVIDENCE.pdf) shows the two Chrome results side by side on page 1 and summarizes checks and limitations for `47d8431` on page 2.
+The [original validation report](https://github.com/ynvbalu/loan-user-chatbot/blob/f79e1b353089ea78edc9c9d498df6d8ada100389/docs/W3.2.1_UPLOAD_EVIDENCE.pdf) shows the two Chrome results side by side on page 1 and summarizes checks and limitations for `47d8431` on page 2.
 
 **Goal.** Catch unreadable application pages before a specialist tries to extract fields. The [application guide](../loan-user-agentic-python-service/README.md#application-pdf-check) covers the new **Review file → Application PDF** panel, training data confirmation, limits, replacement and reset. The server discards the PDF and page text after checking them. It keeps a digest and a short result in the session for retries.
 
