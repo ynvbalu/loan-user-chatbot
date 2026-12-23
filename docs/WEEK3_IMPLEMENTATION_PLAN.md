@@ -182,6 +182,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.3.2 · Applicable policy retrieval by product and date
 
+**Review checks for PR #72.** Withhold unconfirmed application dates even if a model shortens the quote. Reject changes to the selected pages, receipt dates or edition metadata before saving or displaying a result. Recover a valid result without repeating the model request.
+
 Select the unique reviewed DOC-012 edition covering the cited application date and the exact product row. Use only the required items in that row and the common requirements to establish the last reported receipt. For a complete file, select SLA-009 on that date as specified by [section 5](../loan-user-agentic-python-service/knowledge_base/policies/processing-targets-v2.0.pdf). An edition starts on its effective date and ends just before its replacement date. Never substitute an adjacent edition. A receipt is a training proxy for a usable item.
 
 **Acceptance checks**

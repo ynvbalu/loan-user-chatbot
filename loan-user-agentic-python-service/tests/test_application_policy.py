@@ -202,14 +202,33 @@ class PolicyTests(ApplicationFixture):
         self.assertEqual(body["issue"], "uncertain_receipt")
         self.assertIsNone(body["checklist"])
 
+    def test_plausible_changed_application_date_cannot_be_saved(self):
+        self.assert_rejected_report(lambda r: dict(application_date="2026-12-06"))
+
+    def test_matching_but_uncited_completion_date_cannot_be_saved(self):
+        def changed(report):
+            altered = report.items[-1].model_copy(update={"received": "2026-12-10"})
+            return dict(items=(*report.items[:-1], altered), complete_date=altered.received)
+        self.assert_rejected_report(changed)
+
+    def test_application_citation_cannot_move_to_different_page(self):
+        self.assert_rejected_report(lambda r: dict(application_page=2))
+
+    def test_plausible_but_altered_edition_cannot_be_saved(self):
+        self.assert_rejected_report(lambda r: dict(timing_edition=r.timing_edition.model_copy(
+            update={"effective_from": "2026-12-03"})))
+
     def test_unsupported_policy_result_cannot_be_saved_even_if_model_was_correct(self):
+        self.assert_rejected_report(lambda r: dict(business_days=5))
+
+    def assert_rejected_report(self, change):
         self.prepare()
         graph = self.api.app.state.policy_graph
         run = graph.run
 
         def inconsistent(*args):
             result = run(*args)
-            altered = result.checklist.model_copy(update={"business_days": 5})
+            altered = result.checklist.model_copy(update=change(result.checklist))
             return result.model_copy(update={"checklist": altered})
 
         with patch.object(graph, "run", side_effect=inconsistent):

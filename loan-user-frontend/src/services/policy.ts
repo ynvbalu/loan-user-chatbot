@@ -16,6 +16,11 @@ export type Edition = {
   document_id: string; version: string; status: 'active' | 'archived';
   effective_from: string; effective_until: string | null; review_due: string | null;
 };
+declare const __POLICY_LIBRARY__: {
+  as_of: string;
+  editions: (Edition & { sections: Record<string, string>; section_pages: Record<string, number> })[];
+};
+const library = __POLICY_LIBRARY__;
 export type Checklist = {
   application_date: string; application_page: number; checklist_edition: Edition;
   complete_date: string | null; timing_edition: Edition | null;
@@ -36,16 +41,18 @@ function isDay(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-function covers(edition: Edition | null, id: string, day: string, cutoff: string) {
-  if (!edition || edition.document_id !== id || typeof edition.version !== 'string' ||
-      !/^\d+\.\d+$/.test(edition.version) || !isDay(day) || day > cutoff ||
-      !isDay(edition.effective_from) || edition.effective_from > day) return false;
-  const end = edition.effective_until;
-  if (end !== null && (!isDay(end) || day >= end)) return false;
-  const archived = end !== null && end <= cutoff;
-  if (edition.status !== (archived ? 'archived' : 'active')) return false;
-  return edition.review_due === null ? archived :
-    isDay(edition.review_due) && edition.review_due > (archived ? day : cutoff);
+function verifiedEdition(edition: Edition | null, id: string, day: string) {
+  if (!edition || edition.document_id !== id || !isDay(day) || day > library.as_of) return;
+  const matches = library.editions.filter(ref => ref.document_id === id &&
+    ref.effective_from <= day && (!ref.effective_until || day < ref.effective_until));
+  if (matches.length !== 1) return;
+  const ref = matches[0];
+  const archived = ref.effective_until !== null && ref.effective_until <= library.as_of;
+  if (ref.status !== (archived ? 'archived' : 'active') ||
+      (ref.review_due === null ? !archived : ref.review_due <= (archived ? day : library.as_of))) return;
+  if (edition.version === ref.version && edition.status === ref.status &&
+      edition.effective_from === ref.effective_from && edition.effective_until === ref.effective_until &&
+      edition.review_due === ref.review_due) return ref;
 }
 
 function productRow(quote: string, header: string, product: string) {
@@ -97,9 +104,8 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
   if (!report || data.issue !== null || check.input_valid !== true || (!data.replayed && !data.model_calls) ||
       !product || typeof report.product !== 'string' || report.product.toLowerCase() !== product.value.toLowerCase() ||
       report.product_page !== product.page || typeof report.owner !== 'string' || !/^[A-Za-z]+ desk$/.test(report.owner) ||
-      !isDay(report.as_of) || !application || report.application_date !== application.value ||
+      report.as_of !== library.as_of || !application || report.application_date !== application.value ||
       report.application_page !== application.page ||
-      !covers(report.checklist_edition, 'DOC-012', application.value, report.as_of) ||
       !Array.isArray(report.items) || report.items.length < 3 ||
       report.items.length > documents.length || new Set(report.items.map(i => i?.name)).size !== report.items.length) return;
   for (const item of report.items) {
@@ -108,11 +114,13 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
     if (item.page !== (proof?.page ?? null) || item.received !== (proof?.value ?? null) ||
         (item.received !== null && (!isDay(item.received) || item.received > report.as_of))) return;
   }
+  const checklist = verifiedEdition(report.checklist_edition, 'DOC-012', application.value);
+  if (!checklist) return;
   const complete = report.items.every(item => item.received);
+  const timing = report.complete_date ? verifiedEdition(report.timing_edition, 'SLA-009', report.complete_date) : undefined;
   if (complete) {
     const last = report.items.map(item => item.received ?? '').sort().pop();
-    if (!last || last < application.value || last !== report.complete_date ||
-        !covers(report.timing_edition, 'SLA-009', last, report.as_of)) return;
+    if (!last || last < application.value || last !== report.complete_date || !timing) return;
   } else if (report.complete_date !== null || report.timing_edition !== null) return;
   if (stop.step !== (complete ? 'cite' : 'needs_evidence') ||
       stop.reason !== (complete ? 'checklist_ready' : 'incomplete_checklist') ||
@@ -120,10 +128,10 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
       !Array.isArray(report.clauses) || report.clauses.length !== (complete ? 4 : 2) ||
       check.count !== report.clauses.length) return;
   for (const [i, c] of report.clauses.entries()) {
-    const edition = i < 2 ? report.checklist_edition : report.timing_edition;
-    const compact = i >= 2 && edition?.version === '1.0';
+    const edition = i < 2 ? checklist : timing;
     if (!c || !edition || c.document_id !== edition.document_id || c.version !== edition.version ||
-        c.section !== String(i % 2 + 1) || c.page !== (compact ? 1 : i % 2 + 2) || typeof c.heading !== 'string' ||
+        c.section !== String(i % 2 + 1) || c.page !== edition.section_pages[c.section] ||
+        c.heading !== edition.sections[c.section] ||
         typeof c.quote !== 'string' || c.quote.length < 12 || c.quote.length > 900) return;
   }
   if (matchesRules(report)) return data;

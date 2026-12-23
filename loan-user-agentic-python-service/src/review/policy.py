@@ -1,12 +1,15 @@
 """One policy assignment for a verified training application. No loan tools or writes."""
 import json
 import re
+from dataclasses import dataclass
 from datetime import date
+from functools import cached_property
 from typing import TypedDict
 from uuid import UUID
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
 from langsmith import tracing_context
 from pydantic import Field
 
@@ -50,6 +53,15 @@ class Selection(Contract):
 class Proposal(Contract):
     task: Assignment
     selection: Selection
+
+
+@dataclass(frozen=True)
+class Library:
+    """One lazy read per run, kept out of graph state and model inputs."""
+
+    @cached_property
+    def snapshot(self) -> dict:
+        return ingest()
 
 
 class State(TypedDict, total=False):
@@ -102,13 +114,13 @@ def _receipt(name: str, proof: Evidence | None, as_of: str) -> ReceiptItem:
     return ReceiptItem(name=name, received=proof.value, page=proof.page)
 
 
-def _policy(state: State) -> dict:
+def _policy(state: State, runtime: Runtime[Library]) -> dict:
     case, fields = state["case"], state["evidence"]
     task = case.assignment("policy")
     issue = "unavailable_rules"
     coverage_issue = "no_checklist"
     try:
-        snapshot = ingest()
+        snapshot = runtime.context.snapshot
         application = fields["received"]
         checklist, clauses = retrieve(snapshot, "DOC-012", application.value)
         product, required = receipt_scope(checklist, clauses, fields["product"].value)
@@ -148,9 +160,28 @@ def _policy(state: State) -> dict:
         return {"case": case.complete(task, "unverified", input_valid=issue != "unavailable_rules"), "issue": issue}
 
 
+def _check_sources(report: Checklist, fields: dict[str, Evidence], snapshot: dict) -> None:
+    """Bind the proposed result to the selected PDF evidence and the same library read."""
+    application, product = fields["received"], fields["product"]
+    if (report.as_of != snapshot["as_of"] or report.application_date != application.value
+            or report.application_page != application.page or report.product_page != product.page
+            or report.product.casefold() != product.value.casefold()):
+        raise ValueError("Mismatched intake evidence")
+    checklist, clauses = retrieve(snapshot, "DOC-012", application.value)
+    for item in report.items:
+        if item != _receipt(item.name, fields.get("item:" + item.name), snapshot["as_of"]):
+            raise ValueError("Mismatched receipt evidence")
+    timing = None
+    if report.complete_date:
+        timing, targets = retrieve(snapshot, "SLA-009", report.complete_date)
+        clauses += targets
+    if (report.checklist_edition, report.timing_edition, report.clauses) != (checklist, timing, clauses):
+        raise ValueError("Mismatched policy sources")
+
+
 class PolicyGraph:
     def __init__(self):
-        graph = StateGraph(State)
+        graph = StateGraph(State, context_schema=Library)
         graph.add_node("supervisor", SUPERVISOR.supervise)
         graph.add_node("policy", _policy)
         graph.add_edge(START, "supervisor")
@@ -160,8 +191,8 @@ class PolicyGraph:
         graph.add_edge("policy", "supervisor")
         self.graph = graph.compile(name="application_policy")
 
-    def run(self, source: ExtractionResult, intake: Clarifications, session: UUID,
-            limit: Deadline, cancelled: bool) -> PolicyResult:
+    def checked_run(self, source: ExtractionResult, intake: Clarifications, session: UUID,
+                    limit: Deadline, cancelled: bool) -> PolicyResult:
         if (intake.intake.status != "ready_for_policy" or intake.extraction_id != source.request_id
                 or intake.validation_id != source.validation_id):
             raise ValueError("Unverified intake")
@@ -169,14 +200,18 @@ class PolicyGraph:
         evidence = {f.key: f.evidence[choices.get(f.key, 0)] for f in source.fields
                     if f.key in ("product", "received") or f.key.startswith("item:")}
         case = ReviewState(session_id=session, request_id=source.request_id, revision=intake.revision)
+        library = Library()
+        state = State(case=case, evidence=evidence.copy(), checklist=None, issue=None)
         context = usage_context()
         context.run(deadline.set, limit)
-        state = State(case=case, evidence=evidence, checklist=None, issue=None)
-        return context.run(self._execute, state, source.validation_id, cancelled)
+        result = PolicyResult.model_validate(context.run(self.run, state, source.validation_id, cancelled, library))
+        if result.checklist:
+            _check_sources(result.checklist, evidence, library.snapshot)
+        return result
 
-    def _execute(self, initial: State, validation_id: UUID, cancelled: bool) -> PolicyResult:
+    def run(self, initial: State, validation_id: UUID, cancelled: bool, library: Library) -> PolicyResult:
         with tracing_context(enabled=False), track_usage() as usage:
-            result = self.graph.invoke(initial, {"recursion_limit": 5})
+            result = self.graph.invoke(initial, {"recursion_limit": 5}, context=library)
             calls = usage.snapshot().model_calls
         remaining()
         case = result["case"]

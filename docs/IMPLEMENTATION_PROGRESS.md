@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-23 · W3.3.2 review of PR #72
+
+**Findings and fixes.** A shortened quote could hide an expected application date. Internally consistent dates and pages could disagree with the intake. The browser accepted changed edition windows that still covered the date. [D78](DECISION_LOG.md#d78--verify-policy-dates-against-independent-sources) checks the source line, binds the checklist to the selected evidence and original training snapshot, and compares browser citations with the public manifest. The [original demo PDF](W3.3.2_POLICY_EVIDENCE.pdf) is unchanged.
+
+**Regression evidence.** The original code failed seven Python assertions and one simulated Chrome scenario. After the fixes all 79 focused application tests and five policy browser scenarios passed. The browser rejected twelve altered responses before a GET recovered the verified result. There was one policy POST.
+
+**Full rerun on macOS.** All 707 Python tests passed in each of eight configurations and the locked environment. All 262 simulated Chrome checks, the separate three-question live Mistral dashboard test and nine Java tests passed. Lint, application and Vite configuration type checks, production build, Poetry lock and wheel verification passed. Vite still warns about bundle size. Four financial previews, 330 policy chunks and 60 saved comparison rows verified offline. Windows, the live policy walkthrough and a fresh paid financial comparison were outside this rerun.
+
 ## 2026-12-23 · W3.3.2 dated policy retrieval
 
 The [live demo evidence (PDF)](W3.3.2_POLICY_EVIDENCE.pdf) shows how a one-day change in the application date affected the same home-loan checklist.

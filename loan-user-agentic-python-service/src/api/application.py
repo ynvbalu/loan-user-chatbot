@@ -335,8 +335,7 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
             # Reserve before dispatch. A timeout cannot silently retry a paid call.
             receipt.policy_revision = revision
             pending, _, _ = chat.take_turn()
-            result = await asyncio.to_thread(graph.run, source, intake, session, limit, pending is not None)
-            result = PolicyResult.model_validate(result)
+            result = await asyncio.to_thread(graph.checked_run, source, intake, session, limit, pending is not None)
             if (result.extraction_id != extraction or result.validation_id != validation
                     or result.revision != revision or result.replayed
                     or result.transfer_cancelled != (pending is not None)):

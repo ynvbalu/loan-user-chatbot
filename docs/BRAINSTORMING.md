@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## PR #72 · Can a plausible date still be wrong?
+
+Yes. Two dates can fall within the same edition even when the PDF supports only one. Recheck the selected page and value before saving. Use the same verified library for the entire run so a second read cannot introduce a different edition. In the browser, compare returned dates and citations with the public manifest from the build. Rebuild the UI when that library changes.
+
 ## W3.3.2 · Which date should choose the policy?
 
 Using today's policy could change a historical target. Using the last date anywhere in a file would allow an unrelated document to move it. Match the checklist on the application date, then find the last required receipt locally. Defer timing while a required item is missing. A production review would still need evidence that each attachment was usable.

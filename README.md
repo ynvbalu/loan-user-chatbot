@@ -28,6 +28,8 @@ When ready, open **Policy specialist**, confirm sharing the matched product and 
 
 Try the [two dated home loans](docs/W3.3.2_DEMO.md) or the [partial and complete business files](docs/W3.3.1_DEMO.md). See [Week 3 coverage](docs/WEEK3_COVERAGE.md) for remaining work.
 
+Build the frontend and service from the same checkout. The frontend uses the [training manifest](loan-user-agentic-python-service/knowledge_base/manifest.json) to verify policy editions, dates, headings and page references. Rebuild it after a policy library update. If a response fails verification, **Recover policy result** reads the saved result without another model request.
+
 | Question | Where to look |
 | --- | --- |
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |
