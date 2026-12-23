@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.3.3 · Policy rule selection and conditions**
+**W3.3.4 · Policy verification**
 
 See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). Prioritize the third specialist and an integrated review brief before optional tools or additional frameworks.
 
@@ -179,6 +179,18 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.3.4 · Policy verification
+
+**Verified on macOS · December 23, 2026.** The [live comparison](W3.3.4_DEMO.md) and [three screenshots](W3.3.4_POLICY_EVIDENCE.pdf) show a supported missing-item request and a supported timing target. [D80](DECISION_LOG.md#d80--verify-saved-findings-against-fresh-sources) explains how the app checks each finding.
+
+Add **Verify policy** to the existing results panel. Keep ordinary response recovery bound to the original snapshot. An explicit read-only check compares the saved checklist against a fresh verified library read and the current application evidence. The browser must also verify complete citation text independently of the returned claims.
+
+**Acceptance checks**
+
+- Bind verification to the same session, extraction, validation and revision. Check the selected product, receipt list, dates and pages, applicable editions, complete clauses, target and conditions. Stop if the sources have changed or cannot be checked. Never call a provider, consume a transfer or write a decision during verification.
+- Let a reviewer distinguish a supported missing-item request from a complete checklist. Show the source pages and receipt evidence. Withhold the previous findings after a failed check. Keep recovery and recheck separate. Reject an altered quote even when the reported rule changes with it.
+- Exercise partial and complete fictional files in the live chatbot with separate Mistral extraction and policy calls. Verify both locally. Test stale revisions, edited sources, failure and retry, keyboard access and narrow screens with simulated providers.
 
 ## W3.3.3 · Policy rule selection and conditions
 

@@ -4,6 +4,12 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+For W3.3.4, run the [policy tests](../loan-user-agentic-python-service/tests/test_application_policy.py) and all six Chrome scenarios matching `policy specialist` with review enabled and Mistral simulated. Check that the browser reference matches each reviewed clause. Test session and revision changes, changed source text, unavailable sources, unsupported findings, the selected evidence page and pending transfer preservation. A partial checklist must still block timing when verified by keyboard on a narrow screen.
+
+In the [browser regression](../e2e/tests/chatbot.spec.ts), follow one successful verification with a response changing the quoted row, selected rule and target from four to eight days. Expect the previous finding to stay hidden across **Recheck intake**, a false verification flag and HTTP 412. The fifth GET restores the supported four-day result. No verification request may include a body or sharing header. Run the [live comparison](W3.3.4_DEMO.md) separately.
+
+### Earlier rule selection checks
+
 For W3.3.3, run the [policy unit tests](../loan-user-agentic-python-service/tests/test_application_policy.py) and the five Chrome scenarios matching `policy specialist` with review enabled and Mistral simulated. Check all three products, reordered rows, missing or repeated references, swapped conditions, a different product with a plausible target and a saved result with an altered condition. In Chrome, open the rule details by keyboard on a narrow screen. A partial file must name only missing evidence and withhold timing. A complete file must show the start, count, calendar and conditional hold with page references. The recovery scenario rejects 17 altered responses, then displays the saved result after one POST and 17 GETs in total. Opening details must add no requests.
 
 For the separate [live check](W3.3.3_DEMO.md), use fictional files only. Each version needs a fresh extraction and policy request. Check the last receipt against the original application and compare the selected product row with the policy source. Count model calls separately from dashboard smoke tests.

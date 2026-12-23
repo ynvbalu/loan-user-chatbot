@@ -1,10 +1,13 @@
 """Real training PDFs and graph with simulated provider boundaries."""
 import json
 from copy import deepcopy
+from pathlib import Path
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage
+
+from evaluation.policy_sources import reviewed_quotes
 
 from test_application import document
 from test_application_extraction import ApplicationFixture, EXTRACT, fact
@@ -61,6 +64,88 @@ class PolicyTests(ApplicationFixture):
 
     def recover(self, revision=1):
         return self.api.get(POLICY, headers=self.headers, params={"revision": revision})
+
+    def verify(self, revision=1, **headers):
+        return self.api.get(POLICY + "/verify", headers={**self.headers, **headers}, params={"revision": revision})
+
+    def test_browser_references_match_all_reviewed_policy_quotes(self):
+        path = Path(__file__).resolve().parents[2] / "loan-user-frontend/src/services/policySources.json"
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), reviewed_quotes(self.library))
+
+    def test_verification_reads_fresh_sources_without_consuming_a_turn(self):
+        self.prepare()
+        self.assertEqual(self.verify().status_code, 410)
+        self.rules.assert_not_called()
+        original = self.check().json()
+        chat = memory.conversation(self.session)
+        pending = chat.pending = memory.Transfer("alex", "jack")
+        response = self.verify()
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        self.assertEqual(response.json(), dict(original, verified_against_sources=True, replayed=True,
+                                               model_calls=0, transfer_cancelled=False))
+        self.assertFalse(self.recover().json()["verified_against_sources"])
+        self.assertFalse(self.check().json()["verified_against_sources"])
+        self.assertEqual(self.rules.call_count, 2)
+        self.model.invoke.assert_called_once()
+        self.assertIs(chat.pending, pending)
+
+    def test_verification_supports_a_missing_item_without_disclosing_timing(self):
+        self.prepare(names=BUSINESS[:-1])
+        self.choice.update(business_days=None, rule_refs=DOCUMENT_REFS.copy())
+        first = self.check().json()
+        verified = self.verify().json()
+        self.assertTrue(verified["verified_against_sources"])
+        self.assertEqual(verified["checklist"], first["checklist"])
+        self.assertIsNone(verified["checklist"]["business_days"])
+        self.assertEqual(len(verified["checklist"]["clauses"]), 2)
+        self.model.invoke.assert_called_once()
+
+    def test_verification_withholds_changed_sources_and_can_retry_without_a_model(self):
+        self.prepare()
+        report = self.check().json()["checklist"]
+        doc = self.rules.return_value["active"]["SLA-009@2.0"]
+        section = doc["sections"][0]
+        original = section["text"]
+        section["text"] = original.replace("4 business days", "8 business days")
+        response = self.verify()
+        self.assertEqual(response.status_code, 412)
+        self.assertNotIn("business days", response.text)
+        self.assertEqual(self.recover().json()["checklist"], report)
+        section["text"] = original
+        with patch.object(policy, "ingest", side_effect=RuntimeError("private")):
+            outage = self.verify()
+            self.assertEqual(outage.status_code, 503)
+            self.assertNotIn("private", outage.text)
+        self.assertTrue(self.verify().json()["verified_against_sources"])
+        self.model.invoke.assert_called_once()
+
+    def test_verification_rejects_changed_saved_evidence_and_identity(self):
+        self.prepare()
+        self.check()
+        receipt = memory.conversation(self.session).review_receipt(self.key)
+        saved = receipt.policy_result
+        for change in (dict(revision=2), dict(extraction_id=uuid4()), dict(validation_id=uuid4()),
+                       dict(checklist=saved.checklist.model_copy(update={"product_page": 2})),
+                       dict(checklist=saved.checklist.model_copy(update={"rules": {}}))):
+            with self.subTest(change=next(iter(change))):
+                receipt.policy_result = saved.model_copy(update=change)
+                self.assertEqual(self.verify().status_code, 412)
+        self.model.invoke.assert_called_once()
+
+    def test_verification_requires_a_current_supported_receipt(self):
+        self.prepare()
+        self.choice["rule_refs"]["target_row"] = "B1"
+        self.assertIsNone(self.check().json()["checklist"])
+        self.assertEqual(self.verify().status_code, 422)
+        for key, value, code in (("Origin", "https://outside.example", 403),
+                                 ("X-Review-Session", str(uuid4()), 410), ("X-Validation-Request", str(uuid4()), 410),
+                                 ("X-Review-Request", str(uuid4()), 410)):
+            self.assertEqual(self.verify(**{key: value}).status_code, code)
+        self.assertEqual(self.verify(2).status_code, 409)
+        self.api.delete(self.reset)
+        self.assertEqual(self.verify().status_code, 410)
+        self.rules.assert_called_once()
+        self.model.invoke.assert_called_once()
 
     def test_complete_uses_cited_tables_and_sends_no_file_or_session(self):
         self.prepare()
@@ -130,8 +215,10 @@ class PolicyTests(ApplicationFixture):
         self.assertEqual(self.answer(dict(revision=1, key="product", action="select", evidence_index=1)).status_code, 200)
         self.assertEqual(self.check().status_code, 409)
         self.assertEqual(self.check(2).json()["checklist"]["product_page"], 2)
+        self.assertEqual(self.verify(2).json()["checklist"]["product_page"], 2)
         self.assertEqual(self.answer(dict(revision=2, key="product", action="reopen")).status_code, 200)
         self.assertEqual(self.recover(2).status_code, 409)
+        self.assertEqual(self.verify(2).status_code, 409)
         self.assertEqual(self.check(3).status_code, 422)
         self.model.invoke.assert_called_once()
 

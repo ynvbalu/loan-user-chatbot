@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**W3.3.4 · Policy verification.** [Verify policy](WEEK3_IMPLEMENTATION_PLAN.md#w334--policy-verification) compares a saved checklist with the selected intake evidence and a fresh read of the training library. The [live walkthrough](W3.3.4_DEMO.md) shows both outcomes, including the checked pages and any missing receipts. Changed evidence and stale revisions stop verification without another model call, a loan write or a replacement of the saved selection.
+
 **W3.3.3 · Policy rule selection and conditions.** The [live walkthrough](W3.3.3_DEMO.md) shows how one Mistral policy call per file selects product rows and supporting conditions. The chatbot cites the missing item or shows the target, start, counting and hold rules. Tests cover missing, misapplied and altered selections.
 
 **PR #72 review.** Verify that an expected application date cannot choose a checklist. Bind returned dates and pages to the selected intake evidence. Check the displayed edition against the training library, including changes that still span the application or completion date.

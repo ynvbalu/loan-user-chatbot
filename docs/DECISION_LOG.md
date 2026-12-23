@@ -2,6 +2,10 @@
 
 Status as of 2026-12-23. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D80 · Verify saved findings against fresh sources
+
+**Adopted · 2026-12-23.** A reviewer can recover the original selection after a lost response or explicitly request a fresh check. [Verification](../loan-user-agentic-python-service/src/review/policy.py) checks the saved finding against the current intake revision and rereads the training policies. It preserves the original selection and any pending transfer. Only a successful verification response carries the verified flag. The [browser](../loan-user-frontend/src/services/policy.ts) compares entire quotes with a reviewed copy to catch a coordinated change to a quote and its conclusion. This requires rebuilding the browser when an edition changes. If verification fails, hide the finding until a successful check. A reviewer still has to inspect the actual attachments. See the [two examples](W3.3.4_DEMO.md).
+
 ## D79 · Require evidence for each policy condition
 
 **Adopted · 2026-12-23.** Keep one consented policy call. Give Mistral [references to whole rows and sentences](../loan-user-agentic-python-service/src/review/policy_models.py) from the selected editions. Require three checklist references. Include seven more for timing only when every required item has a supported receipt. Python resolves the selections to source text, verifies the product and conditions, then returns the supported rules. The [frontend](../loan-user-frontend/src/services/policy.ts) checks them again against the quoted clauses. This prevents a plausible number from hiding a wrong row or missing prerequisite. The checks assume the reviewed training wording and table layout. Changes require review in both services. See the [live comparison](W3.3.3_DEMO.md).

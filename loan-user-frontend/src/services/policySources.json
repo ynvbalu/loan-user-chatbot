@@ -1,0 +1,14 @@
+{
+  "DOC-012@1.0": {
+    "1": "Every file needs an application form and an income summary. Add the items in the matching\nproduct row. All listed items are required.\nProduct Additional documents Review owner\nHome loan Property summary and valuation Housing desk\nPersonal loan Expense summary Consumer desk\nBusiness loan Business profile and cash-flow summary Enterprise desk",
+    "2": "Mark the file incomplete and request only the missing items from the sample file owner. Log the\ndate when the final item arrives. The SLA-009 review clock starts on that date."
+  },
+  "SLA-009@1.0": {
+    "1": "Use the product type recorded at intake. The intake day is day zero. Each following business day\ncounts as one day.\nProduct Target Clock starts\nHome loan 7 business days Complete file received\nPersonal loan 2 business days Complete file received\nBusiness loan 4 business days Complete file received",
+    "2": "Count Monday through Friday. This exercise has no holiday calendar. A documented hold pauses\nthe clock for each full business day on hold. Retain days already counted when work resumes."
+  },
+  "SLA-009@2.0": {
+    "1": "Use the product type recorded at intake. The intake day is day zero. Each following business\nday counts as one day.\nProduct Target Clock starts\nHome loan 5 business days Complete file received\nPersonal loan 2 business days Complete file received\nBusiness loan 4 business days Complete file received",
+    "2": "Count Monday through Friday. This exercise has no holiday calendar. A documented hold\npauses the clock for each full business day on hold. Retain days already counted when work\nresumes."
+  }
+}

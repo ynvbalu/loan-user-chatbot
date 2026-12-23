@@ -8,6 +8,7 @@ import subprocess
 import sys
 from hashlib import sha256
 from time import monotonic
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException, Request, Response
@@ -307,10 +308,10 @@ async def clarify_application(
 
 
 async def _policy(request: Request, response: Response, session: UUID, extraction: UUID,
-                  validation: UUID, revision: int, *, recover: bool) -> PolicyResult:
+                  validation: UUID, revision: int, *, mode: Literal["select", "recover", "verify"]) -> PolicyResult:
     _require_extraction(request, response)
     graph = request.app.state.policy_graph
-    if not recover and request.headers.getlist("x-share-policy-product") != ["mistral"]:
+    if mode == "select" and request.headers.getlist("x-share-policy-product") != ["mistral"]:
         raise HTTPException(422, "Confirm sharing the training product with Mistral.", headers=NO_STORE)
     limit = Deadline(monotonic() + TURN_TIMEOUT_SECONDS)
     try:
@@ -326,10 +327,17 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
             intake = current.view(source)
             if intake.intake.status != "ready_for_policy":
                 raise HTTPException(422, "Resolve intake evidence first.", headers=NO_STORE)
-            if recover or receipt.policy_revision is not None:
+            if mode != "select" or receipt.policy_revision is not None:
                 previous = receipt.policy_result
                 if not previous or receipt.policy_revision != revision:
                     raise HTTPException(410, "No completed policy check.", headers=NO_STORE)
+                if mode == "verify":
+                    if not previous.checklist:
+                        raise HTTPException(422, "No supported policy finding.", headers=NO_STORE)
+                    try:
+                        return await asyncio.to_thread(graph.verify_saved, previous, source, intake)
+                    except ValueError:
+                        raise HTTPException(412, "Cannot confirm the saved policy evidence.", headers=NO_STORE) from None
                 return previous.model_copy(update={"replayed": True, "model_calls": 0, "transfer_cancelled": False})
 
             # Reserve before dispatch. A timeout cannot silently retry a paid call.
@@ -358,7 +366,7 @@ async def check_policy(
     x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
 ) -> PolicyResult:
     return await _policy(request, response, x_review_session, x_review_request,
-                         x_validation_request, check.revision, recover=False)
+                         x_validation_request, check.revision, mode="select")
 
 
 @router.get("/application/extract/policy")
@@ -367,4 +375,13 @@ async def recover_policy(
     x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
 ) -> PolicyResult:
     return await _policy(request, response, x_review_session, x_review_request,
-                         x_validation_request, revision, recover=True)
+                         x_validation_request, revision, mode="recover")
+
+
+@router.get("/application/extract/policy/verify")
+async def verify_policy(
+    request: Request, response: Response, revision: int, x_review_session: UUID = Header(),
+    x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> PolicyResult:
+    return await _policy(request, response, x_review_session, x_review_request,
+                         x_validation_request, revision, mode="verify")

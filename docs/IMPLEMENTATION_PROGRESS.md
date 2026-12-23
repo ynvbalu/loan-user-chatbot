@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-23 · W3.3.4 policy verification
+
+**Implemented.** [Verify policy](W3.3.4_DEMO.md) checks the saved result against the current intake evidence and rereads the training library without a model call. The browser checks full clause text against reviewed references. Failed checks hide the answer, including after an intake refresh. The original selection remains available for recovery. [D80](DECISION_LOG.md#d80--verify-saved-findings-against-fresh-sources) records the tradeoff.
+
+**Live frontend.** Two fictional files used two successful Mistral extractions and two successful policy selections. The [evidence PDF](W3.3.4_POLICY_EVIDENCE.pdf) shows three receipts, two clauses and three rules for the missing cash-flow summary. Adding its December 9 receipt supported four clauses, ten rules and a four-business-day target. Both local checks succeeded. The 14-step narration and private recap stay outside Git.
+
+**Regression checks on macOS.** Passed 91 focused application tests and six simulated policy scenarios, including a changed quote and target that agreed with each other. Passed all 719 Python tests in each of eight configurations and the locked environment, 263 simulated Chrome tests, a separate live Mistral dashboard test and nine Java tests. Lint, both TypeScript checks, production build, Poetry lock check and wheel build passed. Offline checks covered four financial previews, 330 policy chunks and 60 saved comparison rows.
+
+**Corrections and limits.** Moved layout properties into the supported style prop after a TypeScript error. Opened the private guide directly in Chrome after a cross-site request was rejected. Following an app update, restarted all three services and checked availability. A restart clears temporary reviews. Vite still warns about bundle size. Windows, a fresh live financial comparison and the final Week 3 scorecard remain unverified. Policy conflicts are next. Attachment quality still requires human review.
+
 ## 2026-12-23 · W3.3.3 policy rule selection and conditions
 
 **Implemented.** Mistral selects complete product rows and the sentences governing required items, missing evidence and conditional timing in one policy call. The service verifies each reference. The chatbot checks the response and shows the matching conditions and pages under **View rules**. [D79](DECISION_LOG.md#d79--require-evidence-for-each-policy-condition) records why revised wording requires review.

@@ -102,6 +102,16 @@ For [W3.3.3](../docs/W3.3.3_DEMO.md) the same policy call supplies request-speci
 
 Keep the training sentences, table parser and [browser checks](../loan-user-frontend/src/services/policy.ts) aligned when adding an edition. A change in meaning or wording requires explicit review. Showing hold instructions does not establish that a hold occurred.
 
+### Policy verification
+
+For [W3.3.4](../docs/W3.3.4_DEMO.md), send a bodyless `GET /api/v1/review/application/extract/policy/verify?revision=1` for revision 1 with the same `X-Review-Session`, `X-Review-Request` and `X-Validation-Request` headers. Omit the sharing header. The service checks the current intake, rereads the training library and compares the selected pages, required receipts, dates, editions, clauses and rules. It does not reopen the uploaded PDF. It uses the selected evidence from the extraction.
+
+Only successful verification sets `verified_against_sources=true`. The response also has `replayed=true`, `model_calls=0` and `transfer_cancelled=false`. Recovery still returns the original snapshot. Neither GET replaces the saved policy result or consumes a pending transfer.
+
+On 409 refresh the intake. On 410 start again with the file. A 422 means there is no supported finding to check or intake needs attention. A mismatch (412), service failure (503) or timeout (504) must hide the finding. Retry the verification GET or refer the case for review. Never turn a failed check into a paid retry.
+
+To update the browser reference, run `python -B -m evaluation.policy_sources` from this service in its configured environment. Review the output against both active and archived policy PDFs before replacing [policySources.json](../loan-user-frontend/src/services/policySources.json). Update the table and rule checks if wording changed. Run the [policy tests](tests/test_application_policy.py) and rebuild the frontend. The reference contains only public training clauses.
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

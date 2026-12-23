@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## W3.3.4 · What does verification establish?
+
+Suppose a response says eight days and even quotes a row saying eight. Comparing those two strings would miss the error. Repeating the model call could repeat it and incur another charge. Instead, read the applicable policy again and compare its exact text with the saved result. Give the browser a separately reviewed copy so it can catch changes in transit. How should a reviewer handle two applicable policies that disagree?
+
 ## W3.3.3 · Is a correct target enough?
 
 Four days sounds plausible even if a model cites another product or omits when counting begins. Ask the model to point to a complete row and the sentences that govern it. Let the reviewer see why timing applies or what is missing. A receipt log only reports an event. How should a later review handle a document that arrived but was unusable?

@@ -30,7 +30,9 @@ Open **View rules** to see the required documents, any missing item and the page
 
 Earlier examples cover [two dated home loans](docs/W3.3.2_DEMO.md) and [the initial business checklist](docs/W3.3.1_DEMO.md). See [Week 3 coverage](docs/WEEK3_COVERAGE.md) for remaining work.
 
-Build the frontend and service from the same checkout. The frontend uses the [training manifest](loan-user-agentic-python-service/knowledge_base/manifest.json) to verify policy editions, dates, headings and page references. Rebuild it after a policy library update. If a response fails verification, **Recover policy result** reads the saved result without another model request.
+Choose **Verify policy** to check a saved finding against the current application evidence and a fresh read of the training policies. The panel shows the receipts, pages, clause count and result. A verified request for a missing item still blocks timing. If the check fails, the panel hides the finding and offers a retry or a fresh intake check. See the [walkthrough](docs/W3.3.4_DEMO.md) and [live screenshots](docs/W3.3.4_POLICY_EVIDENCE.pdf).
+
+**Recover policy result** reads the original response after an interrupted selection. **Verify again** repeats the source check. Both actions run without another model call. Build both services from the same checkout. The browser checks the [training manifest](loan-user-agentic-python-service/knowledge_base/manifest.json) and [reviewed clause text](loan-user-frontend/src/services/policySources.json). Follow the [update procedure](loan-user-agentic-python-service/README.md#policy-verification) when policies change.
 
 | Question | Where to look |
 | --- | --- |

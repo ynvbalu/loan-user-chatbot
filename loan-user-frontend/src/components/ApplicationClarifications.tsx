@@ -71,7 +71,7 @@ export default function ApplicationClarifications({
   url, sessionId, validationId, extractionId, fields, busy, onBusy, onCancelledTransfer,
 }: Props) {
   const [data, setData] = useState<Answers>();
-  const [policy, setPolicy] = useState<{ sessionId: string; result: PolicyResult }>();
+  const [policy, setPolicy] = useState<{ sessionId: string; result: PolicyResult; withheld?: boolean }>();
   const [selected, setSelected] = useState<string>();
   const [error, setError] = useState<'invalid' | 'currency' | 'expired' | 'retry' | 'stale'>();
   const [attempt, setAttempt] = useState<{ previous?: Answers; stale: boolean }>({ stale: false });
@@ -171,7 +171,8 @@ export default function ApplicationClarifications({
     <ApplicationIntake data={data} fields={fields} busy={busy} onRefresh={field ? undefined : reload} />
     {!field && data.intake.status === 'ready_for_policy' &&
       <ApplicationPolicy key={extractionId + data.revision} data={data} fields={fields}
-        result={current} onResult={result => setPolicy({ sessionId, result })}
+        result={current} withheld={!!current && policy?.withheld}
+        onResult={(result, withheld) => setPolicy({ sessionId, result, withheld })}
         url={url + '/policy'} sessionId={sessionId} busy={busy}
         onBusy={onBusy} onCancelledTransfer={onCancelledTransfer} onRefresh={reload} />}
   </Stack>;

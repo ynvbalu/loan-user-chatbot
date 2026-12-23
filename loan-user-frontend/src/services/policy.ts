@@ -1,5 +1,9 @@
 import type { Answers } from './clarifications';
 import { documents, type ExtractedField } from './extraction';
+import policySources from './policySources.json';
+
+// Reviewed public text, generated independently of the current API response.
+const quotes: Record<string, Record<string, string>> = policySources;
 
 export const issues = {
   no_checklist: 'No checklist covers the application date. Check the date and ask a reviewer for the applicable edition.',
@@ -29,6 +33,7 @@ export type Checklist = {
   rules: Record<string, string>;
 };
 export type PolicyResult = {
+  verified_against_sources: boolean;
   extraction_id: string; validation_id: string; revision: number;
   replayed: boolean; transfer_cancelled: boolean; model_calls: number;
   checklist: Checklist | null; issue: keyof typeof issues | null;
@@ -93,7 +98,8 @@ function matchesRules(report: Checklist) {
     supported('resume', holds, 'Retain days already counted when work resumes.');
 }
 
-export function readPolicy(value: unknown, intake: Answers, fields: ExtractedField[], recovering: boolean) {
+export function readPolicy(value: unknown, intake: Answers, fields: ExtractedField[], recovering: boolean,
+  verifying = false) {
   const data = value as PolicyResult;
   if (!data || data.extraction_id !== intake.extraction_id || data.validation_id !== intake.validation_id ||
       data.revision !== intake.revision || data.validation?.revision !== intake.revision ||
@@ -101,7 +107,9 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
       data.decisions[0].reason !== 'intake_validated' || !Array.isArray(data.validation.checks) ||
       data.validation.checks.length !== 1 || typeof data.replayed !== 'boolean' ||
       typeof data.transfer_cancelled !== 'boolean' || ![0, 1].includes(data.model_calls) ||
-      (recovering && !data.replayed) || (data.replayed && (data.model_calls || data.transfer_cancelled))) return;
+      data.verified_against_sources !== verifying || (verifying && !data.checklist) ||
+      ((recovering || verifying) && !data.replayed) ||
+      (data.replayed && (data.model_calls || data.transfer_cancelled))) return;
   const [check] = data.validation.checks;
   const stop = data.decisions[1];
   const report = data.checklist;
@@ -148,7 +156,7 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
     if (!c || !edition || c.document_id !== edition.document_id || c.version !== edition.version ||
         c.section !== String(i % 2 + 1) || c.page !== edition.section_pages[c.section] ||
         c.heading !== edition.sections[c.section] ||
-        typeof c.quote !== 'string' || c.quote.length < 12 || c.quote.length > 900) return;
+        typeof c.quote !== 'string' || c.quote !== quotes[c.document_id + '@' + c.version]?.[c.section]) return;
   }
   if (matchesRules(report)) return data;
 }

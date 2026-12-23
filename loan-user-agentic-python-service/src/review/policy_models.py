@@ -211,13 +211,16 @@ class PolicyResult(PolicyRequest):
     model_calls: int = Field(ge=0, le=1)
     transfer_cancelled: bool
     replayed: bool = False
+    # True only on the read-only response that rechecked the current library.
+    verified_against_sources: bool = False
 
     @model_validator(mode="after")
     def consistent(self):
         checks = self.validation.checks
         if (self.validation.revision != self.revision or len(checks) != 1 or checks[0].worker != "policy"
                 or checks[0].output_valid != bool(self.checklist) or bool(self.issue) == bool(self.checklist)
-                or self.replayed and (self.model_calls or self.transfer_cancelled)):
+                or self.replayed and (self.model_calls or self.transfer_cancelled)
+                or self.verified_against_sources and (not self.replayed or not self.checklist)):
             raise ValueError("Unexpected policy receipt")
         end = Decision(step="manual_review", reason="unverified")
         if self.checklist:

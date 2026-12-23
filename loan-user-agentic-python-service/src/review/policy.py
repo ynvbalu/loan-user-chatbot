@@ -175,6 +175,15 @@ def _policy(state: State, runtime: Runtime[Library]) -> dict:
         return {"case": case.complete(task, "unverified", input_valid=issue != "unavailable_rules"), "issue": issue}
 
 
+def _selected_evidence(source: ExtractionResult, intake: Clarifications) -> dict[str, Evidence]:
+    if (intake.intake.status != "ready_for_policy" or intake.extraction_id != source.request_id
+            or intake.validation_id != source.validation_id):
+        raise ValueError("Unverified intake")
+    choices = {a.key: a.evidence_index for a in intake.answers}
+    return {f.key: f.evidence[choices.get(f.key, 0)] for f in source.fields
+            if f.key in ("product", "received") or f.key.startswith("item:")}
+
+
 def _check_sources(report: Checklist, fields: dict[str, Evidence], snapshot: dict) -> None:
     """Bind the proposed result to the selected PDF evidence and the same library read."""
     application, product = fields["received"], fields["product"]
@@ -183,12 +192,18 @@ def _check_sources(report: Checklist, fields: dict[str, Evidence], snapshot: dic
             or report.product.casefold() != product.value.casefold()):
         raise ValueError("Mismatched intake evidence")
     checklist, clauses = retrieve(snapshot, "DOC-012", application.value)
+    matched, required = receipt_scope(checklist, clauses, product.value)
+    if report.product != matched or [i.name for i in report.items] != required:
+        raise ValueError("Mismatched document requirements")
     for item in report.items:
         if item != _receipt(item.name, fields.get("item:" + item.name), snapshot["as_of"]):
             raise ValueError("Mismatched receipt evidence")
     timing = None
-    if report.complete_date:
-        timing, targets = retrieve(snapshot, "SLA-009", report.complete_date)
+    latest = completion_date(report.items, application.value)
+    if latest != report.complete_date:
+        raise ValueError("Mismatched timing basis")
+    if latest:
+        timing, targets = retrieve(snapshot, "SLA-009", latest)
         clauses += targets
     if (report.checklist_edition, report.timing_edition, report.clauses) != (checklist, timing, clauses):
         raise ValueError("Mismatched policy sources")
@@ -206,14 +221,21 @@ class PolicyGraph:
         graph.add_edge("policy", "supervisor")
         self.graph = graph.compile(name="application_policy")
 
+    @staticmethod
+    def verify_saved(previous: PolicyResult, source: ExtractionResult, intake: Clarifications) -> PolicyResult:
+        """Read fresh policy bytes. Never dispatch a specialist or replace the saved selection."""
+        saved = PolicyResult.model_validate(previous)
+        if (saved.replayed or not saved.checklist or saved.revision != intake.revision
+                or saved.extraction_id != source.request_id or saved.validation_id != source.validation_id):
+            raise ValueError("No matching policy result")
+        evidence = _selected_evidence(source, intake)
+        _check_sources(saved.checklist, evidence, Library().snapshot)
+        return saved.model_copy(update={"verified_against_sources": True, "replayed": True,
+                                        "model_calls": 0, "transfer_cancelled": False})
+
     def checked_run(self, source: ExtractionResult, intake: Clarifications, session: UUID,
                     limit: Deadline, cancelled: bool) -> PolicyResult:
-        if (intake.intake.status != "ready_for_policy" or intake.extraction_id != source.request_id
-                or intake.validation_id != source.validation_id):
-            raise ValueError("Unverified intake")
-        choices = {a.key: a.evidence_index for a in intake.answers}
-        evidence = {f.key: f.evidence[choices.get(f.key, 0)] for f in source.fields
-                    if f.key in ("product", "received") or f.key.startswith("item:")}
+        evidence = _selected_evidence(source, intake)
         case = ReviewState(session_id=session, request_id=source.request_id, revision=intake.revision)
         library = Library()
         state = State(case=case, evidence=evidence.copy(), checklist=None, issue=None)

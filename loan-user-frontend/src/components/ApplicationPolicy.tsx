@@ -2,13 +2,14 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, Typography } from '@mui/material';
 import RuleOutlinedIcon from '@mui/icons-material/RuleOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
 import type { Answers } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
 import { issues, readPolicy, type Checklist, type Edition, type PolicyResult } from '../services/policy';
 
 type Props = {
   data: Answers; fields: ExtractedField[]; url: string; sessionId: string;
-  result?: PolicyResult; onResult: (result: PolicyResult) => void;
+  result?: PolicyResult; withheld?: boolean; onResult: (result: PolicyResult, withheld?: boolean) => void;
   busy: boolean; onBusy: (busy: boolean) => void; onCancelledTransfer: () => void; onRefresh: () => void;
 };
 
@@ -86,15 +87,51 @@ function RuleConditions({ report }: { report: Checklist }) {
   </Box>;
 }
 
-function Findings({ report }: { report: Checklist }) {
+function Verification({ report }: { report: Checklist }) {
+  const timing = report.timing_edition;
+  const missing = report.items.filter(i => !i.received).map(i => i.name);
+  return <Stack component="section" aria-label="Policy verification" spacing={0.6}
+    sx={{ borderLeft: 3, borderColor: 'success.main', bgcolor: 'action.hover', px: 1.25, py: 1 }}>
+    <Typography variant="subtitle2" color="success.dark" role="status">
+      Verified against sources · No new model call
+    </Typography>
+    <Typography variant="body2">{report.product} · Page {report.product_page} · {report.owner}</Typography>
+    <Typography variant="body2">
+      {report.clauses.length} clauses matched · {Object.keys(report.rules).length} rules checked
+    </Typography>
+    <Typography variant="caption">
+      {report.checklist_edition.document_id} v{report.checklist_edition.version} · pp. {report.clauses[0].page}, {report.clauses[1].page}
+      {timing && <> · {timing.document_id} v{timing.version} · pp. {report.clauses[2].page}, {report.clauses[3].page}</>}
+    </Typography>
+    <ReceiptList report={report} />
+    <Typography variant="body2" sx={{ fontWeight: 700 }}>
+      {timing ? <>Day zero {report.complete_date} · {report.business_days} business days</> :
+        <>Timing blocked · Still needed · {missing.join(', ')}</>}
+    </Typography>
+    <Typography variant="caption">Checked the reported receipts and policy text. A reviewer must inspect the actual documents.</Typography>
+  </Stack>;
+}
+
+function ReceiptList({ report }: { report: Checklist }) {
+  return report.items.map(item => <Stack direction="row" key={item.name} sx={{ justifyContent: 'space-between',
+    flexWrap: 'wrap', gap: 0.25, pt: 0.5, borderTop: 1, borderColor: 'divider' }}>
+    <Typography variant="body2">{item.name}</Typography>
+    <Typography variant="body2" color={item.page ? 'text.secondary' : 'warning.dark'} sx={{ fontWeight: 600 }}>
+      {item.page ? item.received + ' · Page ' + item.page : 'Missing receipt'}
+    </Typography>
+  </Stack>);
+}
+
+function Findings({ report, verified }: { report: Checklist; verified: boolean }) {
   const last = report.items.find(item => item.received === report.complete_date);
   const missing = report.items.filter(item => !item.received);
   return <>
+    {verified && <Verification report={report} />}
     <Box role="status">
       <Typography variant="body2" sx={{ fontWeight: 700 }} color={missing.length ? 'warning.dark' : 'success.dark'}>
         {report.items.length - missing.length} of {report.items.length} receipts cited
       </Typography>
-      <Typography variant="body2">{report.product} · Page {report.product_page} · {report.owner}</Typography>
+      {!verified && <Typography variant="body2">{report.product} · Page {report.product_page} · {report.owner}</Typography>}
     </Box>
     <RuleConditions report={report} />
     <Stack component="section" aria-label="Why these policies apply" spacing={0.8}
@@ -110,13 +147,7 @@ function Findings({ report }: { report: Checklist }) {
         {report.product} · The application date selects the checklist. The final required receipt selects the timing rule.
       </Typography>
     </Stack>
-    {report.items.map(item => <Stack direction="row" key={item.name} sx={{ justifyContent: 'space-between',
-      flexWrap: 'wrap', gap: 0.25, pt: 0.5, borderTop: 1, borderColor: 'divider' }}>
-      <Typography variant="body2">{item.name}</Typography>
-      <Typography variant="body2" color={item.page ? 'text.secondary' : 'warning.dark'} sx={{ fontWeight: 600 }}>
-        {item.page ? item.received + ' · Page ' + item.page : 'Missing receipt'}
-      </Typography>
-    </Stack>)}
+    {!verified && <ReceiptList report={report} />}
     {missing.length ? <Alert severity="warning">
       Request {missing.map(i => i.name).join(', ')} with receipt dates. Replace the PDF and check again.
       The review clock has not started.
@@ -142,10 +173,10 @@ function Findings({ report }: { report: Checklist }) {
   </>;
 }
 
-export default function ApplicationPolicy({ data, fields, url, sessionId, result, onResult, busy, onBusy,
+export default function ApplicationPolicy({ data, fields, url, sessionId, result, withheld, onResult, busy, onBusy,
   onCancelledTransfer, onRefresh }: Props) {
   const [consent, setConsent] = useState(false);
-  const [phase, setPhase] = useState<'idle' | 'pending' | 'recover' | 'expired' | 'stale'>('idle');
+  const [phase, setPhase] = useState<'idle' | 'pending' | 'verifying' | 'recover' | 'expired' | 'stale'>('idle');
   const active = useRef<AbortController | null>(null);
   const top = useRef<HTMLDivElement>(null);
 
@@ -156,24 +187,29 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
 
   async function run() {
     const recovering = phase === 'recover';
-    if (busy || active.current || result || (!recovering && !consent)) return;
+    const verifying = !!result?.checklist;
+    if (busy || active.current || (!verifying && !recovering && !consent) || (result && !verifying)) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 65000);
     active.current = controller;
     onBusy(true);
-    setPhase('pending');
+    // Keep failed findings hidden even if the reviewer cancels an edit or refreshes intake.
+    if (verifying) onResult(result, true);
+    setPhase(verifying ? 'verifying' : 'pending');
     const headers = { 'X-Review-Session': sessionId, 'X-Review-Request': data.extraction_id,
       'X-Validation-Request': data.validation_id };
     try {
-      const response = await fetch(recovering ? url + '?revision=' + data.revision : url, {
+      const readOnly = recovering || verifying;
+      const path = verifying ? url + '/verify' : url;
+      const response = await fetch(readOnly ? path + '?revision=' + data.revision : url, {
         signal: controller.signal, cache: 'no-store', redirect: 'error',
-        ...(recovering ? { headers } : { method: 'POST', body: JSON.stringify({ revision: data.revision }),
+        ...(readOnly ? { headers } : { method: 'POST', body: JSON.stringify({ revision: data.revision }),
           headers: { ...headers, 'Content-Type': 'application/json', 'X-Share-Policy-Product': 'mistral' } }),
       });
       if (active.current !== controller) return;
       if (response.status === 410) { setPhase('expired'); return; }
       if ([409, 422].includes(response.status)) { setPhase('stale'); return; }
-      const checked = response.ok && readPolicy(await response.json(), data, fields, recovering);
+      const checked = response.ok && readPolicy(await response.json(), data, fields, recovering, verifying);
       if (!checked) throw new Error();
       if (active.current === controller) {
         onResult(checked);
@@ -181,7 +217,7 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
         if (checked.transfer_cancelled) onCancelledTransfer();
       }
     } catch {
-      if (active.current === controller) setPhase('recover');
+      if (active.current === controller) setPhase(verifying ? 'idle' : 'recover');
     } finally {
       window.clearTimeout(timer);
       if (active.current === controller) { active.current = null; onBusy(false); }
@@ -195,17 +231,29 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
       <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>Policy specialist</Typography>
       <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>Revision {data.revision}</Typography>
     </Stack>
-    {result ? <>
-      <Typography variant="caption" color="text.secondary">
-        {result.replayed ? 'Recovered · No new call' : result.model_calls ? '1 Mistral call' : 'No model call'}
-        {' · '}{result.issue ? 'Manual review' : result.checklist?.business_days ? 'Checklist complete' : 'Evidence needed'}
-      </Typography>
-      {result.transfer_cancelled && <Alert severity="info">Pending transfer cancelled.</Alert>}
-      {result.issue && <Alert severity="warning">{issues[result.issue]}</Alert>}
-      {result.checklist && <Findings report={result.checklist} />}
-    </> : phase === 'pending' ? <LinearProgress aria-label="Checking policy" />
+    {phase === 'verifying' ? <LinearProgress aria-label="Verifying policy sources" />
       : phase === 'expired' ? <Alert severity="warning">No saved policy result. Validate and extract the PDF again.</Alert>
       : phase === 'stale' ? <Button onClick={onRefresh} disabled={busy}>Reload latest intake</Button>
+      : withheld ? <>
+        <Alert severity="warning">Could not verify the saved evidence. Findings are hidden. Retry or review the sources manually.</Alert>
+        <Button onClick={run} disabled={busy}>Retry verification</Button>
+      </> : result ? <>
+      {!result.verified_against_sources && <Typography variant="caption" color="text.secondary">
+        {result.replayed ? 'Recovered · No new call' : result.model_calls ? '1 Mistral call' : 'No model call'}
+        {' · '}{result.issue ? 'Manual review' : result.checklist?.business_days ? 'Checklist complete' : 'Evidence needed'}
+      </Typography>}
+      {result.transfer_cancelled && <Alert severity="info">Pending transfer cancelled.</Alert>}
+      {result.issue && <Alert severity="warning">{issues[result.issue]}</Alert>}
+      {result.checklist && <>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <Button variant="outlined" size="small" startIcon={<FactCheckOutlinedIcon />} onClick={run} disabled={busy}>
+            {result.verified_against_sources ? 'Verify again' : 'Verify policy'}
+          </Button>
+          <Typography variant="caption" color="text.secondary">Local check · No model call</Typography>
+        </Stack>
+        <Findings report={result.checklist} verified={result.verified_against_sources} />
+      </>}
+    </> : phase === 'pending' ? <LinearProgress aria-label="Checking policy" />
       : phase === 'recover' ? <>
         <Alert severity="warning">Could not verify the result. Recovery checks for a saved response only.</Alert>
         <Button onClick={run} disabled={busy}>Recover policy result</Button>

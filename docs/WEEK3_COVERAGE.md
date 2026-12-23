@@ -7,10 +7,10 @@
 | Capability | Current evidence | Remaining work |
 | --- | --- | --- |
 | 1. Extract terms | [Mistral extraction](../loan-user-agentic-python-service/src/review/extraction.py) finds fields in different layouts. The service verifies quotes and pages. Reviewers can resolve competing values. | Include one disputed field and its correction in the final walkthrough. |
-| 2. Check the rules | The [policy specialist](../loan-user-agentic-python-service/src/review/policy.py) checks requirements, receipts, owner and target. [Dated retrieval](W3.3.2_DEMO.md) demonstrates a policy coverage gap. [Rule selection](W3.3.3_DEMO.md) shows when timing applies and cites the counting and hold conditions. | Finish the remaining verification and conflict checks in W3.3.4–5. |
+| 2. Check the rules | The [policy specialist](../loan-user-agentic-python-service/src/review/policy.py) checks requirements, receipts, owner and target. [Dated retrieval](W3.3.2_DEMO.md) demonstrates a coverage gap. [Rule selection](W3.3.3_DEMO.md) cites conditions. [Verification](W3.3.4_DEMO.md) checks the application evidence and reads the applicable policy again. | Handle conflicting policy evidence in W3.3.5 and show the reviewer what needs resolution. |
 | 3. Explain exceptions and summarize | The current output identifies missing receipts and conditions that require manual review. | Build a distinct **Exception and Review Specialist** in W3.4. Give it verified findings and deterministic calculations. Return a cited draft, unresolved issues and the next action. Keep loan decisions and writes outside its authority. |
 | Orchestrate the specialists | The [supervisor](../loan-user-agentic-python-service/src/review/supervisor.py) enforces allowed steps and budgets. The existing widget starts separate consented extraction and policy graphs. | Connect all three specialists through one revision-bound review. Test stop, correction, failure and continuation. The supervisor coordinates the specialists and does not count as the third one. |
-| Sample output | The [live policy evidence PDF](W3.3.3_POLICY_EVIDENCE.pdf) compares two versions of the same file. | Save a reproducible end-to-end brief with a reference to each source page, a justified exception or handoff, and the next action. |
+| Sample output | The [live verification PDF](W3.3.4_POLICY_EVIDENCE.pdf) compares two versions of the same file and shows the policy rows. | Save a reproducible end-to-end brief with a reference to each source page, a justified exception or handoff, and the next action. |
 
 ## What the syllabus adds
 
