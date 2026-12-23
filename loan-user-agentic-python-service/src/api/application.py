@@ -21,6 +21,7 @@ from src.review import pdf_check
 from src.review.application_fields import ExtractionResult, PageText
 from src.review.clarification import Change, Clarifications, ClarificationState, CurrencyMismatch, StaleRevision
 from src.review.models import ApplicationResult, PdfCheck
+from src.review.policy_models import PolicyRequest, PolicyResult
 
 router = APIRouter(prefix="/review", tags=["review"])
 NO_STORE = {"Cache-Control": "no-store"}
@@ -274,6 +275,8 @@ async def _clarifications(session: UUID, extraction: UUID, validation: UUID,
             result = updated.view(source, cancelled=chat.pending is not None)
             chat.take_turn()
             receipt.clarifications = updated
+            receipt.policy_revision = None
+            receipt.policy_result = None
             return result
     except StaleRevision:
         raise HTTPException(409, "Reload the latest answers.", headers=NO_STORE) from None
@@ -301,3 +304,68 @@ async def clarify_application(
 ) -> Clarifications:
     _require_extraction(request, response)
     return await _clarifications(x_review_session, x_review_request, x_validation_request, change)
+
+
+async def _policy(request: Request, response: Response, session: UUID, extraction: UUID,
+                  validation: UUID, revision: int, *, recover: bool) -> PolicyResult:
+    _require_extraction(request, response)
+    graph = request.app.state.policy_graph
+    if not recover and request.headers.getlist("x-share-policy-product") != ["mistral"]:
+        raise HTTPException(422, "Confirm sharing the training product with Mistral.", headers=NO_STORE)
+    limit = Deadline(monotonic() + TURN_TIMEOUT_SECONDS)
+    try:
+        async with asyncio.timeout(TURN_TIMEOUT_SECONDS), retained_session(session) as chat:
+            receipt = chat.review_receipt(extraction) if chat else None
+            source = receipt.result if receipt else None
+            if (not isinstance(source, ExtractionResult) or not source.fields
+                    or source.request_id != extraction or source.validation_id != validation):
+                raise HTTPException(410, "No matching intake.", headers=NO_STORE)
+            current = receipt.clarifications or ClarificationState()
+            if current.revision != revision:
+                raise HTTPException(409, "Reload the latest answers.", headers=NO_STORE)
+            intake = current.view(source)
+            if intake.intake.status != "ready_for_policy":
+                raise HTTPException(422, "Resolve intake evidence first.", headers=NO_STORE)
+            if recover or receipt.policy_revision is not None:
+                previous = receipt.policy_result
+                if not previous or receipt.policy_revision != revision:
+                    raise HTTPException(410, "No completed policy check.", headers=NO_STORE)
+                return previous.model_copy(update={"replayed": True, "model_calls": 0, "transfer_cancelled": False})
+
+            # Reserve before dispatch. A timeout cannot silently retry a paid call.
+            receipt.policy_revision = revision
+            pending, _, _ = chat.take_turn()
+            result = await asyncio.to_thread(graph.run, source, intake, session, limit, pending is not None)
+            result = PolicyResult.model_validate(result)
+            if (result.extraction_id != extraction or result.validation_id != validation
+                    or result.revision != revision or result.replayed
+                    or result.transfer_cancelled != (pending is not None)):
+                raise ValueError("Mismatched policy receipt")
+            receipt.policy_result = result
+            return result
+    except HTTPException:
+        raise
+    except TimeoutError:
+        raise HTTPException(504, "Policy check timed out.", headers=NO_STORE) from None
+    except Exception:
+        raise HTTPException(503, "Unable to verify the training policy.", headers=NO_STORE) from None
+    finally:
+        limit.closed = True
+
+
+@router.post("/application/extract/policy")
+async def check_policy(
+    request: Request, response: Response, check: PolicyRequest, x_review_session: UUID = Header(),
+    x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> PolicyResult:
+    return await _policy(request, response, x_review_session, x_review_request,
+                         x_validation_request, check.revision, recover=False)
+
+
+@router.get("/application/extract/policy")
+async def recover_policy(
+    request: Request, response: Response, revision: int, x_review_session: UUID = Header(),
+    x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> PolicyResult:
+    return await _policy(request, response, x_review_session, x_review_request,
+                         x_validation_request, revision, recover=True)

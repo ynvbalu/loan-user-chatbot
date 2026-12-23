@@ -22,7 +22,9 @@ With `LLM_PROVIDER=mistral`, a successful check offers **Extract fields with Mis
 
 In **Clarify application**, select a cited value for a conflict or supply a missing field. Choose **Leave open** if you need more evidence. The original quotes stay visible. [Reviewer answers](loan-user-agentic-python-service/README.md#application-clarification) stay in the local session, with no further model calls. Try the [two-file walkthrough](docs/W3.2.3_DEMO.md).
 
-**Intake check** shows how many fields have PDF evidence. Open **Review field sources** to see the current values and pages. A typed answer can close a question while the file still needs evidence. Try the [three-file walkthrough](docs/W3.2.4_DEMO.md). **Ready for policy review** covers the displayed fields only. A policy specialist still needs to check the required documents.
+**Intake check** shows how many fields have PDF evidence. Open **Review field sources** to see the current values and pages. A typed answer can close a question while the file still needs evidence. Try the [three-file walkthrough](docs/W3.2.4_DEMO.md). **Ready for policy review** covers the displayed fields only.
+
+When ready, open **Policy specialist**, confirm sharing the matched product and training clauses with Mistral, and choose **Run policy check**. The specialist checks the reported receipts against the required documents for a home, personal or business loan. Open **Policy sources** to inspect the exact rules. The review target appears only when all required receipts are cited. Try the [two business applications](docs/W3.3.1_DEMO.md). This training check never decides a loan or calculates a deadline.
 
 | Question | Where to look |
 | --- | --- |

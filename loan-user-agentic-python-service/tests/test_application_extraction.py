@@ -44,6 +44,23 @@ def parse(pages, *facts):
 
 
 class FieldTests(unittest.TestCase):
+    def test_shortened_receipt_quotes_must_preserve_document_status(self):
+        key, day = "item:Cash-flow summary", "9 December 2026"
+        for prefix, quote, suffix in (
+            ("Expected: ", "Cash-flow summary 9 December 2026", ""),
+            ("Still awaiting ", "Cash-flow summary 9 December 2026", ""),
+            ("", "Cash-flow summary received 9 December 2026", " - rejected"),
+            ("", "Cash-flow summary 9 December 2026", " (not received)"),
+        ):
+            with self.subTest(prefix=prefix, suffix=suffix):
+                proof = parse((prefix + quote + suffix,), fact(key, day, quote))[key]
+                self.assertEqual((proof.status, proof.invalid_pages), ("verify", (1,)))
+        quote = "Cash-flow summary received 9 December 2026"
+        repeated = parse((quote + "\nExpected: " + quote,), fact(key, day, quote))[key]
+        self.assertEqual(repeated.status, "verify")
+        valid = parse(("Application form pending\n" + quote,), fact(key, day, quote))[key]
+        self.assertEqual(valid.status, "supported")
+
     def test_cited_currency_survives_a_numeric_only_model_value(self):
         for raw, expected in (("CAD 49,000", "CAD"), ("49,000 cad", "CAD"),
                               ("€49,000", "EUR"), ("49,000 €", "EUR"), ("£ 49,000", "GBP"),
@@ -196,7 +213,7 @@ class FieldTests(unittest.TestCase):
         self.assertEqual(fields["product"].status, "supported")
 
 
-class ExtractionTests(unittest.TestCase):
+class ApplicationFixture(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, REVIEW_GRAPH_ENABLED="true"))
         self.enterContext(patch.object(settings, "LLM_PROVIDER", Provider.MISTRAL))
@@ -231,6 +248,8 @@ class ExtractionTests(unittest.TestCase):
         return self.api.put(CLARIFY, json=change,
                             headers={**self.headers, "Content-Type": "application/json", **headers})
 
+
+class ExtractionTests(ApplicationFixture):
     def extract_for_intake(self, *extra, omit_rate=False, rate="6.5%", next_page="USD 49,000"):
         data = document(*PAGES, f"36 months at {rate} on 7 December 2026", next_page, "USD 50,000")
         self.assertEqual(self.validate(data), "valid")

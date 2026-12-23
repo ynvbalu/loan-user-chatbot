@@ -1,5 +1,23 @@
 # Implementation progress
 
+## 2026-12-23 · W3.3.1 review of PR #71
+
+**Findings and fixes.** [D76](DECISION_LOG.md#d76--keep-policy-results-tied-to-their-evidence-and-workflow) addresses three failures. A shortened quote could hide a pending or rejected receipt. The supervisor could accept a finding from the other policy workflow. A checklist could disagree with the cited row. The service checks the original receipt line, separates live and sample transitions and verifies the final checklist before saving it. The browser checks the rows again, preserves an unchanged result across rechecks or canceled edits and drops it after a saved change.
+
+**Regression evidence.** Before the fix, nine Python assertions and two Chrome scenarios failed. An initial fix also flagged identical repeated quotes. Checking each occurrence for conflicting status restored that case. All 37 focused Python tests, 69 application tests and four focused Chrome scenarios passed. Three additional local API checks used simulated model responses. The [two demo files](W3.3.1_DEMO.md) produced three of four and four of four receipts respectively. Only the complete file showed four business days. An expected receipt with a shortened quote blocked the policy call. The [original live evidence](W3.3.1_POLICY_EVIDENCE.pdf) is unchanged.
+
+**Full rerun on macOS.** All 697 Python tests passed in each of eight configurations and the locked environment. All 261 scripted Chrome checks, the separate live Mistral dashboard smoke test and nine Java tests passed. Lint, TypeScript, production build, Poetry lock and wheel verification passed. Vite warned about bundle size. Four financial previews passed, 330 policy chunks matched and all 60 saved evaluation rows verified offline. This review did not rerun Windows, the live policy walkthrough or the paid financial benchmark.
+
+## 2026-12-23 · W3.3.1 Policy Specialist Agent
+
+The [live demo evidence (PDF)](W3.3.1_POLICY_EVIDENCE.pdf) includes six Chrome captures of the partial application, the updated file and the cited policy clauses.
+
+**What changed.** [D75](DECISION_LOG.md#d75--verify-the-policy-selection-before-comparing-receipts) adds a consented policy step to a ready Application PDF revision. The [specialist](../loan-user-agentic-python-service/src/review/policy.py) verifies Mistral's selection against the training tables and compares the cited receipt dates locally. The [widget](../loan-user-frontend/src/components/ApplicationPolicy.tsx) shows missing receipts, the review desk and the conditional timing rule. It supports read-only recovery. Changing an answer invalidates the result.
+
+**Live checks.** The [two-file walkthrough](W3.3.1_DEMO.md) reproduced a missing cash-flow summary and a complete business file in Chrome. The complete run cited 11 of 11 fields and all four receipts. The four-business-day target, day-zero condition and hold rule matched the original pages. Two earlier windows closed during the partial example. Five live Mistral calls succeeded across both files, including one repeated extraction. The captioned replay and locally generated narration were checked separately. No deadline, attachment authentication, credit decision or durable case was produced.
+
+**Regression checks on macOS.** All 66 focused application tests, three focused browser scenarios, 693 Python tests in each of eight configurations and the locked environment, 260 scripted Chrome tests, the separate live Mistral smoke test and nine Java tests passed. A TypeScript styling error was fixed and the browser launcher was retried with the installed Maven path. Lint, TypeScript, production build, Poetry lock and wheel checks, four financial previews, 330 reproduced policy chunks and 60 saved evaluation rows passed. Vite warned about bundle size. Windows, the future 30-case evaluation and a new paid financial benchmark were outside this run.
+
 ## 2026-12-22 · W3.2.4 review of PR #70
 
 **Findings and fixes.** A numeric-only model value could pair CAD 49,000 with USD from another page or hide a difference between fixed and variable rates. Using the first match in a quote could also select the wrong occurrence of a repeated number. Five new Python tests and one Chrome scenario reproduced these problems. [D74](DECISION_LOG.md#d74--preserve-units-in-intake-evidence) keeps adjacent qualifiers only when the quote supports them. Incomplete or ambiguous citations now flag the affected page and prevent a ready result.

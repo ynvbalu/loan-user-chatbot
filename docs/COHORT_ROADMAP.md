@@ -1,5 +1,9 @@
 # Cohort roadmap
 
+**PR #71 review.** Check that a shortened quote cannot turn a pending document into a receipt. Keep sample and live policy outcomes separate. Require the rendered checklist, owner and target to match their sources and retain the current result when rechecking unchanged intake.
+
+**W3.3.1 · Policy Specialist Agent.** [Check policy](WEEK3_IMPLEMENTATION_PLAN.md#w331--policy-specialist-agent) from a cited intake revision. Test partial and complete receipt lists, unsupported products, invalid model selections, stale editions and safe replay. Keep the timing target conditional and leave deadline calculations for W3.4.
+
 **PR #70 review.** Check that shortening a monetary value or rate cannot erase a conflict or make a file ready with an incomplete citation. Keep the other fields available for review.
 
 **W3.2.4 · Complete intake validation.** [Check the current evidence](WEEK3_IMPLEMENTATION_PLAN.md#w324--complete-intake-validation) in the existing Application PDF panel. Show open fields, evidence gaps and readiness on first load, edits and recovery. Test a cited selection, a reviewer entry and a complete file with no questions. Policy checks are next.

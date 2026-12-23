@@ -1,6 +1,14 @@
 # Decision log
 
-Status as of 2026-12-22. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-23. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D76 · Keep policy results tied to their evidence and workflow
+
+**Adopted · 2026-12-23.** Check the source line for each receipt quote, including repeated matches on the cited page. Reject ambiguous statuses. Give the live policy workflow its own allowed transitions so sample retries and drafts cannot run there. Verify the ordered requirements, owner and conditional timing against the cited clauses before saving or showing a checklist. Keep a verified result in the open panel across an unchanged intake check or canceled edit. A saved edit requires a fresh check. The status check covers known wording on the same line and cannot authenticate an attachment.
+
+## D75 · Verify the policy selection before comparing receipts
+
+**Adopted · 2026-12-22.** Run a separate LangGraph policy assignment on a ready intake revision. Retrieve the known checklist and timing sections by exact edition and verify the original library bytes. Ask Mistral to identify the matching requirements. Reconstruct the rows and compare named receipts locally. This limits what the second call receives and prevents a plausible neighboring target from passing. New layouts require review before use. A missing item withholds timing. A new answer invalidates the saved result.
 
 ## D74 · Preserve units in intake evidence
 

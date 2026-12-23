@@ -13,7 +13,7 @@ Worker = Literal["intake", "policy", "retrieve", "assess", "extract"]
 Terminal = Literal["needs_evidence", "draft", "cite", "insufficient", "manual_review", "show_fields"]
 Finding = Literal["missing_items", "file_complete", "policy_timeout", "policy_ready",
                   "no_passages", "invalid_passages", "passages_found", "verified", "unsupported", "unverified",
-                  "fields_ready", "fields_incomplete"]
+                  "fields_ready", "fields_incomplete", "checklist_ready", "incomplete_checklist"]
 
 
 @dataclass(frozen=True)
@@ -30,7 +30,7 @@ class Contract(BaseModel):
 
 class Decision(Contract):
     step: Worker | Terminal
-    reason: Finding | Literal["sample_selected", "source_selected", "application_validated", "no_progress",
+    reason: Finding | Literal["sample_selected", "source_selected", "application_validated", "intake_validated", "no_progress",
                               "invalid_transition", "step_limit", "call_limit", "retry_exhausted"]
 
 
@@ -103,12 +103,18 @@ _NEXT: dict[tuple[Worker, Finding], Worker | Terminal] = {
     ("assess", "verified"): "cite",
     ("assess", "unverified"): "manual_review",
 }
+# The sample graph can retry and draft. A live policy assignment can do neither.
+_LIVE_POLICY: dict[tuple[Worker, Finding], Worker | Terminal] = {
+    ("policy", "checklist_ready"): "cite",
+    ("policy", "incomplete_checklist"): "needs_evidence",
+    ("policy", "unverified"): "manual_review",
+}
 _CALLS = {"policy", "retrieve", "assess", "extract"}
 
 
 @dataclass(frozen=True)
 class Supervisor:
-    start: Literal["intake", "retrieve", "extract"]
+    start: Literal["intake", "retrieve", "extract", "policy"]
     max_steps: int
     max_calls: int = 2
 
@@ -117,7 +123,7 @@ class Supervisor:
         remaining()
         calls = sum(d.step in _CALLS for d in history)
         first_reason = {"intake": "sample_selected", "retrieve": "source_selected",
-                        "extract": "application_validated"}[self.start]
+                        "extract": "application_validated", "policy": "intake_validated"}[self.start]
         if not history:
             if observation is not None:
                 return Decision(step="manual_review", reason="invalid_transition")
@@ -127,8 +133,9 @@ class Supervisor:
             last = history[-1].step
             if last not in ("intake", "policy", "retrieve", "assess", "extract"):
                 raise ValueError("A terminal review cannot resume")
+            transitions = _LIVE_POLICY if self.start == "policy" else _NEXT
             if history[0].step != self.start or history[0].reason != first_reason or any(
-                _NEXT.get((before.step, after.reason)) != after.step
+                transitions.get((before.step, after.reason)) != after.step
                 for before, after in zip(history, history[1:])
             ):
                 return Decision(step="manual_review", reason="invalid_transition")
@@ -137,7 +144,7 @@ class Supervisor:
                     or type(observation.attempt) is not int or observation.attempt != attempts):
                 return Decision(step="manual_review", reason="no_progress")
             reason = observation.finding
-            step = _NEXT.get((last, reason))
+            step = transitions.get((last, reason))
             if step is None:
                 return Decision(step="manual_review", reason="invalid_transition")
             if last == "policy" and step == "policy" and attempts >= 2:

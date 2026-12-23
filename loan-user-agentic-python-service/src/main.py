@@ -75,11 +75,14 @@ def create_app(metrics_path: Path | None = METRICS_DB_PATH) -> FastAPI:
     app.state.review_graph = create_review_graph()
     app.state.upload_slots = asyncio.Semaphore(2)
     app.state.extraction_graph = None
+    app.state.policy_graph = None
     app.state.evidence_graph = None
     if app.state.review_graph is not None:
         if settings.LLM_PROVIDER == Provider.MISTRAL:
             from src.review.extraction import ExtractionGraph
+            from src.review.policy import PolicyGraph
             app.state.extraction_graph = ExtractionGraph()
+            app.state.policy_graph = PolicyGraph()
         from src.core import financial_chat
         if financial_chat.sources():
             from src.review.evidence import EvidenceGraph

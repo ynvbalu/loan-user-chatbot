@@ -63,11 +63,19 @@ def install(provider):
         assert request.url.host == host and request.url.path == "/v1/chat/completions"
         messages = body["messages"]
         if not body.get("stream"):
-            if body.get("response_format", {}).get("json_schema", {}).get("name") == "application_facts":
+            schema = body.get("response_format", {}).get("json_schema", {}).get("name")
+            if schema == "policy_selection":
+                payload = json.loads(messages[-1]["content"])
+                assert provider == "mistral" and "tools" not in body and set(payload) == {"product", "clauses"}
+                assert payload["product"] == "Business loan" and len(payload["clauses"]) == 4
+                fields = {"required_items": ["Application form", "Income summary", "Business profile", "Cash-flow summary"],
+                          "review_owner": "Enterprise desk", "business_days": 4}
+            elif schema == "application_facts":
                 pages = json.loads(messages[-1]["content"])
                 assert provider == "mistral" and "tools" not in body
+                product = "Business loan" if "Facility: Business loan" in pages[0]["text"] else "Equipment loan"
                 examples = [
-                    ("product", 1, "Equipment loan", "Facility: Equipment loan"),
+                    ("product", 1, product, "Facility: " + product),
                     ("asset_cost", 1, "USD 75,000", "Costs USD 75,000"),
                     ("amount", 1, "USD 48,000", "we seek USD 48,000"),
                     ("reference", 2, "JW-021", "Dossier JW-021"),
@@ -81,6 +89,10 @@ def install(provider):
                         ("rate", 1, "6.5%", "36 months at 6.5%"),
                         ("received", 1, "7 December 2026", "Received 7 December 2026"),
                     ])
+                for label in ("Application form", "Income summary", "Business profile", "Cash-flow summary"):
+                    if label in pages[1]["text"]:
+                        day = "9 December 2026" if label == "Cash-flow summary" else "7 December 2026"
+                        examples.append(("item:" + label, 2, day, label + " received " + day))
                 assert all(quote in pages[page - 1]["text"] for _, page, _, quote in examples)
                 fields = {"facts": [dict(field=field, page=page, value=value, quote=quote,
                                          uncertain=not has_terms and field == "amount" and page == 2)

@@ -113,11 +113,17 @@ def _span(text: str, span: str) -> re.Match | None:
     return re.search(r"(?<!\w)(?<!\d[.,])" + re.escape(span) + r"(?!\w|[.,]\d)", text)
 
 
+_UNCONFIRMED_RECEIPT = re.compile(
+    r"\b(?:expected|awaiting|pending|missing|requested|outstanding|rejected|due|scheduled|"
+    r"anticipated|unconfirmed|unreceived|not (?:yet )?(?:received|provided|submitted|accepted))\b", re.I)
+
+
 def _proof(fact: Fact, pages: tuple[str, ...]) -> tuple[str, str] | None:
     quote, value = _words(fact.quote), _words(fact.value)
     if fact.page > len(pages):
         raise ValueError("Unknown application page")
-    page = pages[fact.page - 1]
+    lines = pages[fact.page - 1]
+    page = lines.replace("\n", " ")
     cited = _span(page, quote)
     match = _span(quote, value)
     if not match or not _span(page, value):
@@ -126,6 +132,14 @@ def _proof(fact: Fact, pages: tuple[str, ...]) -> tuple[str, str] | None:
         # The value is on this page, but the quoted context cannot be reproduced.
         # Never show the proposed value or quote, or search a different page.
         return None
+    if fact.field.startswith("item:"):
+        # A shortened quote can silently drop "Expected:" or "(not received)".
+        # Preserve line boundaries so another entry's status does not bleed over.
+        for occurrence in cited.re.finditer(page):
+            start = lines.rfind("\n", 0, occurrence.start()) + 1
+            end = lines.find("\n", occurrence.end())
+            if _UNCONFIRMED_RECEIPT.search(page, start, end if end >= 0 else len(page)):
+                return None
     before = page[:cited.start() + match.start()]
     after = page[cited.start() + match.end():]
     if fact.field in ("amount", "asset_cost", "cash_flow", "rate"):
@@ -224,7 +238,8 @@ def normalize_value(key: str, raw: str) -> dict[str, str]:
 
 
 def bind(source: PageText, facts: tuple[Fact, ...]) -> tuple[ApplicationField, ...]:
-    pages = tuple(_words(text) for text in source.texts)
+    pages = tuple("\n".join(_words(line) for line in text.splitlines() if line.strip())
+                  for text in source.texts)
     keys = dict.fromkeys(CORE)
     evidence = defaultdict(list)
     uncertain = defaultdict(list)

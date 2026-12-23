@@ -1,5 +1,13 @@
 # Brainstorming and open questions
 
+## PR #71 · When is a cited receipt reliable?
+
+An exact excerpt can omit a status such as “expected” from the same line. Check that context and keep ambiguous entries open for review. A correct response shape can also hide a missing requirement or another product’s target. Check the full row before saving and displaying the result. Keep the verified result with its intake revision so canceling an edit does not invite a second request.
+
+## W3.3.1 · How should the specialist choose a policy?
+
+The processor needs a checklist, the desk and the conditions behind the target. A broad similarity search might miss the common clause or return an adjacent row. The two source IDs are known, so retrieve their reviewed sections directly. Keep the rules in the documents and verify Mistral's proposed cells against the original rows. A receipt log establishes what the application reports. Confirming that each attachment is usable remains a separate review.
+
 ## PR #70 · What does a number alone prove?
 
 The same percentage can appear beside both fixed and variable terms. A second request in CAD can also lose its currency if extraction returns only the digits. Check the immediate page context and keep only qualifiers covered by the quote. Ask for evidence when the citation is too short.

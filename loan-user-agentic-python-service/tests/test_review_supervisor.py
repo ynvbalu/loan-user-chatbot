@@ -33,6 +33,26 @@ class SupervisorTests(unittest.TestCase):
             with self.subTest(step=step), self.assertRaises(ValueError):
                 self.public.decide((Decision(step=step, reason="verified"),), self.found)
 
+    def test_live_and_sample_policy_findings_cannot_cross_workflows(self):
+        live = Supervisor("policy", max_steps=2, max_calls=1)
+        sample = Supervisor("intake", max_steps=4)
+        intake = sample.decide((), None)
+        task = sample.decide((intake,), Observation("intake", "file_complete"))
+        for graph, history, finding in (
+            (live, (live.decide((), None),), "policy_ready"),
+            (live, (live.decide((), None),), "policy_timeout"),
+            (sample, (intake, task), "checklist_ready"),
+            (sample, (intake, task), "incomplete_checklist"),
+            (sample, (intake, task), "unverified"),
+        ):
+            with self.subTest(finding=finding):
+                self.assertEqual(graph.decide(history, Observation("policy", finding)),
+                                 Decision(step="manual_review", reason="invalid_transition"))
+
+        retry = Decision(step="policy", reason="policy_timeout")
+        self.assertEqual(live.decide((live.decide((), None), retry), Observation("policy", "checklist_ready", 2)),
+                         Decision(step="manual_review", reason="invalid_transition"))
+
     def test_inconsistent_start_or_previous_over_budget_call_cannot_authorize_success(self):
         wrong_start = Decision(step="retrieve", reason="sample_selected")
         self.assertEqual(self.public.decide((wrong_start,), self.found).step, "manual_review")
