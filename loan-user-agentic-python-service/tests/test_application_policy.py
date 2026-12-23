@@ -26,7 +26,7 @@ COMPLETE_REFS = {**DOCUMENT_REFS, "target_row": "B3", "day_zero": "T2", "count_f
                  "weekdays": "H1", "holiday_calendar": "H2", "pause": "H3", "resume": "H4"}
 
 
-class PolicyTests(ApplicationFixture):
+class PolicyFixture(ApplicationFixture):
     @classmethod
     def setUpClass(cls):
         cls.library = policy.ingest()
@@ -70,6 +70,8 @@ class PolicyTests(ApplicationFixture):
     def verify(self, revision=1, **headers):
         return self.api.get(POLICY + "/verify", headers={**self.headers, **headers}, params={"revision": revision})
 
+
+class PolicyTests(PolicyFixture):
     def test_browser_references_match_all_reviewed_policy_quotes(self):
         path = Path(__file__).resolve().parents[2] / "loan-user-frontend/src/services/policySources.json"
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), reviewed_quotes(self.library))

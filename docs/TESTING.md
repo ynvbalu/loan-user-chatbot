@@ -4,6 +4,13 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+For W3.4.1, run the [exception tests](../loan-user-agentic-python-service/tests/test_application_exceptions.py) with the application suite. The [Chrome tests](../e2e/tests/chatbot.spec.ts) matching `exception specialist` require simulated Mistral and review enabled. Use the [two-file walkthrough](W3.4.1_DEMO.md) separately for live calls.
+
+- Confirm that only verified checklists offer **Review exceptions**. Test missing consent, repeated identifiers, stale revisions, corrections, changed sources, reset and recovery. Invalid findings must withhold the draft. No recovery can repeat a paid call or cancel a later transfer.
+- Check December 9 as day zero and December 15 as the provisional four-day target. The partial file must request only the cash-flow summary. Test the home loan with its applicable five-day target.
+- Exercise narrow screens and keyboard controls. Alter a counted day, source page, missing item and revision in separate responses. Each must hide the draft. A matching recovery GET restores it.
+- Change a rule during the simulated call. Assert HTTP 412, no saved draft and one call even after restoring the rule. Check that expired, conflicting or unavailable evidence hides prior findings and returns keyboard focus to **Retry verification**. After **Verify again**, a saved review must use GET. An exhausted attempt without a response must offer a manual check.
+
 For W3.3.5, run the [policy tests](../loan-user-agentic-python-service/tests/test_application_policy.py) and the nine [Chrome scenarios](../e2e/tests/chatbot.spec.ts) matching `policy specialist` with review enabled and simulated Mistral. Check the [home and business examples](W3.3.5_DEMO.md) separately with consent for live calls.
 
 - Expect the home loan comparison to cite five days on page 2 and exclude seven days on page 1. Open it with Enter at 375 pixels. Incomplete files must expose neither target. Equal business targets need no comparison.

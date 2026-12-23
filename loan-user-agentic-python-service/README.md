@@ -118,6 +118,24 @@ For [W3.3.5](../docs/W3.3.5_DEMO.md), a checklist includes `earlier_targets`. Ea
 
 The issues `overlapping_editions` and `conflicting_rules` stop policy selection before a model call. The supervisor reports `manual_review` and the response has no checklist. Have the policy owner check the effective ranges or competing rows. A newly corrected source requires a fresh review.
 
+## Exception and review specialist
+
+With file review and Mistral enabled, [W3.4.1](../docs/W3.4.1_DEMO.md) follows a supported policy check. Send a bodyless `POST /api/v1/review/application/extract/policy/exceptions?revision=1` for revision 1 with the same `X-Review-Session`, `X-Review-Request` and `X-Validation-Request` identifiers plus `X-Share-Exception-Evidence: mistral`. Supply each identifier and the current revision exactly once. The server rechecks the saved policy against current evidence before reserving the first request. That reservation cancels a pending transfer.
+
+The [specialist](src/review/exceptions.py) makes at most one tool-free Mistral call per intake revision. It sends the required and reported item names and two training instructions. Dates, values, original quotes and file identifiers stay local for this call. The [validator](src/review/exception_models.py) checks the proposed action, missing items and supporting rule. Python counts weekdays after the last required receipt only for complete checklists. The result assumes no holds and the training calendar has no holidays. The browser checks the calendar and source references independently.
+
+The server reads the policy again after the model responds and before saving its result. A change blocks publication and leaves the attempt reserved. On a successful policy verification GET, `exception_status` is `null` for an unused attempt, `saved` for a completed review or `unavailable` for an attempt without a saved result. Only the verification endpoint reports this state.
+
+Use a bodyless GET on the exception URL with the three identifiers for recovery. It rechecks the saved evidence without a provider call or a transfer change. Repeated POSTs also recover the result. A timeout leaves the original reservation in place. Never retry it as a new paid request. Intake edits clear both saved results. A reset or process restart discards the session.
+
+| Outcome | Response |
+| --- | --- |
+| Missing reported receipts | `needs_evidence` with the required names still missing, no day zero and no counted days |
+| Complete reported receipts | `draft` with application pages, policy references and provisional counted weekdays |
+| Unsupported model recommendation | `manual_review` with no draft |
+| Changed evidence | HTTP 412. Withhold findings and recheck the policy |
+| Stale, missing or unsupported input | HTTP 409, 410 or 422. Refresh the revision or obtain current evidence |
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

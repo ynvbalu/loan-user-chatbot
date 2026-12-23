@@ -2,6 +2,16 @@
 
 Status as of 2026-12-23. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D85 · Recheck policy before saving an exception review
+
+**Adopted · 2026-12-23.** Read current sources before reserving the paid call and again before saving its result. The second local read adds latency but prevents a changed rule from producing a stale date. Keep the attempt reserved on failure. Report whether a review is saved or unavailable during local verification. Recovery still checks the evidence before showing a draft.
+
+## D84 · Verify exception recommendations before displaying a draft
+
+**Adopted · 2026-12-23.** A separate [LangGraph specialist](../loan-user-agentic-python-service/src/review/exceptions.py) reconciles required and reported document names using two applicable training instructions. A person explicitly requests this call. Local code checks the recommendation, binds the citations to the saved intake revision and calculates a weekday baseline. No complete file means no date. An unsupported answer yields manual review. A changed source prevents both selection and recovery.
+
+This preserves evidence pages and keeps the model away from amounts, dates and lending decisions. The original selection remains in temporary session memory. The review assumes no holds until documented hold evidence is supported. See the [worked example](W3.4.1_DEMO.md).
+
 ## D83 · Preserve source rows when detecting conflicts
 
 **Adopted · 2026-12-23.** The [policy parser](../loan-user-agentic-python-service/src/review/policy_models.py) compares product names without differences in spacing or case. Citations and model options keep the exact source text. The [browser](../loan-user-frontend/src/services/policy.ts) distinguishes a missing historical product from an ambiguous table. Repeated headings across PDF pages stop selection or invalidate a fresh check. This keeps competing targets out of paid selection while preserving the original receipt for recovery.

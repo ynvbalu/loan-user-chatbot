@@ -24,7 +24,7 @@ In **Clarify application**, select a cited value for a conflict or supply a miss
 
 **Intake check** shows how many fields have PDF evidence. Open **Review field sources** to see the current values and pages. A typed answer can close a question while the file still needs evidence. Try the [three-file walkthrough](docs/W3.2.4_DEMO.md). **Ready for policy review** covers the displayed fields only.
 
-When ready, open **Policy specialist**, confirm sharing the matched product and training clauses with Mistral, and choose **Run policy check**. **Why these policies apply** shows how the application date selects the checklist and the last required receipt selects the timing rule. Expand **Policy sources** to verify the product row. Missing receipts withhold timing. Uncovered dates require manual review. The chatbot does not calculate a deadline or decide a loan.
+When ready, open **Policy specialist**, confirm sharing the matched product and training clauses with Mistral, and choose **Run policy check**. **Why these policies apply** shows how the application date selects the checklist and the last required receipt selects the timing rule. Expand **Policy sources** to verify the product row. Missing receipts withhold timing. Uncovered dates require manual review.
 
 Open **View rules** to see the required documents, any missing item and the pages supporting each condition. Once the final required receipt arrives, this panel shows day zero, how to count business days and when to pause. Expanding details makes no model calls. Try the [business-loan comparison](docs/W3.3.3_DEMO.md) or read the [three-page evidence PDF](docs/W3.3.3_POLICY_EVIDENCE.pdf).
 
@@ -35,6 +35,8 @@ When a previous policy gives a different target, open **Compare source rows**. F
 Choose **Verify policy** to check a saved finding against the current application evidence and a fresh read of the training policies, including any excluded row. The panel shows the receipts, pages, clause count and result. A verified request for a missing item still blocks timing. If the check fails, the panel hides the finding and offers a retry or a fresh intake check. See the [walkthrough](docs/W3.3.4_DEMO.md) and [live screenshots](docs/W3.3.4_POLICY_EVIDENCE.pdf).
 
 **Recover policy result** reads the original response after an interrupted selection. **Verify again** repeats the source check. Both actions run without another model call. Build both services from the same checkout. The browser checks the [training manifest](loan-user-agentic-python-service/knowledge_base/manifest.json) and [reviewed clause text](loan-user-frontend/src/services/policySources.json). Follow the [update procedure](loan-user-agentic-python-service/README.md#policy-verification) when policies change.
+
+After **Verify policy**, scroll to **Exception and review specialist**. Confirm sharing the required and reported document names and training rules with Mistral, then choose **Review exceptions**. The [walkthrough](docs/W3.4.1_DEMO.md) shows a missing cash-flow summary and a complete file with a provisional first review date. Open **Evidence for this draft** to check the receipts and source pages. A person must check original documents and holds. The chatbot cannot decide or assign a loan.
 
 | Question | Where to look |
 | --- | --- |

@@ -15,6 +15,7 @@ from src.core.models import AvailabilityData, ChatResponse, LoanCountData, Retri
 from src.rag.strategy import SearchStrategy
 from src.review.application_fields import ExtractionResult
 from src.review.clarification import ClarificationState
+from src.review.exception_models import ExceptionResult
 from src.review.policy_models import PolicyResult
 from src.review.models import ApplicationResult, ReviewResult
 
@@ -136,6 +137,8 @@ class ReviewReceipt:
     clarifications: ClarificationState | None = field(default=None, repr=False)
     policy_revision: int | None = None
     policy_result: PolicyResult | None = field(default=None, repr=False)
+    exception_started: bool = False
+    exception_result: ExceptionResult | None = field(default=None, repr=False)
 
 
 @dataclass

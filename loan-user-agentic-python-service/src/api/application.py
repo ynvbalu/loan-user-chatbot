@@ -6,6 +6,8 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
+from functools import partial
 from hashlib import sha256
 from time import monotonic
 from typing import Literal
@@ -16,11 +18,12 @@ from starlette.requests import ClientDisconnect
 
 from src.config.settings import TURN_TIMEOUT_SECONDS
 from src.core.context import ContextLimitExceeded
-from src.core.memory import conversation, retained_review, retained_session
+from src.core.memory import Conversation, ReviewReceipt, conversation, retained_review, retained_session
 from src.core.turn_deadline import Deadline
 from src.review import pdf_check
 from src.review.application_fields import ExtractionResult, PageText
 from src.review.clarification import Change, Clarifications, ClarificationState, CurrencyMismatch, StaleRevision
+from src.review.exception_models import ExceptionResult
 from src.review.models import ApplicationResult, PdfCheck
 from src.review.policy_models import PolicyRequest, PolicyResult
 
@@ -278,6 +281,8 @@ async def _clarifications(session: UUID, extraction: UUID, validation: UUID,
             receipt.clarifications = updated
             receipt.policy_revision = None
             receipt.policy_result = None
+            receipt.exception_started = False
+            receipt.exception_result = None
             return result
     except StaleRevision:
         raise HTTPException(409, "Reload the latest answers.", headers=NO_STORE) from None
@@ -307,8 +312,34 @@ async def clarify_application(
     return await _clarifications(x_review_session, x_review_request, x_validation_request, change)
 
 
+async def _exceptions(request: Request, session: UUID, limit: Deadline, chat: Conversation,
+                      receipt: ReviewReceipt, verify: Callable[[], PolicyResult], recover: bool) -> ExceptionResult:
+    verified = await asyncio.to_thread(verify)
+    if recover or receipt.exception_started:
+        if not receipt.exception_result:
+            raise HTTPException(410, "No completed exception review.", headers=NO_STORE)
+        saved = ExceptionResult.model_validate(receipt.exception_result)
+        saved.check_against(verified)
+        return saved.model_copy(update={"replayed": True, "model_calls": 0, "transfer_cancelled": False})
+
+    # A lost response or timeout cannot submit a second paid request for this revision.
+    receipt.exception_started = True
+    pending, _, _ = chat.take_turn()
+    result = await asyncio.to_thread(request.app.state.exception_graph.checked_run,
+                                     verified, session, limit, pending is not None)
+    result = ExceptionResult.model_validate(result)
+    # The session lock protects the receipt, but policy files can change during a model call.
+    result.check_against(await asyncio.to_thread(verify))
+    if result.transfer_cancelled != (pending is not None):
+        raise ValueError("Unexpected turn status")
+    receipt.exception_result = result
+    return result
+
+
 async def _policy(request: Request, response: Response, session: UUID, extraction: UUID,
-                  validation: UUID, revision: int, *, mode: Literal["select", "recover", "verify"]) -> PolicyResult:
+                  validation: UUID, revision: int, *,
+                  mode: Literal["select", "recover", "verify", "exceptions", "recover_exceptions"]
+                  ) -> PolicyResult | ExceptionResult:
     _require_extraction(request, response)
     # FastAPI selects one scalar from repeated headers or query parameters.
     # Reject ambiguous bindings before reading a receipt or reserving a paid call.
@@ -318,6 +349,12 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
             or request.query_params.getlist("revision") != expected_query or revision < 1):
         raise HTTPException(422, "Specify each review identifier and revision once.", headers=NO_STORE)
     graph = request.app.state.policy_graph
+    if mode in ("exceptions", "recover_exceptions"):
+        if mode == "exceptions" and request.headers.getlist("x-share-exception-evidence") != ["mistral"]:
+            raise HTTPException(422, "Confirm sharing the receipt names and rules with Mistral.", headers=NO_STORE)
+        if set(request.query_params) != {"revision"} or request.headers.getlist("content-length") not in ([], ["0"]) or (
+                "transfer-encoding" in request.headers):
+            raise HTTPException(422, "Use only the saved revision.", headers=NO_STORE)
     if mode == "select" and request.headers.getlist("x-share-policy-product") != ["mistral"]:
         raise HTTPException(422, "Confirm sharing the training product with Mistral.", headers=NO_STORE)
     limit = Deadline(monotonic() + TURN_TIMEOUT_SECONDS)
@@ -338,11 +375,19 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                 previous = receipt.policy_result
                 if not previous or receipt.policy_revision != revision:
                     raise HTTPException(410, "No completed policy check.", headers=NO_STORE)
-                if mode == "verify":
+                if mode in ("verify", "exceptions", "recover_exceptions"):
                     if not previous.checklist:
                         raise HTTPException(422, "No supported policy finding.", headers=NO_STORE)
                     try:
-                        return await asyncio.to_thread(graph.verify_saved, previous, source, intake)
+                        verify = partial(graph.verify_saved, previous, source, intake)
+                        if mode == "verify":
+                            verified = await asyncio.to_thread(verify)
+                            if receipt.exception_started:
+                                status = "saved" if receipt.exception_result else "unavailable"
+                                return verified.model_copy(update={"exception_status": status})
+                            return verified
+                        return await _exceptions(request, session, limit, chat, receipt, verify,
+                                                 recover=mode == "recover_exceptions")
                     except ValueError:
                         raise HTTPException(412, "Cannot confirm the saved policy evidence.", headers=NO_STORE) from None
                 return previous.model_copy(update={"replayed": True, "model_calls": 0, "transfer_cancelled": False})
@@ -392,3 +437,21 @@ async def verify_policy(
 ) -> PolicyResult:
     return await _policy(request, response, x_review_session, x_review_request,
                          x_validation_request, revision, mode="verify")
+
+
+@router.post("/application/extract/policy/exceptions")
+async def review_exceptions(
+    request: Request, response: Response, revision: int, x_review_session: UUID = Header(),
+    x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> ExceptionResult:
+    return await _policy(request, response, x_review_session, x_review_request,
+                         x_validation_request, revision, mode="exceptions")
+
+
+@router.get("/application/extract/policy/exceptions")
+async def recover_exceptions(
+    request: Request, response: Response, revision: int, x_review_session: UUID = Header(),
+    x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> ExceptionResult:
+    return await _policy(request, response, x_review_session, x_review_request,
+                         x_validation_request, revision, mode="recover_exceptions")

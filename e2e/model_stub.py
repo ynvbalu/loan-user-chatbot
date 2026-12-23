@@ -64,7 +64,16 @@ def install(provider):
         messages = body["messages"]
         if not body.get("stream"):
             schema = body.get("response_format", {}).get("json_schema", {}).get("name")
-            if schema == "policy_selection":
+            if schema == "exception_review":
+                payload = json.loads(messages[-1]["content"])
+                assert provider == "mistral" and "tools" not in body
+                assert set(payload) == {"required", "reported", "rules"}
+                assert set(payload["rules"]) == {"all_required", "if_missing"}
+                assert "2026" not in messages[-1]["content"]
+                missing = [name for name in payload["required"] if name not in payload["reported"]]
+                fields = {"action": "request_receipts" if missing else "check_documents", "missing": missing,
+                          "supporting_rule": "if_missing" if missing else "all_required"}
+            elif schema == "policy_selection":
                 payload = json.loads(messages[-1]["content"])
                 assert provider == "mistral" and "tools" not in body and set(payload) == {"product", "clauses", "options"}
                 assert payload["product"] in ("Home loan", "Business loan") and len(payload["clauses"]) in (2, 4)
