@@ -6,6 +6,7 @@ import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
 import type { Answers } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
 import { issues, readPolicy, type Checklist, type Edition, type PolicyResult } from '../services/policy';
+import ApplicationExceptions from './ApplicationExceptions';
 
 type Props = {
   data: Answers; fields: ExtractedField[]; url: string; sessionId: string;
@@ -307,6 +308,9 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
           <Typography variant="caption" color="text.secondary">Local check · No model call</Typography>
         </Stack>
         <Findings report={result.checklist} verified={result.verified_against_sources} />
+        {result.verified_against_sources && <ApplicationExceptions policy={result} sessionId={sessionId}
+          url={url} busy={busy} onBusy={onBusy} onCancelledTransfer={onCancelledTransfer}
+          onInvalid={() => onResult(result, true)} />}
       </>}
     </> : phase === 'pending' ? <LinearProgress aria-label="Checking policy" />
       : phase === 'recover' ? <>

@@ -903,6 +903,85 @@ if (reviewEnabled) {
     const terms = ' 36 months at 6.5% Received 7 December 2026';
     const partial = ['Application form', 'Income summary', 'Business profile'].map(n => n + ' received 7 December 2026');
 
+    async function openExceptions(page: Page, complete = true) {
+      const receipts = complete ? [...partial, 'Cash-flow summary received 9 December 2026'] : partial;
+      const panel = await extractApplication(page, disputedFile(terms, false, receipts));
+      const policy = panel.getByRole('region', { name: 'Policy specialist' });
+      const review = policy.getByRole('region', { name: 'Exception and review specialist' });
+      await policy.getByRole('checkbox').check();
+      await policy.getByRole('button', { name: 'Run policy check' }).click();
+      const verify = policy.getByRole('button', { name: 'Verify policy' });
+      await expect(verify).toBeVisible();
+      await expect(review).toHaveCount(0);
+      await verify.click();
+      const start = review.getByRole('button', { name: 'Review exceptions' });
+      await expect(start).toBeDisabled();
+      await review.getByRole('checkbox').press('Space');
+      await start.press('Enter');
+      return { panel, policy, review };
+    }
+
+    test('exception specialist requests the missing receipt without a date estimate', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 740 });
+      const { review } = await openExceptions(page, false);
+      await expect(review.getByRole('listitem')).toHaveText(['Cash-flow summary']);
+      await expect(review).toContainText('Timing stays blocked');
+      await review.locator('summary').press('Enter');
+      await expect(review).toContainText('DOC-012 v1.0 · §2 · Page 3');
+      await expect(review).not.toContainText('SLA-009');
+      await expect(review).not.toContainText('First review');
+      expect(await review.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    });
+
+    test('exception specialist counts weekdays and clears the draft on file replacement', async ({ page }) => {
+      const { panel, review } = await openExceptions(page);
+      await expect(review).toContainText('First review · 2026-12-15');
+      await expect(review).toContainText('Provisional date assuming no holds');
+      await expect(review).toContainText('2026-12-10 · 2026-12-11 · 2026-12-14 · 2026-12-15');
+      await review.locator('summary').click();
+      await expect(review).toContainText('Cash-flow summary · 2026-12-09 · Page 2');
+      await expect(review).toContainText('SLA-009 v2.0 · §1 · Page 2');
+      await panel.locator('input[type=file]').setInputFiles(disputedFile());
+      await expect(review).toHaveCount(0);
+      await expect(panel).not.toContainText('2026-12-15');
+    });
+
+    test('exception specialist rejects altered dates and citations and recovers by GET', async ({ page }) => {
+      const methods: string[] = [];
+      await page.route(applicationUrl + '/extract/policy/exceptions*', async route => {
+        const req = route.request();
+        methods.push(req.method());
+        expect(req.headers()['x-share-exception-evidence']).toBe(req.method() === 'POST' ? 'mistral' : undefined);
+        expect(req.postData()).toBeNull();
+        expect(new URL(req.url()).search).toBe('?revision=1');
+        const response = await route.fetch();
+        const json = await response.json();
+        if (methods.length === 1) json.draft.counted_days[1] = '2026-12-12';
+        if (methods.length === 2) json.draft.sources[2].page = 1;
+        if (methods.length === 3) json.draft.recommendation.missing = ['Valuation'];
+        if (methods.length === 4) json.revision = 2;
+        await route.fulfill({ response, json });
+      });
+      const { review } = await openExceptions(page);
+      const recover = review.getByRole('button', { name: 'Recover exception review' });
+      for (let i = 0; i < 4; i++) {
+        await expect(recover).toBeVisible();
+        await expect(review).not.toContainText('First review');
+        await recover.click();
+      }
+      await expect(review).toContainText('Recovered locally');
+      await expect(review).toContainText('First review · 2026-12-15');
+      expect(methods).toEqual(['POST', 'GET', 'GET', 'GET', 'GET']);
+    });
+
+    test('exception specialist hides earlier findings after a source mismatch', async ({ page }) => {
+      await page.route(applicationUrl + '/extract/policy/exceptions*', route => route.fulfill({ status: 412 }));
+      const { policy, review } = await openExceptions(page);
+      await expect(policy.getByRole('button', { name: 'Retry verification' })).toBeVisible();
+      await expect(review).toHaveCount(0);
+      await expect(policy).not.toContainText('business days');
+    });
+
     test('policy specialist compares only the home loan rows and verifies the archived source', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 740 });
       const panel = await extractApplication(page, disputedFile(terms, false,

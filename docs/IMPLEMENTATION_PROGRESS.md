@@ -1,5 +1,19 @@
 # Implementation progress
 
+## 2026-12-23 · W3.4.1 Exception and Review Specialist
+
+**Live frontend evidence.** The [Chrome screenshots](W3.4.1_EXCEPTION_EVIDENCE.pdf) show the two fictional business files through extraction, policy selection, local verification and exception review. The partial file had ten cited fields and three receipts. The complete file had eleven cited fields and four receipts. Both completed runs used three live Mistral calls each. One earlier capture stopped after extraction, bringing the capture session total to seven calls. The isolated checks below were separate.
+
+**Change.** The [third specialist](../loan-user-agentic-python-service/src/review/exceptions.py) follows verified policy findings in the existing Application PDF panel. Mistral compares the required and reported document names and selects a next action and its supporting rule. Local checks verify the selection, compute a weekday baseline and bind the draft to the original pages. [D84](DECISION_LOG.md#d84--verify-exception-recommendations-before-displaying-a-draft) explains the limits. Session reset, corrections and evidence changes prevent stale results.
+
+**Live checks.** With simulated intake and policy fixtures, the specialist made two live Mistral calls. The partial business file requested only the cash-flow summary. The complete file reached a draft with four weekdays ending December 15. GET recovery and repeated POSTs made no further calls. The [two-file walkthrough](W3.4.1_DEMO.md) describes the full manual path. Regenerated examples matched both source PDFs. A separate local Chrome check uploaded and validated the complete PDF without sending its text to a provider.
+
+**Focused tests.** Passed 14 specialist tests, 119 application tests and 13 simulated Chrome policy and exception scenarios. A separate check of 14 home, business and personal files varied receipt coverage. The frontend accepted 28 matching selection and recovery responses and withheld 168 altered responses.
+
+**Build and data checks.** Corrected a layout property rejected by TypeScript. Lint, both TypeScript checks, the production build, Poetry lock validation and wheel packaging passed. The existing bundle-size warning remains. The six exported policy clauses matched. Four financial previews passed. Rechecked 330 indexed chunks and 60 saved protocol 8 results offline. The test runner occupied the Vite preview server, so the manual check used the compiled frontend on a separate loopback port.
+
+**Full regression on macOS.** Passed all 747 Python tests in each of eight configurations and again in the locked environment. Nine Java tests, 270 simulated Chrome scenarios and the separate live Mistral dashboard smoke test with three read-only questions passed. Windows and a new paid financial benchmark were outside this run. The baseline assumes no holds. Documented holds, risk flags, referral authority and a consolidated review brief remain open.
+
 ## 2026-12-23 · W3.3.5 review of PR #75
 
 **Findings.** Four new tests reproduced two defects. Spacing or indentation hid competing rows in the current and archived tables, allowing model selection. A repeated PDF heading lost its conflict classification on the original page and escaped verification on another page.

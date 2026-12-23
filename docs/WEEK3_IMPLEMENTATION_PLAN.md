@@ -1,8 +1,8 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.3.5 · Conflicting policy evidence**
+**W3.4.1 · Exception and Review Specialist**
 
-See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). Prioritize the third specialist and an integrated review brief before optional tools or additional frameworks.
+See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). Prioritize documented exceptions and an integrated review brief before optional tools or additional frameworks.
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -179,6 +179,16 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.4.1 · Exception and Review Specialist
+
+After **Verify policy**, let the reviewer explicitly request a third specialist in the same Application PDF panel. Recheck the current intake revision and policy sources before selection or recovery. Give Mistral only the document requirements, names of reported receipts and applicable training rules. Require one structured choice of next action, missing items and supporting rule. Validate the choice locally and show source pages. The model cannot set dates, assign a reviewer or make credit decisions.
+
+**Acceptance checks**
+
+- With three business receipts, request just the cash-flow summary and its receipt date, citing DOC-012. With four, show the reported dates and the four weekdays after December 9, ending December 15. Label that calculation as a baseline assuming no holds.
+- Withhold unsupported findings, changed sources and stale revisions. Keep unresolved policy conflicts in manual review. A repeated request or lost reply must never trigger a second paid call. Invalidate the result on corrections. Exercise session isolation, keyboard access, narrow screens and disabled review.
+- Leave documented hold adjustments, risk and authority referrals, the consolidated brief and durable review decisions for later steps.
 
 ## W3.3.5 · Conflicting policy evidence
 

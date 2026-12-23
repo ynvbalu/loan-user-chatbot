@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## W3.4.1 · What can a third specialist add to a checklist?
+
+A processor needs to know what to request next and which receipts justify the timeline. Free-form model prose could introduce a date or condition that the evidence never established. Ask for a structured handoff, verify it against the current file and compute a provisional calendar locally. The next question is how to establish that a specific full-day hold was approved and documented before adjusting that calendar.
+
 ## PR #75 · When are two product rows the same?
 
 A PDF can put two spaces or a tab between the product name and “loan”. Direct text comparison can miss a competing rule. Rewriting the whole row would also change the evidence a reviewer sees. Compare the product names with consistent spacing and case, then check and display the original row. Look for repeated headings across all pages so a second copy cannot escape the page map.
