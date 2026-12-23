@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## W3.3.3 · Is a correct target enough?
+
+Four days sounds plausible even if a model cites another product or omits when counting begins. Ask the model to point to a complete row and the sentences that govern it. Let the reviewer see why timing applies or what is missing. A receipt log only reports an event. How should a later review handle a document that arrived but was unusable?
+
 ## PR #72 · Can a plausible date still be wrong?
 
 Yes. Two dates can fall within the same edition even when the PDF supports only one. Recheck the selected page and value before saving. Use the same verified library for the entire run so a second read cannot introduce a different edition. In the browser, compare returned dates and citations with the public manifest from the build. Rebuild the UI when that library changes.

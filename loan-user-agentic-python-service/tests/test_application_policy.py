@@ -16,6 +16,9 @@ from src.review.policy_retrieval import NoCoverage, retrieve
 POLICY = EXTRACT + "/policy"
 COMMON = ["Application form", "Income summary"]
 BUSINESS = [*COMMON, "Business profile", "Cash-flow summary"]
+DOCUMENT_REFS = {"document_row": "R3", "all_required": "D3", "if_missing": "M1"}
+COMPLETE_REFS = {**DOCUMENT_REFS, "target_row": "B3", "day_zero": "T2", "count_forward": "T3",
+                 "weekdays": "H1", "holiday_calendar": "H2", "pause": "H3", "resume": "H4"}
 
 
 class PolicyTests(ApplicationFixture):
@@ -28,7 +31,8 @@ class PolicyTests(ApplicationFixture):
         self.rules = self.enterContext(patch.object(policy, "ingest", return_value=deepcopy(self.library)))
         self.model = Mock()
         self.enterContext(patch.object(policy.chat, "client", return_value=(self.model, Mock())))
-        self.choice = dict(required_items=BUSINESS, review_owner="Enterprise desk", business_days=4)
+        self.choice = dict(required_items=BUSINESS, review_owner="Enterprise desk", business_days=4,
+                           rule_refs=COMPLETE_REFS.copy())
         self.policy_headers = {**self.headers, "Content-Type": "application/json", "X-Share-Policy-Product": "mistral"}
 
         def respond(*args, **kwargs):
@@ -74,7 +78,16 @@ class PolicyTests(ApplicationFixture):
         self.assertIn("Product Target Clock starts", report["clauses"][2]["quote"])
         self.assertIn("documented hold", report["clauses"][3]["quote"])
         messages, = self.model.invoke.call_args.args
-        self.assertEqual(json.loads(messages[1].content), {"product": "Business loan", "clauses": report["clauses"]})
+        data = json.loads(messages[1].content)
+        options = data.pop("options")
+        self.assertEqual(data, {"product": "Business loan", "clauses": report["clauses"]})
+        self.assertEqual(report["rules"], {k: options[v] for k, v in COMPLETE_REFS.items()})
+        self.assertEqual(report["rules"]["target_row"], "Business loan 4 business days Complete file received")
+        self.assertIn("full business day", report["rules"]["pause"])
+        self.assertIn("Retain days", report["rules"]["resume"])
+        schema = self.model.invoke.call_args.kwargs["response_format"]["json_schema"]["schema"]
+        self.assertEqual(schema["properties"]["rule_refs"]["properties"]["document_row"]["enum"],
+                         ["R1", "R2", "R3"])
         self.assertEqual(set(self.model.invoke.call_args.kwargs), {"response_format"})
         for private in (str(self.session), "BN-911", "48,000", "7 December 2026"):
             self.assertNotIn(private, str(messages))
@@ -82,6 +95,7 @@ class PolicyTests(ApplicationFixture):
     def test_missing_item_withholds_target_and_replays_without_cancelling_later_transfer(self):
         self.prepare(names=BUSINESS[:-1])
         self.choice["business_days"] = None
+        self.choice["rule_refs"] = DOCUMENT_REFS.copy()
         chat = memory.conversation(self.session)
         chat.pending = memory.Transfer("alex", "linda")
         self.assertEqual(self.recover().status_code, 410)
@@ -96,6 +110,10 @@ class PolicyTests(ApplicationFixture):
         self.assertEqual(len(report["clauses"]), 2)
         self.assertIsNone(report["complete_date"])
         self.assertIsNone(report["timing_edition"])
+        self.assertEqual(set(report["rules"]), set(DOCUMENT_REFS))
+        self.assertIn("request only the missing items", report["rules"]["if_missing"])
+        payload = json.loads(self.model.invoke.call_args.args[0][1].content)
+        self.assertFalse(any(k.startswith(("B", "T", "H")) for k in payload["options"]))
         self.assertNotIn("Product Target", str(self.model.invoke.call_args))
         later = chat.pending = memory.Transfer("alex", "jack")
         for response in (self.check(), self.recover()):
@@ -256,6 +274,50 @@ class PolicyTests(ApplicationFixture):
         self.assertEqual(body["issue"], "unverified")
         self.assertIsNone(body["checklist"])
 
+    def test_rule_selection_rejects_wrong_rows_and_reassigned_conditions(self):
+        self.prepare()
+        self.choice["rule_refs"].update(pause="H4", resume="H3")
+        body = self.check().json()
+        self.assertEqual((body["issue"], body["checklist"]), ("unverified", None))
+        self.assertEqual(self.recover().json()["model_calls"], 0)
+        self.model.invoke.assert_called_once()
+
+    def test_wrong_product_row_blocks_even_a_correct_numeric_target(self):
+        self.prepare()
+        self.choice["rule_refs"]["target_row"] = "B1"
+        self.assertEqual(self.check().json()["issue"], "unverified")
+
+    def test_partial_cannot_select_clock_rules(self):
+        self.prepare(names=BUSINESS[:-1])
+        self.choice["business_days"] = None
+        self.assertEqual(self.check().json()["issue"], "unverified")
+
+    def test_invalid_references_and_missing_conditions_block_selection(self):
+        self.prepare()
+        self.choice["rule_refs"].pop("day_zero")
+        self.assertEqual(self.check().json()["issue"], "unverified")
+        clauses = tuple(c for doc in ("DOC-012", "SLA-009") for c in retrieve(self.library, doc, "2026-12-09")[1])
+        for change in ({"day_zero": "T3"}, {"pause": "H9"}, {"resume": "D1"}, {"other": "D1"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                policy.resolve_rules(clauses, {**COMPLETE_REFS, **change})
+
+    def test_changed_clock_condition_cannot_be_saved(self):
+        self.assert_rejected_report(lambda r: dict(rules={**r.rules, "pause": "A half day pauses the clock."}))
+
+    def test_model_must_follow_reordered_rows(self):
+        self.prepare()
+        for doc in self.rules.return_value["active"].values():
+            if doc["document_id"] not in ("DOC-012", "SLA-009"):
+                continue
+            first = doc["sections"][0]
+            lines = first["text"].splitlines()
+            a = next(i for i, line in enumerate(lines) if line.startswith("Home loan "))
+            b = next(i for i, line in enumerate(lines) if line.startswith("Business loan "))
+            lines[a], lines[b] = lines[b], lines[a]
+            first["text"] = "\n".join(lines)
+        self.choice["rule_refs"].update(document_row="R1", target_row="B1")
+        self.assertTrue(self.check().json()["checklist"]["rules"]["document_row"].startswith("Business loan "))
+
     def test_timeout_does_not_repeat_paid_work(self):
         self.prepare()
         self.model.invoke.side_effect = TimeoutError("private")
@@ -272,7 +334,9 @@ class PolicyTests(ApplicationFixture):
                 self.key, self.check_id = uuid4(), uuid4()
                 for headers in (self.headers, self.policy_headers):
                     headers.update({"X-Review-Request": str(self.key), "X-Validation-Request": str(self.check_id)})
-                self.choice = dict(required_items=COMMON + extra, review_owner=owner, business_days=days)
+                n = "1" if product == "Home loan" else "2"
+                self.choice = dict(required_items=COMMON + extra, review_owner=owner, business_days=days,
+                                   rule_refs=dict(COMPLETE_REFS, document_row="R" + n, target_row="B" + n))
                 self.prepare(product, COMMON + extra)
                 result = self.check().json()["checklist"]
                 self.assertEqual((result["owner"], result["business_days"]), (owner, days))

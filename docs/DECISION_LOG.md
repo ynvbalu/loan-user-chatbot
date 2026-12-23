@@ -2,6 +2,10 @@
 
 Status as of 2026-12-23. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D79 · Require evidence for each policy condition
+
+**Adopted · 2026-12-23.** Keep one consented policy call. Give Mistral [references to whole rows and sentences](../loan-user-agentic-python-service/src/review/policy_models.py) from the selected editions. Require three checklist references. Include seven more for timing only when every required item has a supported receipt. Python resolves the selections to source text, verifies the product and conditions, then returns the supported rules. The [frontend](../loan-user-frontend/src/services/policy.ts) checks them again against the quoted clauses. This prevents a plausible number from hiding a wrong row or missing prerequisite. The checks assume the reviewed training wording and table layout. Changes require review in both services. See the [live comparison](W3.3.3_DEMO.md).
+
 ## D78 · Verify policy dates against independent sources
 
 **Adopted · 2026-12-23.** Protect the application date with the same source-line status check as document receipts. The [policy graph](../loan-user-agentic-python-service/src/review/policy.py) reads the training library once per request through LangGraph runtime context. Check the returned product, dates, pages, receipts, editions and clauses against the selected evidence and that snapshot before saving. The [browser](../loan-user-frontend/src/services/policy.ts) verifies edition metadata and section references against a public subset of the build-time manifest. Changes to reviewed policies require rebuilding the UI. A mismatched reply can only trigger read-only recovery.

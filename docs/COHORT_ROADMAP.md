@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**W3.3.3 · Policy rule selection and conditions.** The [live walkthrough](W3.3.3_DEMO.md) shows how one Mistral policy call per file selects product rows and supporting conditions. The chatbot cites the missing item or shows the target, start, counting and hold rules. Tests cover missing, misapplied and altered selections.
+
 **PR #72 review.** Verify that an expected application date cannot choose a checklist. Bind returned dates and pages to the selected intake evidence. Check the displayed edition against the training library, including changes that still span the application or completion date.
 
 **W3.3.2 · Applicable policy retrieval.** [Select by product and date](WEEK3_IMPLEMENTATION_PLAN.md#w332--applicable-policy-retrieval-by-product-and-date). Use the application date for the checklist and the final required receipt for timing. Explain each match and test edition boundaries, missing receipts, ambiguity, evidence integrity and replay.

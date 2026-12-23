@@ -96,6 +96,12 @@ Use `POST /api/v1/review/application/extract/policy` with the extraction's `X-Re
 
 The [dated retriever](src/review/policy_retrieval.py) selects DOC-012 on the application date and SLA-009 on the date of the last required receipt. An edition includes its start and excludes its end. Historical editions can apply only inside their own intervals. The training library cutoff limits all evidence. A gap, overlap, stale review, unknown product or uncertain receipt stops the check before the model. The model's selection must agree with the cited cells and the local document list. No attachment authentication, deadline calculation, credit decision or loan write occurs. See the [walkthrough](../docs/W3.3.2_DEMO.md).
 
+### Policy rule selection
+
+For [W3.3.3](../docs/W3.3.3_DEMO.md) the same policy call supplies request-specific choices from the retrieved clauses. Mistral fills `rule_refs` with the product row, the requirement that all items be present and the response to a missing item. With a complete file it also selects the target row, day zero, counting convention, weekdays, holiday treatment, pause and resume rules. The [verifier](src/review/policy_models.py) resolves these choices into `checklist.rules` using local source text. It rejects missing, duplicate, out-of-section, unsupported or unnecessary selections. A correct number alone cannot establish a target.
+
+Keep the training sentences, table parser and [browser checks](../loan-user-frontend/src/services/policy.ts) aligned when adding an edition. A change in meaning or wording requires explicit review. Showing hold instructions does not establish that a hold occurred.
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.
