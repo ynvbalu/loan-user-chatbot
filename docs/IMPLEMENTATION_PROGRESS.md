@@ -1,5 +1,25 @@
 # Implementation progress
 
+## 2026-12-23 · W3.3.5 review of PR #75
+
+**Findings.** Four new tests reproduced two defects. Spacing or indentation hid competing rows in the current and archived tables, allowing model selection. A repeated PDF heading lost its conflict classification on the original page and escaped verification on another page.
+
+**Fixes.** [D83](DECISION_LOG.md#d83--preserve-source-rows-when-detecting-conflicts) records how product matching and citations work together. The parser now checks repeated headings across pages and rejects repeated tables. The browser distinguishes an ambiguous historical row from an absent product. Six new Python tests and an additional browser scenario cover these cases.
+
+**Focused checks.** Passed 48 policy tests, 14 ingestion tests, 105 application tests and nine simulated Chrome policy scenarios. A separate check sent selection, verification and recovery results for complete and partial files across three products through the browser validator. It accepted all 18 valid responses and rejected 18 ambiguous variants. Twelve checks with temporary library copies exercised repeated headings, duplicate targets and overlapping dates during selection and verification. The original training PDFs and [live evidence](W3.3.5_POLICY_EVIDENCE.pdf) are unchanged.
+
+**Full rerun on macOS.** All 733 Python tests passed in each of eight configurations and in the locked environment. Passed nine Java tests, 266 simulated Chrome scenarios and a separate live Mistral smoke test with three read-only dashboard questions. Lint, both TypeScript checks, the production build, lock validation and wheel packaging passed. All six exported policy clauses matched. Four financial previews passed. Rechecked 330 indexed chunks and 60 saved protocol 8 results offline. Vite still warns about bundle size. Windows verification and a new paid financial benchmark were outside this run.
+
+## 2026-12-23 · W3.3.5 handling conflicting policy evidence
+
+**Result.** The policy specialist explains a superseded target, skips matching historical targets and stops for a reviewer when editions overlap or rows compete. [D82](DECISION_LOG.md#d82--compare-targets-after-checking-coverage) describes the selection boundary. The browser checks the earlier citation against its own reviewed sources. **Verify policy** checks both editions again. Recovery retains the original selection.
+
+**Live in Chrome.** The [walkthrough](W3.3.5_DEMO.md) and [three screenshots](W3.3.5_POLICY_EVIDENCE.pdf) show five days replacing seven for the home loan and four days unchanged for the business loan. Both files became complete on December 9. Two extractions and two selections succeeded with Mistral. Each local verification matched four clauses and checked ten rules without a new call. Regenerated PDF text matched both inputs. The temporary dashboard initially blocked reads from the demo port. Restarting the demo Java process with its matching local origin restored the dashboard before recording.
+
+**Regression on macOS.** Passed 42 focused policy tests, 99 application tests, nine Java tests, eight focused Chrome scenarios and all 265 simulated Chrome tests across both providers and review settings. All 727 Python tests passed in each of eight configurations and again in the locked environment. A separate live Mistral dashboard test passed with three read-only questions. Overlaps and competing rules were simulated.
+
+**Other checks and limits.** Lint, both TypeScript checks, production build, Poetry lock and wheel, six source comparisons and four financial previews passed. Rechecked 330 policy chunks and all 60 saved protocol 8 rows offline. Vite still warns about bundle size. Windows, a new paid financial benchmark and the future Week 3 scorecard were outside this run. The historical comparison assumes the reviewed complete-file trigger and table layout. W3.4 still needs to carry unresolved policy issues into a review brief.
+
 ## 2026-12-23 · W3.3.4 review of PR #74
 
 **Findings and fixes.** A request with two review identifiers or two revisions could succeed depending on their order. The new API test reproduced a 200 response where 422 was expected. [D81](DECISION_LOG.md#d81--require-an-unambiguous-policy-request) records the input checks. Two Chrome assertions exposed lost keyboard focus when the progress indicator replaced the button. Verification now returns focus to the next action if the user has stayed in place.

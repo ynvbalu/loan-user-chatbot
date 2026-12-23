@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.3.4 · Policy verification**
+**W3.3.5 · Conflicting policy evidence**
 
 See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). Prioritize the third specialist and an integrated review brief before optional tools or additional frameworks.
 
@@ -179,6 +179,20 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.3.5 · Conflicting policy evidence
+
+**PR #75 review checks.** Exercise spacing variants in applicable and historical rows and repeated headings in extracted policy pages. Selection must stop before any model request. If fresh sources become ambiguous, reject verification and preserve the original receipt. The browser must withhold ambiguous evidence.
+
+**Verified on macOS · December 23, 2026.** The [walkthrough](W3.3.5_DEMO.md) and [live evidence](W3.3.5_POLICY_EVIDENCE.pdf) show a changed home loan target and an unchanged business loan target. Automated tests cover conflicts that require a reviewer. [D82](DECISION_LOG.md#d82--compare-targets-after-checking-coverage) records the decision.
+
+Use the existing policy specialist to compare the same product across reviewed timing editions. The last required receipt selects the applicable interval. Show any different earlier target, its source page, its exclusive end date and the applicable row. Keep historical alternatives out of the model prompt and the selected rules. Never choose by version number, retrieval rank or majority.
+
+**Acceptance checks**
+
+- Resolve the seven versus five business days in the two home-loan editions. Verify both source rows during a fresh check and in the browser. Recovery must retain the original comparison. Omit matching targets and withhold timing entirely on incomplete files.
+- Stop for human review before a policy model call on overlapping editions or competing rows. Identify the conflict and explain the next action without exposing an unverified target. Preserve separate outcomes for missing coverage, invalid sources and unsupported model output.
+- Test altered or missing comparisons, date boundaries, retry, keyboard use and narrow screens. Demonstrate the actual PDFs with consented live Mistral calls. No credit decision, loan change or due date.
 
 ## W3.3.4 · Policy verification
 

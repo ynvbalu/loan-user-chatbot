@@ -2,9 +2,10 @@
 import re
 
 from src.rag.citations import passage_quote
+from src.rag.manifest import OverlappingEditions
 
-from .policy_models import (DOCUMENT_HEADER, ITEMS, Clause, Edition, iso_day, table_rows,
-                            verify_rules)
+from .policy_models import (DOCUMENT_HEADER, ITEMS, Clause, ConflictingRules, EarlierTarget, Edition,
+                            iso_day, table_rows, target_days, verify_rules)
 
 
 class NoCoverage(ValueError):
@@ -29,6 +30,8 @@ def retrieve(snapshot: dict, document_id: str, day: str) -> tuple[Edition, tuple
                 candidates.append((status, key, doc))
     if not candidates:
         raise NoCoverage
+    if len(candidates) > 1:
+        raise OverlappingEditions("Overlapping policy revisions")
     # Count overlapping candidates before filtering. A stale duplicate is still ambiguous.
     (status, key, doc), = candidates
     edition = Edition(**{k: doc.get(k) for k in Edition.model_fields})
@@ -39,12 +42,35 @@ def retrieve(snapshot: dict, document_id: str, day: str) -> tuple[Edition, tuple
 
     clauses = []
     for section in ("1", "2"):
-        part, = [s for s in doc["sections"] if s["section"] == section]
+        parts = [s for s in doc["sections"] if s["section"] == section]
+        if len(parts) > 1:
+            raise ConflictingRules("Duplicate policy section")
+        part, = parts
         quote = part["text"].partition("\nTERMS USED IN THIS STANDARD")[0].strip()
         source = f"{key}/{section}"
         verified = passage_quote({**doc, **part, "chunk_id": source}, source, quote)["citations"][0]
         clauses.append(Clause(**{k: verified[k] for k in Clause.model_fields}))
     return edition, tuple(clauses)
+
+
+def earlier_targets(snapshot: dict, product: str, selected: Edition, target: Clause) -> tuple[EarlierTarget, ...]:
+    """Compare the same product and trigger only after selecting a unique dated rule."""
+    days = target_days(target, product)
+    if days is None:
+        raise ValueError("No matching timing row")
+    alternatives = []
+    for doc in snapshot["archived"].values():
+        if doc["document_id"] != selected.document_id or doc["version"] == selected.version:
+            continue
+        if iso_day(doc["effective_from"]) >= selected.effective_from:
+            continue
+        if iso_day(doc["effective_until"]) > selected.effective_from:
+            raise OverlappingEditions("Overlapping policy revisions")
+        old, clauses = retrieve(snapshot, selected.document_id, doc["effective_from"])
+        prior = target_days(clauses[0], product)
+        if prior is not None and prior != days:
+            alternatives.append(EarlierTarget(edition=old, clause=clauses[0], business_days=prior))
+    return tuple(sorted(alternatives, key=lambda item: item.edition.effective_from, reverse=True))
 
 
 def receipt_scope(edition: Edition, clauses: tuple[Clause, ...], requested: str) -> tuple[str, list[str]]:

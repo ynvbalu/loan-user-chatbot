@@ -1,5 +1,9 @@
 # Cohort roadmap
 
+**PR #75 review.** Catch competing rows even when PDF spacing differs. Preserve the reason for manual review when the PDF reader encounters a repeated policy heading. Check selection and verification without changing the training files.
+
+**W3.3.5 · Conflicting policy evidence.** [Compare the product rows](WEEK3_IMPLEMENTATION_PLAN.md#w335--conflicting-policy-evidence) in the reviewed timing editions. Explain why the completion date rules out a different historical target. Stop for manual review if the library cannot establish one applicable edition and row. Exercise the home-loan change, unchanged business target and blocked cases.
+
 **PR #74 review.** Reject ambiguous policy requests before accessing saved evidence or starting a paid selection. Check keyboard focus after verification and retry in the chatbot.
 
 **W3.3.4 · Policy verification.** [Verify policy](WEEK3_IMPLEMENTATION_PLAN.md#w334--policy-verification) compares a saved checklist with the selected intake evidence and a fresh read of the training library. The [live walkthrough](W3.3.4_DEMO.md) shows both outcomes, including the checked pages and any missing receipts. Changed evidence and stale revisions stop verification without another model call, a loan write or a replacement of the saved selection.

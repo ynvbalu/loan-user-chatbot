@@ -17,15 +17,16 @@ from src.core.context import ContextLimitExceeded
 from src.core.token_usage import track_usage, usage_context
 from src.core.turn_deadline import Deadline, deadline, remaining
 from src.rag import chat
-from src.rag.ingestion import ingest
+from src.rag.ingestion import DuplicateSection, ingest
+from src.rag.manifest import OverlappingEditions
 
 from .application_fields import Evidence, ExtractionResult, normalize_value
 from .clarification import Clarifications
 from .extraction import _unique
-from .policy_models import (CHECKLIST_ROLES, ITEMS, TIMING_HEADER, TIMING_ROLES, Checklist, Clause,
+from .policy_models import (CHECKLIST_ROLES, ITEMS, TIMING_ROLES, Checklist, Clause, ConflictingRules,
                             Edition, PolicyResult, ReceiptItem, completion_date, resolve_rules,
-                            rule_options, table_rows, verify_rules)
-from .policy_retrieval import NoCoverage, UnsupportedProduct, receipt_scope, retrieve
+                            rule_options, verify_rules)
+from .policy_retrieval import NoCoverage, UnsupportedProduct, earlier_targets, receipt_scope, retrieve
 from .supervisor import Assignment, Contract, ReviewState, Supervisor, dispatch
 
 SUPERVISOR = Supervisor("policy", max_steps=2, max_calls=1)
@@ -142,12 +143,12 @@ def _policy(state: State, runtime: Runtime[Library]) -> dict:
         items = tuple(_receipt(name, fields.get("item:" + name), snapshot["as_of"]) for name in required)
         complete = completion_date(items, application.value)
         timing = None
+        history = ()
         issue = "unavailable_rules"
         if complete:
             coverage_issue = "no_timing"
             timing, timing_clauses = retrieve(snapshot, "SLA-009", complete)
-            if product.casefold() not in table_rows(timing_clauses[0], TIMING_HEADER):
-                raise ValueError("No matching timing row")
+            history = earlier_targets(snapshot, product, timing, timing_clauses[0])
             clauses += timing_clauses
 
         # Only library text goes to the model. Neither date nor any receipt leaves the service.
@@ -160,10 +161,13 @@ def _policy(state: State, runtime: Runtime[Library]) -> dict:
                            application_date=application.value, application_page=application.page,
                            checklist_edition=checklist, complete_date=complete, timing_edition=timing,
                            items=items, business_days=choice.business_days,
-                           as_of=snapshot["as_of"], clauses=clauses,
+                           as_of=snapshot["as_of"], clauses=clauses, earlier_targets=history,
                            rules=resolve_rules(clauses, choice.rule_refs))
         finding = "checklist_ready" if complete else "incomplete_checklist"
         return {"case": case.complete(task, finding, count=len(report.clauses)), "checklist": report}
+    except (OverlappingEditions, DuplicateSection, ConflictingRules) as exc:
+        conflict = "overlapping_editions" if isinstance(exc, OverlappingEditions) else "conflicting_rules"
+        return {"case": case.complete(task, "unverified", input_valid=False), "issue": conflict}
     except UnsupportedProduct:
         return {"case": case.complete(task, "unverified", input_valid=False), "issue": "unsupported_product"}
     except NoCoverage:
@@ -199,12 +203,16 @@ def _check_sources(report: Checklist, fields: dict[str, Evidence], snapshot: dic
         if item != _receipt(item.name, fields.get("item:" + item.name), snapshot["as_of"]):
             raise ValueError("Mismatched receipt evidence")
     timing = None
+    history = ()
     latest = completion_date(report.items, application.value)
     if latest != report.complete_date:
         raise ValueError("Mismatched timing basis")
     if latest:
         timing, targets = retrieve(snapshot, "SLA-009", latest)
+        history = earlier_targets(snapshot, matched, timing, targets[0])
         clauses += targets
+    if history != report.earlier_targets:
+        raise ValueError("Mismatched historical comparison")
     if (report.checklist_edition, report.timing_edition, report.clauses) != (checklist, timing, clauses):
         raise ValueError("Mismatched policy sources")
 
@@ -229,7 +237,10 @@ class PolicyGraph:
                 or saved.extraction_id != source.request_id or saved.validation_id != source.validation_id):
             raise ValueError("No matching policy result")
         evidence = _selected_evidence(source, intake)
-        _check_sources(saved.checklist, evidence, Library().snapshot)
+        try:
+            _check_sources(saved.checklist, evidence, Library().snapshot)
+        except (OverlappingEditions, DuplicateSection) as exc:
+            raise ValueError("Cannot confirm the applicable policy") from exc
         return saved.model_copy(update={"verified_against_sources": True, "replayed": True,
                                         "model_calls": 0, "transfer_cancelled": False})
 

@@ -67,19 +67,24 @@ def install(provider):
             if schema == "policy_selection":
                 payload = json.loads(messages[-1]["content"])
                 assert provider == "mistral" and "tools" not in body and set(payload) == {"product", "clauses", "options"}
-                assert payload["product"] == "Business loan" and len(payload["clauses"]) in (2, 4)
-                refs = dict(document_row="R3", all_required="D3", if_missing="M1")
+                assert payload["product"] in ("Home loan", "Business loan") and len(payload["clauses"]) in (2, 4)
+                home = payload["product"] == "Home loan"
+                assert "Home loan 7 business days" not in json.dumps(payload)
+                refs = dict(document_row="R1" if home else "R3", all_required="D3", if_missing="M1")
                 if len(payload["clauses"]) == 4:
-                    refs.update(target_row="B3", day_zero="T2", count_forward="T3", weekdays="H1",
+                    refs.update(target_row="B1" if home else "B3", day_zero="T2", count_forward="T3", weekdays="H1",
                                 holiday_calendar="H2", pause="H3", resume="H4")
                 assert all(ref in payload["options"] for ref in refs.values())
-                fields = {"required_items": ["Application form", "Income summary", "Business profile", "Cash-flow summary"],
-                          "review_owner": "Enterprise desk", "business_days": 4 if len(payload["clauses"]) == 4 else None,
+                extra = ["Property summary", "Valuation"] if home else ["Business profile", "Cash-flow summary"]
+                fields = {"required_items": ["Application form", "Income summary", *extra],
+                          "review_owner": "Housing desk" if home else "Enterprise desk",
+                          "business_days": (5 if home else 4) if len(payload["clauses"]) == 4 else None,
                           "rule_refs": refs}
             elif schema == "application_facts":
                 pages = json.loads(messages[-1]["content"])
                 assert provider == "mistral" and "tools" not in body
-                product = "Business loan" if "Facility: Business loan" in pages[0]["text"] else "Equipment loan"
+                product = next(p for p in ("Home loan", "Business loan", "Equipment loan")
+                               if "Facility: " + p in pages[0]["text"])
                 examples = [
                     ("product", 1, product, "Facility: " + product),
                     ("asset_cost", 1, "USD 75,000", "Costs USD 75,000"),
@@ -96,9 +101,10 @@ def install(provider):
                         ("rate", 1, "6.5%", "36 months at 6.5%"),
                         ("received", 1, received, "Received " + received),
                     ])
-                for label in ("Application form", "Income summary", "Business profile", "Cash-flow summary"):
+                for label in ("Application form", "Income summary", "Business profile", "Cash-flow summary",
+                              "Property summary", "Valuation"):
                     if label in pages[1]["text"]:
-                        day = "9 December 2026" if label == "Cash-flow summary" else "7 December 2026"
+                        day = "9 December 2026" if label in ("Cash-flow summary", "Valuation") else "7 December 2026"
                         examples.append(("item:" + label, 2, day, label + " received " + day))
                 assert all(quote in pages[page - 1]["text"] for _, page, _, quote in examples)
                 fields = {"facts": [dict(field=field, page=page, value=value, quote=quote,

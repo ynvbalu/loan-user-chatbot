@@ -2,6 +2,16 @@
 
 Status as of 2026-12-23. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D83 · Preserve source rows when detecting conflicts
+
+**Adopted · 2026-12-23.** The [policy parser](../loan-user-agentic-python-service/src/review/policy_models.py) compares product names without differences in spacing or case. Citations and model options keep the exact source text. The [browser](../loan-user-frontend/src/services/policy.ts) distinguishes a missing historical product from an ambiguous table. Repeated headings across PDF pages stop selection or invalidate a fresh check. This keeps competing targets out of paid selection while preserving the original receipt for recovery.
+
+## D82 · Compare targets after checking coverage
+
+**Adopted · 2026-12-23.** The [retriever](../loan-user-agentic-python-service/src/review/policy_retrieval.py) uses the last required receipt to select one timing edition. It checks earlier rows for the same product and complete-file trigger locally. Only applicable clauses enter model selection. Different historical targets remain available for inspection and verification, outside the selected rules. A reviewer can now tell why an older target was excluded.
+
+Overlapping editions or duplicate required sections or product rows stop selection before a policy call. The chatbot asks the policy owner for a correction. No ranking score or model vote can resolve this ambiguity. Both services must agree on the reviewed sources before showing findings. See the [two live examples](W3.3.5_DEMO.md).
+
 ## D81 · Require an unambiguous policy request
 
 **Adopted · 2026-12-23.** The [policy endpoints](../loan-user-agentic-python-service/src/api/application.py) check that each review identifier occurs once. Selection takes its revision from the request body. Recovery and verification require one positive decimal integer in the query. Repeated identifiers or competing query revisions return HTTP 422 before a session read, transfer change or model request. Existing single-revision requests work unchanged.

@@ -30,7 +30,9 @@ Open **View rules** to see the required documents, any missing item and the page
 
 Earlier examples cover [two dated home loans](docs/W3.3.2_DEMO.md) and [the initial business checklist](docs/W3.3.1_DEMO.md). See [Week 3 coverage](docs/WEEK3_COVERAGE.md) for remaining work.
 
-Choose **Verify policy** to check a saved finding against the current application evidence and a fresh read of the training policies. The panel shows the receipts, pages, clause count and result. A verified request for a missing item still blocks timing. If the check fails, the panel hides the finding and offers a retry or a fresh intake check. See the [walkthrough](docs/W3.3.4_DEMO.md) and [live screenshots](docs/W3.3.4_POLICY_EVIDENCE.pdf).
+When a previous policy gives a different target, open **Compare source rows**. For example, a home loan completed on December 9 uses the five-day rule. The panel shows when the seven-day rule expired and cites both pages. Overlapping dates or competing rows stop the check for human review. See the [two live examples](docs/W3.3.5_DEMO.md) and [screenshots](docs/W3.3.5_POLICY_EVIDENCE.pdf).
+
+Choose **Verify policy** to check a saved finding against the current application evidence and a fresh read of the training policies, including any excluded row. The panel shows the receipts, pages, clause count and result. A verified request for a missing item still blocks timing. If the check fails, the panel hides the finding and offers a retry or a fresh intake check. See the [walkthrough](docs/W3.3.4_DEMO.md) and [live screenshots](docs/W3.3.4_POLICY_EVIDENCE.pdf).
 
 **Recover policy result** reads the original response after an interrupted selection. **Verify again** repeats the source check. Both actions run without another model call. Build both services from the same checkout. The browser checks the [training manifest](loan-user-agentic-python-service/knowledge_base/manifest.json) and [reviewed clause text](loan-user-frontend/src/services/policySources.json). Follow the [update procedure](loan-user-agentic-python-service/README.md#policy-verification) when policies change.
 

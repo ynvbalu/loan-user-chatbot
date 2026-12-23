@@ -114,6 +114,10 @@ On 409 refresh the intake. On 410 start again with the file. A 422 means there i
 
 To update the browser reference, run `python -B -m evaluation.policy_sources` from this service in its configured environment. Review the output against both active and archived policy PDFs before replacing [policySources.json](../loan-user-frontend/src/services/policySources.json). Update the table and rule checks if wording changed. Run the [policy tests](tests/test_application_policy.py) and rebuild the frontend. The reference contains only public training clauses.
 
+For [W3.3.5](../docs/W3.3.5_DEMO.md), a checklist includes `earlier_targets`. Each entry contains an archived timing edition, its quoted clause and the differing number of business days for the same product. Partial checklists and matching targets return an empty list. Excluded rows stay local and do not count toward the selected clauses. Verification compares this list with a fresh read. A mismatch returns HTTP 412.
+
+The issues `overlapping_editions` and `conflicting_rules` stop policy selection before a model call. The supervisor reports `manual_review` and the response has no checklist. Have the policy owner check the effective ranges or competing rows. A newly corrected source requires a fresh review.
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

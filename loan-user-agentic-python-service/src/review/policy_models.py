@@ -14,6 +14,10 @@ DOCUMENT_HEADER = "Product Additional documents Review owner"
 TIMING_HEADER = "Product Target Clock starts"
 
 
+class ConflictingRules(ValueError):
+    """More than one section or product row claims the same place in the policy."""
+
+
 class PolicyRequest(Contract):
     revision: int = Field(ge=1)
 
@@ -53,15 +57,48 @@ class Clause(Contract):
 
 
 def table_rows(clause: Clause, header: str) -> dict[str, str]:
+    if clause.quote.count(header + "\n") > 1:
+        raise ConflictingRules("Duplicate policy table")
     _, table = clause.quote.split(header + "\n")
     rows = {}
     for line in table.splitlines():
-        label, cells = line.split(" loan ", 1)
+        # Normalize only the lookup key. Citations and model options must
+        # still use the original, complete source row.
+        label, cells = " ".join(line.casefold().split()).split(" loan ", 1)
         product = label + " loan"
-        if not label or not cells or product.casefold() in rows:
+        if product in rows:
+            raise ConflictingRules("Duplicate product row")
+        if not label or not cells:
             raise ValueError("Ambiguous table")
-        rows[product.casefold()] = line
+        rows[product] = line
     return rows
+
+
+def target_days(clause: Clause, product: str) -> int | None:
+    row = table_rows(clause, TIMING_HEADER).get(product.casefold())
+    if row is None:
+        return None
+    match = re.fullmatch(re.escape(product) + r" ([1-9][0-9]{0,2}) business days Complete file received", row)
+    if not match or int(match[1]) > 365:
+        raise ValueError("Unsupported timing row")
+    return int(match[1])
+
+
+class EarlierTarget(Contract):
+    """Historical evidence only. Never a selectable rule."""
+    edition: Edition
+    clause: Clause
+    business_days: int = Field(gt=0, le=365)
+
+    def check(self, product: str, selected: Edition, days: int, as_of: str) -> None:
+        old, source = self.edition, self.clause
+        old.require_coverage(old.effective_from, as_of)
+        if (old.document_id != "SLA-009" or old.status != "archived" or not old.effective_until
+                or old.effective_until > selected.effective_from or old.version == selected.version
+                or (source.document_id, source.version, source.section) != ("SLA-009", old.version, "1")
+                or source.page != (1 if old.version == "1.0" else 2)
+                or self.business_days == days or target_days(source, product) != self.business_days):
+            raise ValueError("Unsupported historical comparison")
 
 
 # References are scoped to one request. The model selects an ID, never writes a rule.
@@ -181,6 +218,7 @@ class Checklist(Contract):
     as_of: str
     clauses: tuple[Clause, ...]
     rules: dict[str, str]
+    earlier_targets: tuple[EarlierTarget, ...]
 
     @model_validator(mode="after")
     def supported(self):
@@ -197,6 +235,12 @@ class Checklist(Contract):
         verify_rules(self.clauses, self.product, [i.name for i in self.items], self.owner,
                      self.business_days, self.checklist_edition, self.timing_edition)
         verify_conditions(self.clauses, self.product, self.rules)
+        versions = set()
+        for other in self.earlier_targets:
+            if not self.timing_edition or not self.business_days or other.edition.version in versions:
+                raise ValueError("Unexpected historical comparison")
+            other.check(self.product, self.timing_edition, self.business_days, self.as_of)
+            versions.add(other.edition.version)
         return self
 
 
@@ -205,7 +249,7 @@ class PolicyResult(PolicyRequest):
     validation_id: UUID
     checklist: Checklist | None = Field(repr=False)
     issue: Literal["unsupported_product", "unavailable_rules", "no_checklist", "no_timing",
-                   "uncertain_receipt", "unverified"] | None
+                   "uncertain_receipt", "unverified", "overlapping_editions", "conflicting_rules"] | None
     decisions: tuple[Decision, Decision]
     validation: ValidationSummary
     model_calls: int = Field(ge=0, le=1)
@@ -223,6 +267,9 @@ class PolicyResult(PolicyRequest):
                 or self.verified_against_sources and (not self.replayed or not self.checklist)):
             raise ValueError("Unexpected policy receipt")
         end = Decision(step="manual_review", reason="unverified")
+        if self.issue in ("overlapping_editions", "conflicting_rules") and (
+                self.model_calls or checks[0].input_valid or checks[0].count is not None):
+            raise ValueError("Conflict must stop before selection")
         if self.checklist:
             report = self.checklist
             complete = all(i.received for i in report.items)
