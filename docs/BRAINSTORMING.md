@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## W3.3.2 · Which date should choose the policy?
+
+Using today's policy could change a historical target. Using the last date anywhere in a file would allow an unrelated document to move it. Match the checklist on the application date, then find the last required receipt locally. Defer timing while a required item is missing. A production review would still need evidence that each attachment was usable.
+
 ## PR #71 · When is a cited receipt reliable?
 
 An exact excerpt can omit a status such as “expected” from the same line. Check that context and keep ambiguous entries open for review. A correct response shape can also hide a missing requirement or another product’s target. Check the full row before saving and displaying the result. Keep the verified result with its intake revision so canceling an edit does not invite a second request.

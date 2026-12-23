@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**W3.3.2 · Applicable policy retrieval.** [Select by product and date](WEEK3_IMPLEMENTATION_PLAN.md#w332--applicable-policy-retrieval-by-product-and-date). Use the application date for the checklist and the final required receipt for timing. Explain each match and test edition boundaries, missing receipts, ambiguity, evidence integrity and replay.
+
 **PR #71 review.** Check that a shortened quote cannot turn a pending document into a receipt. Keep sample and live policy outcomes separate. Require the rendered checklist, owner and target to match their sources and retain the current result when rechecking unchanged intake.
 
 **W3.3.1 · Policy Specialist Agent.** [Check policy](WEEK3_IMPLEMENTATION_PLAN.md#w331--policy-specialist-agent) from a cited intake revision. Test partial and complete receipt lists, unsupported products, invalid model selections, stale editions and safe replay. Keep the timing target conditional and leave deadline calculations for W3.4.

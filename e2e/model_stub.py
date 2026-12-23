@@ -67,9 +67,9 @@ def install(provider):
             if schema == "policy_selection":
                 payload = json.loads(messages[-1]["content"])
                 assert provider == "mistral" and "tools" not in body and set(payload) == {"product", "clauses"}
-                assert payload["product"] == "Business loan" and len(payload["clauses"]) == 4
+                assert payload["product"] == "Business loan" and len(payload["clauses"]) in (2, 4)
                 fields = {"required_items": ["Application form", "Income summary", "Business profile", "Cash-flow summary"],
-                          "review_owner": "Enterprise desk", "business_days": 4}
+                          "review_owner": "Enterprise desk", "business_days": 4 if len(payload["clauses"]) == 4 else None}
             elif schema == "application_facts":
                 pages = json.loads(messages[-1]["content"])
                 assert provider == "mistral" and "tools" not in body
@@ -84,10 +84,11 @@ def install(provider):
                 if "Financing sought" in pages[1]["text"]:
                     examples.append(("amount", 2, "USD 49,000", "Financing sought USD 49,000"))
                 if has_terms:
+                    received = "30 November 2026" if "Received 30 November 2026" in pages[0]["text"] else "7 December 2026"
                     examples.extend([
                         ("term", 1, "36 months", "36 months at 6.5%"),
                         ("rate", 1, "6.5%", "36 months at 6.5%"),
-                        ("received", 1, "7 December 2026", "Received 7 December 2026"),
+                        ("received", 1, received, "Received " + received),
                     ])
                 for label in ("Application form", "Income summary", "Business profile", "Cash-flow summary"):
                     if label in pages[1]["text"]:

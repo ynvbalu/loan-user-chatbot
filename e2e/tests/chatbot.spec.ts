@@ -911,6 +911,8 @@ if (reviewEnabled) {
       await policy.getByRole('checkbox').press('Space');
       await start.press('Enter');
       await expect(policy).toContainText('3 of 4 receipts cited');
+      await expect(policy).toContainText('Timing policy pending');
+      await expect(policy).toContainText('DOC-012 v1.0 · Effective from 2026-12-01');
       await expect(policy.getByRole('alert')).toContainText('Request Cash-flow summary');
       await expect(policy).not.toContainText('Review target');
       await policy.locator('summary').press('Enter');
@@ -919,6 +921,17 @@ if (reviewEnabled) {
       expect(await policy.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       await panel.locator('input[type=file]').setInputFiles(disputedFile());
       await expect(policy).toHaveCount(0);
+    });
+
+    test('policy specialist stops when the application predates checklist coverage', async ({ page }) => {
+      const panel = await extractApplication(page, disputedFile(
+        terms.replace('7 December 2026', '30 November 2026'), false, partial));
+      const policy = panel.getByRole('region', { name: 'Policy specialist' });
+      await policy.getByRole('checkbox').check();
+      await policy.getByRole('button', { name: 'Run policy check' }).click();
+      await expect(policy).toContainText('No checklist covers the application date');
+      await expect(policy).toContainText('No model call');
+      await expect(policy).not.toContainText('Review target');
     });
 
     test('policy specialist recovers a complete checklist after a mismatched page without resubmission', async ({ page }) => {
@@ -957,6 +970,10 @@ if (reviewEnabled) {
         if (methods.length === 2) json.checklist.owner = 'Housing desk';
         if (methods.length === 3) json.checklist.business_days = 5;
         if (methods.length === 4) json.checklist.clauses[2].quote = 'Review timing unavailable';
+        if (methods.length === 5) json.checklist.application_date = '2026-12-06';
+        if (methods.length === 6) json.checklist.complete_date = '2026-12-07';
+        if (methods.length === 7) json.checklist.timing_edition.effective_until = '2026-12-09';
+        if (methods.length === 8) json.checklist.checklist_edition.version = '3.0';
         await route.fulfill({ response, json });
       });
       const panel = await extractApplication(page, disputedFile(terms, false,
@@ -965,7 +982,7 @@ if (reviewEnabled) {
       await policy.getByRole('checkbox').check();
       await policy.getByRole('button', { name: 'Run policy check' }).click();
       const recover = policy.getByRole('button', { name: 'Recover policy result' });
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 8; i++) {
         await expect(recover).toBeVisible({ timeout: 4000 });
         await expect(policy).not.toContainText('Review target');
         await recover.click();
@@ -976,7 +993,11 @@ if (reviewEnabled) {
       await rechecked;
       await expect(policy).toContainText('4 business days from receipt of the complete file');
       await expect(policy.getByRole('checkbox')).toHaveCount(0);
-      expect(methods).toEqual(['POST', 'GET', 'GET', 'GET', 'GET']);
+      const dates = policy.getByRole('region', { name: 'Why these policies apply' });
+      await expect(dates).toContainText('Application received · 2026-12-07 · Page 1');
+      await expect(dates).toContainText('Last required receipt · 2026-12-09 · Page 2');
+      await expect(dates).toContainText('SLA-009 v2.0 · Effective from 2026-12-01');
+      expect(methods).toEqual(['POST', ...Array(8).fill('GET')]);
     });
 
     test('policy specialist blocks unknown products and clears on edits', async ({ page }) => {
