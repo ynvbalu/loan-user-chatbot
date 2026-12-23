@@ -947,6 +947,38 @@ if (reviewEnabled) {
       expect(writes).toBe(1);
     });
 
+    test('policy specialist rejects rows that disagree with the cited rules and preserves a rechecked result', async ({ page }) => {
+      const methods: string[] = [];
+      await page.route(applicationUrl + '/extract/policy*', async route => {
+        methods.push(route.request().method());
+        const response = await route.fetch();
+        const json = await response.json();
+        if (methods.length === 1) json.checklist.items.pop();
+        if (methods.length === 2) json.checklist.owner = 'Housing desk';
+        if (methods.length === 3) json.checklist.business_days = 5;
+        if (methods.length === 4) json.checklist.clauses[2].quote = 'Review timing unavailable';
+        await route.fulfill({ response, json });
+      });
+      const panel = await extractApplication(page, disputedFile(terms, false,
+        [...partial, 'Cash-flow summary received 9 December 2026']));
+      const policy = panel.getByRole('region', { name: 'Policy specialist' });
+      await policy.getByRole('checkbox').check();
+      await policy.getByRole('button', { name: 'Run policy check' }).click();
+      const recover = policy.getByRole('button', { name: 'Recover policy result' });
+      for (let i = 0; i < 4; i++) {
+        await expect(recover).toBeVisible({ timeout: 4000 });
+        await expect(policy).not.toContainText('Review target');
+        await recover.click();
+      }
+      await expect(policy).toContainText('4 of 4 receipts cited');
+      const rechecked = page.waitForResponse(applicationUrl + '/extract/clarifications');
+      await panel.getByRole('button', { name: 'Recheck intake' }).click();
+      await rechecked;
+      await expect(policy).toContainText('4 business days from receipt of the complete file');
+      await expect(policy.getByRole('checkbox')).toHaveCount(0);
+      expect(methods).toEqual(['POST', 'GET', 'GET', 'GET', 'GET']);
+    });
+
     test('policy specialist blocks unknown products and clears on edits', async ({ page }) => {
       const panel = await extractApplication(page, disputedFile(terms));
       const policy = panel.getByRole('region', { name: 'Policy specialist' });
@@ -960,6 +992,15 @@ if (reviewEnabled) {
       await expect(policy).toContainText('No exact product match');
       await panel.getByRole('button', { name: 'Edit Requested amount' }).click();
       await expect(policy).toHaveCount(0);
+      await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(policy).toContainText('No exact product match', { timeout: 4000 });
+      await panel.getByRole('button', { name: 'Edit Requested amount' }).click();
+      await panel.getByRole('button', { name: 'Reopen question' }).click();
+      await expect(panel.getByText('Clarification needed')).toBeVisible();
+      await panel.getByRole('radio', { name: /49,000.00 · Page 2/ }).check();
+      await panel.getByRole('button', { name: 'Save answer' }).click();
+      await expect(policy.getByRole('checkbox')).not.toBeChecked();
+      await expect(policy).not.toContainText('No exact product match');
     });
     test('intake stays blocked when the extracted quote omits the rate type', async ({ page }) => {
       // The test provider quotes only "36 months at 6.5%" and misses the next word.

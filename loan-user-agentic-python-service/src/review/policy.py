@@ -2,7 +2,7 @@
 import json
 import re
 from datetime import date
-from typing import TypedDict, get_args
+from typing import TypedDict
 from uuid import UUID
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -17,14 +17,14 @@ from src.rag import chat
 from src.rag.citations import passage_quote
 from src.rag.ingestion import ingest
 
-from .application_fields import Evidence, ExtractionResult, FieldName, normalize_value
+from .application_fields import Evidence, ExtractionResult, normalize_value
 from .clarification import Clarifications
 from .extraction import _unique
-from .policy_models import Checklist, Clause, PolicyResult, ReceiptItem
+from .policy_models import (DOCUMENT_HEADER, ITEMS, TIMING_HEADER, Checklist, Clause,
+                            PolicyResult, ReceiptItem, table_rows, verify_rules)
 from .supervisor import Assignment, Contract, ReviewState, Supervisor, dispatch
 
 SUPERVISOR = Supervisor("policy", max_steps=2, max_calls=1)
-ITEMS = [key[5:] for key in get_args(FieldName) if key.startswith("item:")]
 INSTRUCTIONS = """Read the supplied training policy tables for the specified loan product.
 Return required_items in source order. Include the two documents required for every file FIRST,
 then all additional documents in that product's row. Match each name to the supplied vocabulary.
@@ -75,18 +75,6 @@ def _clauses(snapshot: dict, doc_id: str, version: str, received: str) -> tuple[
     return tuple(result)
 
 
-def _rows(clause: Clause, header: str) -> dict[str, str]:
-    _, table = clause.quote.split(header + "\n")
-    rows = {}
-    for line in table.splitlines():
-        label, cells = line.split(" loan ", 1)
-        product = label + " loan"
-        if not label or not cells or product.casefold() in rows:
-            raise ValueError("Ambiguous table")
-        rows[product.casefold()] = line
-    return rows
-
-
 def propose(job: PolicyInput) -> Proposal:
     model, budget = chat.client()
     schema = Selection.model_json_schema()
@@ -103,21 +91,12 @@ def propose(job: PolicyInput) -> Proposal:
     return Proposal(task=job.task, selection=json.loads(reply.content, object_pairs_hook=_unique))
 
 
-def _verify(job: PolicyInput, answer: Proposal, row: str, target: str) -> Selection:
+def _verify(job: PolicyInput, answer: Proposal) -> Selection:
     answer = Proposal.model_validate(answer)
+    if answer.task != job.task:
+        raise ValueError("Wrong assignment")
     chosen = answer.selection
-    names = chosen.required_items
-    common = f"Every file needs an {names[0]} and an {names[1]}."
-    documents = " and ".join(names[2:])
-    # Reconstruct complete cells. A substring match would accept omitted documents,
-    # a neighboring product's target or a shortened review condition.
-    if (answer.task != job.task or len(set(names)) != len(names) or not set(names) <= set(ITEMS)
-            or not job.clauses[0].quote.casefold().startswith(common.casefold())
-            or not re.fullmatch(r"[A-Za-z]+ desk", chosen.review_owner)
-            or row.casefold() != f"{job.product} {documents} {chosen.review_owner}".casefold()
-            or not row.endswith(" " + chosen.review_owner)
-            or target != f"{job.product} {chosen.business_days} business days Complete file received"):
-        raise ValueError("Unverified rule")
+    verify_rules(job.clauses, job.product, chosen.required_items, chosen.review_owner, chosen.business_days)
     return chosen
 
 
@@ -143,17 +122,18 @@ def _policy(state: State) -> dict:
         received = fields["received"].value
         clauses = (*_clauses(snapshot, "DOC-012", "1.0", received),
                    *_clauses(snapshot, "SLA-009", "2.0", received))
-        rows = _rows(clauses[0], "Product Additional documents Review owner")
-        targets = _rows(clauses[2], "Product Target Clock starts")
+        rows = table_rows(clauses[0], DOCUMENT_HEADER)
+        targets = table_rows(clauses[2], TIMING_HEADER)
         key = fields["product"].value.casefold()
         if key not in rows:
             return {"case": case.complete(task, "unverified", input_valid=False), "issue": "unsupported_product"}
-        row, target = rows[key], targets[key]
+        if key not in targets:
+            raise ValueError("No matching target")
         # Use the library's label, never send arbitrary application text to this model.
-        product = row.split(" loan ", 1)[0] + " loan"
+        product = rows[key].split(" loan ", 1)[0] + " loan"
         job = PolicyInput(task=task, product=product, clauses=clauses)
         issue = "unverified"
-        choice = _verify(job, propose(job), row, target)
+        choice = _verify(job, propose(job))
         issue = "uncertain_receipt"
         items = tuple(_receipt(name, fields.get("item:" + name), snapshot["as_of"])
                       for name in choice.required_items)

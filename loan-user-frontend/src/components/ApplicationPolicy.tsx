@@ -7,6 +7,7 @@ import { issues, readPolicy, type Checklist, type PolicyResult } from '../servic
 
 type Props = {
   data: Answers; fields: ExtractedField[]; url: string; sessionId: string;
+  result?: PolicyResult; onResult: (result: PolicyResult) => void;
   busy: boolean; onBusy: (busy: boolean) => void; onCancelledTransfer: () => void; onRefresh: () => void;
 };
 
@@ -51,10 +52,9 @@ function Findings({ report }: { report: Checklist }) {
   </>;
 }
 
-export default function ApplicationPolicy({ data, fields, url, sessionId, busy, onBusy,
+export default function ApplicationPolicy({ data, fields, url, sessionId, result, onResult, busy, onBusy,
   onCancelledTransfer, onRefresh }: Props) {
   const [consent, setConsent] = useState(false);
-  const [result, setResult] = useState<PolicyResult>();
   const [phase, setPhase] = useState<'idle' | 'pending' | 'recover' | 'expired' | 'stale'>('idle');
   const active = useRef<AbortController | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -86,7 +86,7 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, busy, 
       const checked = response.ok && readPolicy(await response.json(), data, fields, recovering);
       if (!checked) throw new Error();
       if (active.current === controller) {
-        setResult(checked);
+        onResult(checked);
         setPhase('idle');
         if (checked.transfer_cancelled) onCancelledTransfer();
       }

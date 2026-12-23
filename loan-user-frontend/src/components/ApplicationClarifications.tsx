@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Radio, Stack, TextField, Typography } from '@mui/material';
 import { entryHint, matchesChange, matchesReload, readAnswers, type Answer, type Answers, type Change } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
+import type { PolicyResult } from '../services/policy';
 import ApplicationIntake from './ApplicationIntake';
 import ApplicationPolicy from './ApplicationPolicy';
 
@@ -70,6 +71,7 @@ export default function ApplicationClarifications({
   url, sessionId, validationId, extractionId, fields, busy, onBusy, onCancelledTransfer,
 }: Props) {
   const [data, setData] = useState<Answers>();
+  const [policy, setPolicy] = useState<{ sessionId: string; result: PolicyResult }>();
   const [selected, setSelected] = useState<string>();
   const [error, setError] = useState<'invalid' | 'currency' | 'expired' | 'retry' | 'stale'>();
   const [attempt, setAttempt] = useState<{ previous?: Answers; stale: boolean }>({ stale: false });
@@ -128,6 +130,7 @@ export default function ApplicationClarifications({
       const checked = response.ok && readAnswers(await response.json(), extractionId, validationId, fields);
       if (!checked || !matchesChange(data, change, checked)) throw new Error();
       if (active.current === controller) {
+        setPolicy(undefined);
         setData(checked);
         setSelected(undefined);
         if (checked.transfer_cancelled) onCancelledTransfer();
@@ -160,10 +163,15 @@ export default function ApplicationClarifications({
   if (!data) return <LinearProgress aria-label="Checking intake" />;
 
   const next = data.remaining[data.remaining.indexOf(key ?? '') + 1] ?? '';
+  // Editing temporarily hides the panel. Only an unchanged intake can reuse its result.
+  const saved = policy?.sessionId === sessionId ? policy.result : undefined;
+  const current = saved?.extraction_id === extractionId && saved.validation_id === validationId &&
+    saved.revision === data.revision ? saved : undefined;
   const intake = <Stack spacing={1}>
     <ApplicationIntake data={data} fields={fields} busy={busy} onRefresh={field ? undefined : reload} />
     {!field && data.intake.status === 'ready_for_policy' &&
       <ApplicationPolicy key={extractionId + data.revision} data={data} fields={fields}
+        result={current} onResult={result => setPolicy({ sessionId, result })}
         url={url + '/policy'} sessionId={sessionId} busy={busy}
         onBusy={onBusy} onCancelledTransfer={onCancelledTransfer} onRefresh={reload} />}
   </Stack>;

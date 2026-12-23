@@ -22,6 +22,28 @@ export type PolicyResult = {
   validation: { revision: number; checks: { worker: string; input_valid: boolean; output_valid: boolean; count: number }[] };
 };
 
+function productRow(quote: string, header: string, product: string) {
+  const parts = quote.split('\n' + header + '\n');
+  if (parts.length !== 2) return;
+  const rows = parts[1].split('\n').filter(line => line.toLowerCase().startsWith(product.toLowerCase() + ' '));
+  if (rows.length === 1) return rows[0];
+}
+
+function matchesRules(report: Checklist) {
+  const [documents, missing, timing, holds] = report.clauses;
+  const [first, second, ...extra] = report.items.map(item => item.name);
+  const common = 'Every file needs an ' + first + ' and an ' + second + '.';
+  const row = productRow(documents.quote, 'Product Additional documents Review owner', report.product);
+  const expected = [report.product, extra.join(' and '), report.owner].join(' ');
+  if (!documents.quote.toLowerCase().startsWith(common.toLowerCase()) ||
+      !row || row.toLowerCase() !== expected.toLowerCase() || !row.endsWith(' ' + report.owner) ||
+      !missing.quote.replace(/\s+/g, ' ').includes('request only the missing items')) return false;
+  if (report.business_days === null) return true;
+  const target = productRow(timing.quote, 'Product Target Clock starts', report.product);
+  return target === report.product + ' ' + report.business_days + ' business days Complete file received' &&
+    holds.quote.replace(/\s+/g, ' ').includes('A documented hold pauses the clock for each full business day on hold.');
+}
+
 export function readPolicy(value: unknown, intake: Answers, fields: ExtractedField[], recovering: boolean) {
   const data = value as PolicyResult;
   if (!data || data.extraction_id !== intake.extraction_id || data.validation_id !== intake.validation_id ||
@@ -53,7 +75,8 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
   for (const item of report.items) {
     if (!item || !documents.includes(item.name)) return;
     const proof = source('item:' + item.name);
-    if (item.page !== (proof?.page ?? null) || item.received !== (proof?.value ?? null)) return;
+    if (item.page !== (proof?.page ?? null) || item.received !== (proof?.value ?? null) ||
+        (item.received !== null && item.received > report.as_of)) return;
   }
   const complete = report.items.every(item => item.received);
   if (stop.step !== (complete ? 'cite' : 'needs_evidence') ||
@@ -66,5 +89,5 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
         c.section !== String(i % 2 + 1) || c.page !== i % 2 + 2 || typeof c.heading !== 'string' ||
         typeof c.quote !== 'string' || c.quote.length < 12 || c.quote.length > 900) return;
   }
-  return data;
+  if (matchesRules(report)) return data;
 }

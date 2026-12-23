@@ -180,6 +180,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.3.1 · Policy Specialist Agent
 
+**PR #71 review checks.** Reject shortened receipt evidence that hides an expected or missing item. Keep sample outcomes out of the live graph and vice versa. Withhold responses that omit a requirement or change the desk or target relative to the cited row. Rechecking an unchanged revision should preserve its policy result without another model call.
+
 Run a separate, consented LangGraph step from a ready Application PDF revision. Give Mistral the matched product and scoped training clauses. Check the proposed document requirements, owner and target against the original tables before comparing them with dated, page-backed receipts locally.
 
 **Acceptance checks**

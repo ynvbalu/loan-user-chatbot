@@ -148,6 +148,33 @@ class PolicyTests(ApplicationFixture):
         self.assertEqual(body["issue"], "uncertain_receipt")
         self.assertIsNone(body["checklist"])
 
+    def test_unsupported_policy_result_cannot_be_saved_even_if_model_was_correct(self):
+        self.prepare()
+        graph = self.api.app.state.policy_graph
+        run = graph.run
+
+        def inconsistent(*args):
+            result = run(*args)
+            altered = result.checklist.model_copy(update={"business_days": 5})
+            return result.model_copy(update={"checklist": altered})
+
+        with patch.object(graph, "run", side_effect=inconsistent):
+            self.assertEqual(self.check().status_code, 503)
+        self.assertEqual(self.recover().status_code, 410)
+        self.model.invoke.assert_called_once()
+
+    def test_final_checklist_rechecks_document_owner_and_clause_support(self):
+        self.prepare()
+        report = policy.Checklist.model_validate_json(json.dumps(self.check().json()["checklist"]))
+        for change in (dict(owner="Housing desk"), dict(items=report.items[:-1]),
+                       dict(items=report.items[::-1]), dict(clauses=report.clauses[::-1]),
+                       dict(as_of="2026-12-08"),
+                       dict(clauses=(*report.clauses[:3], report.clauses[3].model_copy(
+                           update={"quote": "No documented hold rule."})))):
+            with self.subTest(field=next(iter(change))), self.assertRaises(ValueError):
+                policy.Checklist.model_validate(report.model_copy(update=change))
+        self.model.invoke.assert_called_once()
+
     def test_bad_model_response_is_withheld(self):
         self.prepare()
         self.choice["business_days"] = 5

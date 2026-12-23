@@ -95,9 +95,6 @@ _NEXT: dict[tuple[Worker, Finding], Worker | Terminal] = {
     ("intake", "missing_items"): "needs_evidence",
     ("intake", "file_complete"): "policy",
     ("policy", "policy_ready"): "draft",
-    ("policy", "checklist_ready"): "cite",
-    ("policy", "incomplete_checklist"): "needs_evidence",
-    ("policy", "unverified"): "manual_review",
     ("policy", "policy_timeout"): "policy",
     ("retrieve", "no_passages"): "insufficient",
     ("retrieve", "invalid_passages"): "manual_review",
@@ -105,6 +102,12 @@ _NEXT: dict[tuple[Worker, Finding], Worker | Terminal] = {
     ("assess", "unsupported"): "insufficient",
     ("assess", "verified"): "cite",
     ("assess", "unverified"): "manual_review",
+}
+# The sample graph can retry and draft. A live policy assignment can do neither.
+_LIVE_POLICY: dict[tuple[Worker, Finding], Worker | Terminal] = {
+    ("policy", "checklist_ready"): "cite",
+    ("policy", "incomplete_checklist"): "needs_evidence",
+    ("policy", "unverified"): "manual_review",
 }
 _CALLS = {"policy", "retrieve", "assess", "extract"}
 
@@ -130,8 +133,9 @@ class Supervisor:
             last = history[-1].step
             if last not in ("intake", "policy", "retrieve", "assess", "extract"):
                 raise ValueError("A terminal review cannot resume")
+            transitions = _LIVE_POLICY if self.start == "policy" else _NEXT
             if history[0].step != self.start or history[0].reason != first_reason or any(
-                _NEXT.get((before.step, after.reason)) != after.step
+                transitions.get((before.step, after.reason)) != after.step
                 for before, after in zip(history, history[1:])
             ):
                 return Decision(step="manual_review", reason="invalid_transition")
@@ -140,7 +144,7 @@ class Supervisor:
                     or type(observation.attempt) is not int or observation.attempt != attempts):
                 return Decision(step="manual_review", reason="no_progress")
             reason = observation.finding
-            step = _NEXT.get((last, reason))
+            step = transitions.get((last, reason))
             if step is None:
                 return Decision(step="manual_review", reason="invalid_transition")
             if last == "policy" and step == "policy" and attempts >= 2:

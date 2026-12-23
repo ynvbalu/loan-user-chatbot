@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-23 · W3.3.1 review of PR #71
+
+**Findings and fixes.** [D76](DECISION_LOG.md#d76--keep-policy-results-tied-to-their-evidence-and-workflow) addresses three failures. A shortened quote could hide a pending or rejected receipt. The supervisor could accept a finding from the other policy workflow. A checklist could disagree with the cited row. The service checks the original receipt line, separates live and sample transitions and verifies the final checklist before saving it. The browser checks the rows again, preserves an unchanged result across rechecks or canceled edits and drops it after a saved change.
+
+**Regression evidence.** Before the fix, nine Python assertions and two Chrome scenarios failed. An initial fix also flagged identical repeated quotes. Checking each occurrence for conflicting status restored that case. All 37 focused Python tests, 69 application tests and four focused Chrome scenarios passed. Three additional local API checks used simulated model responses. The [two demo files](W3.3.1_DEMO.md) produced three of four and four of four receipts respectively. Only the complete file showed four business days. An expected receipt with a shortened quote blocked the policy call. The [original live evidence](W3.3.1_POLICY_EVIDENCE.pdf) is unchanged.
+
+**Full rerun on macOS.** All 697 Python tests passed in each of eight configurations and the locked environment. All 261 scripted Chrome checks, the separate live Mistral dashboard smoke test and nine Java tests passed. Lint, TypeScript, production build, Poetry lock and wheel verification passed. Vite warned about bundle size. Four financial previews passed, 330 policy chunks matched and all 60 saved evaluation rows verified offline. This review did not rerun Windows, the live policy walkthrough or the paid financial benchmark.
+
 ## 2026-12-23 · W3.3.1 Policy Specialist Agent
 
 The [live demo evidence (PDF)](W3.3.1_POLICY_EVIDENCE.pdf) includes six Chrome captures of the partial application, the updated file and the cited policy clauses.
