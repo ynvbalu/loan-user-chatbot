@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, Typography } from '@mui/material';
 import RuleOutlinedIcon from '@mui/icons-material/RuleOutlined';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import type { Answers } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
 import { issues, readPolicy, type Checklist, type Edition, type PolicyResult } from '../services/policy';
@@ -24,6 +25,67 @@ function EditionMatch({ edition, label, day, page }: {
   </Box>;
 }
 
+function RuleConditions({ report }: { report: Checklist }) {
+  const [expanded, setExpanded] = useState(false);
+  const contentId = useId();
+  const { rules, clauses, items, complete_date: day } = report;
+  const names = (start: number, end?: number) => items.slice(start, end).map(i => i.name).join(' · ');
+  function source(index: number) {
+    const c = clauses[index];
+    return <Typography component="span" variant="caption" color="text.secondary">
+      {c.document_id} §{c.section} · p. {c.page}
+    </Typography>;
+  }
+  const heading = (label: string, index: number) => <Box sx={{ display: 'flex', flexWrap: 'wrap',
+    justifyContent: 'space-between', columnGap: 1, alignItems: 'center' }}>
+    <Typography variant="body2" sx={{ fontWeight: 700 }}>{label}</Typography>{source(index)}
+  </Box>;
+  return <Box component="section" aria-label="Selected rules and conditions"
+    sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, overflowWrap: 'anywhere' }}>
+    <Button fullWidth aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(!expanded)}
+      endIcon={<ExpandMoreIcon sx={{ transform: expanded ? 'rotate(180deg)' : undefined }} />}
+      sx={{ textTransform: 'none', textAlign: 'left', justifyContent: 'space-between', px: 1.25, py: 1 }}>
+      {day ? 'Timing condition met' : 'Timing blocked'} · {expanded ? 'Hide rules' : 'View rules'}
+    </Button>
+    <Box hidden={!expanded} id={contentId}>
+      <Stack spacing={1.5} sx={{ px: 1.25, pb: 1.25 }}>
+        <Box>
+          {heading('Required receipts', 0)}
+          <Typography variant="body2">{rules.all_required}</Typography>
+          <Typography variant="caption" color="text.secondary">Every file</Typography>
+          <Typography variant="body2">{names(0, 2)}</Typography>
+          <Typography variant="caption" color="text.secondary">{report.product} · {report.owner}</Typography>
+          <Typography variant="body2">{names(2)}</Typography>
+        </Box>
+        {day ? <>
+          <Box>
+            {heading('Complete file received', 2)}
+            <Typography variant="body2" color="primary.dark" sx={{ fontWeight: 600 }}>
+              {report.business_days} business days · Day zero {day}
+            </Typography>
+            <Typography variant="body2">{rules.day_zero} {rules.count_forward}</Typography>
+          </Box>
+          <Box>
+            {heading('Business days', 3)}
+            <Typography variant="body2">{rules.weekdays} {rules.holiday_calendar}</Typography>
+          </Box>
+          <Box>
+            {heading('If a hold is documented', 3)}
+            <Typography variant="body2">{rules.pause} {rules.resume}</Typography>
+            <Typography variant="caption" color="text.secondary">No hold assumed. No due date calculated.</Typography>
+          </Box>
+        </> : <Box>
+          {heading('Missing evidence', 1)}
+          <Typography variant="body2">{rules.if_missing}</Typography>
+          <Typography variant="body2" color="warning.dark" sx={{ fontWeight: 600 }}>
+            Still needed · {items.filter(i => !i.received).map(i => i.name).join(', ')}
+          </Typography>
+        </Box>}
+      </Stack>
+    </Box>
+  </Box>;
+}
+
 function Findings({ report }: { report: Checklist }) {
   const last = report.items.find(item => item.received === report.complete_date);
   const missing = report.items.filter(item => !item.received);
@@ -34,6 +96,7 @@ function Findings({ report }: { report: Checklist }) {
       </Typography>
       <Typography variant="body2">{report.product} · Page {report.product_page} · {report.owner}</Typography>
     </Box>
+    <RuleConditions report={report} />
     <Stack component="section" aria-label="Why these policies apply" spacing={0.8}
       sx={{ bgcolor: 'action.hover', p: 1.25, borderRadius: 1.5 }}>
       <Typography variant="subtitle2" color="primary.dark">Why these policies apply</Typography>
@@ -56,7 +119,7 @@ function Findings({ report }: { report: Checklist }) {
     </Stack>)}
     {missing.length ? <Alert severity="warning">
       Request {missing.map(i => i.name).join(', ')} with receipt dates. Replace the PDF and check again.
-      Timing is on hold until the list is complete.
+      The review clock has not started.
     </Alert> : <Alert severity="success">
       Review target · {report.business_days} business days from receipt of the complete file.
       Documented full business days on hold pause the clock.
@@ -147,7 +210,7 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
         <Alert severity="warning">Could not verify the result. Recovery checks for a saved response only.</Alert>
         <Button onClick={run} disabled={busy}>Recover policy result</Button>
       </> : <>
-        <Typography variant="body2">Match the product and application date to a checklist. A complete file also gets a dated timing rule.</Typography>
+        <Typography variant="body2">Select the product rules and check their conditions. Timing requires evidence for every listed item.</Typography>
         <FormControlLabel control={<Checkbox size="small" checked={consent} disabled={busy}
           onChange={e => setConsent(e.target.checked)} />} label={<Typography variant="body2">
           Share the matched product and training rules with Mistral

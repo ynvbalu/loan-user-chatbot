@@ -64,6 +64,63 @@ def table_rows(clause: Clause, header: str) -> dict[str, str]:
     return rows
 
 
+# References are scoped to one request. The model selects an ID, never writes a rule.
+CHECKLIST_ROLES = {"document_row": "R", "all_required": "D", "if_missing": "M"}
+TIMING_ROLES = {"target_row": "B", "day_zero": "T", "count_forward": "T",
+                "weekdays": "H", "holiday_calendar": "H", "pause": "H", "resume": "H"}
+
+
+def rule_options(clauses: tuple[Clause, ...]) -> dict[str, str]:
+    """Keep a table row intact and sentence boundaries independent of PDF wrapping."""
+    groups = {}
+    for i, clause in enumerate(clauses):
+        text = clause.quote
+        if i in (0, 2):
+            header = DOCUMENT_HEADER if i == 0 else TIMING_HEADER
+            groups["R" if i == 0 else "B"] = table_rows(clause, header).values()
+            text = text.split(header + "\n")[0]
+        groups["DMTH"[i]] = re.split(r"(?<=\.) ", " ".join(text.split()))
+    return {f"{prefix}{n}": text for prefix, options in groups.items()
+            for n, text in enumerate(options, 1)}
+
+
+def resolve_rules(clauses: tuple[Clause, ...], refs: dict[str, str]) -> dict[str, str]:
+    roles = CHECKLIST_ROLES | (TIMING_ROLES if len(clauses) == 4 else {})
+    options = rule_options(clauses)
+    if refs.keys() != roles.keys() or len(set(refs.values())) != len(refs):
+        raise ValueError("Missing, repeated or unnecessary policy reference")
+    if any(ref not in options or not ref.startswith(roles[role]) for role, ref in refs.items()):
+        raise ValueError("Reference outside the selected policy section")
+    return {role: options[ref] for role, ref in refs.items()}
+
+
+def verify_conditions(clauses: tuple[Clause, ...], product: str, rules: dict[str, str]) -> None:
+    # The reviewed exercise supports only these semantics. A changed condition
+    # needs review even when the model picked a real sentence from the right page.
+    expected = {
+        "document_row": table_rows(clauses[0], DOCUMENT_HEADER)[product.casefold()],
+        "all_required": "All listed items are required.",
+        "if_missing": "Mark the file incomplete and request only the missing items from the sample file owner.",
+    }
+    if len(clauses) == 4:
+        expected.update(
+            target_row=table_rows(clauses[2], TIMING_HEADER)[product.casefold()],
+            day_zero="The intake day is day zero.",
+            count_forward="Each following business day counts as one day.",
+            weekdays="Count Monday through Friday.",
+            holiday_calendar="This exercise has no holiday calendar.",
+            pause="A documented hold pauses the clock for each full business day on hold.",
+            resume="Retain days already counted when work resumes.",
+        )
+    if rules != expected:
+        raise ValueError("Unsupported policy condition")
+    options = rule_options(clauses)
+    roles = CHECKLIST_ROLES | (TIMING_ROLES if len(clauses) == 4 else {})
+    for role, text in rules.items():
+        if sum(v == text and ref.startswith(roles[role]) for ref, v in options.items()) != 1:
+            raise ValueError("Policy condition must have one exact source")
+
+
 def verify_rules(clauses: tuple[Clause, ...], product: str, names: list[str],
                  owner: str, days: int | None, checklist: Edition, timing: Edition | None) -> None:
     """Check both the proposed selection and the final, possibly partial, receipt."""
@@ -123,6 +180,7 @@ class Checklist(Contract):
     business_days: int | None = Field(gt=0, le=365)
     as_of: str
     clauses: tuple[Clause, ...]
+    rules: dict[str, str]
 
     @model_validator(mode="after")
     def supported(self):
@@ -138,6 +196,7 @@ class Checklist(Contract):
             self.timing_edition.require_coverage(latest, self.as_of)
         verify_rules(self.clauses, self.product, [i.name for i in self.items], self.owner,
                      self.business_days, self.checklist_edition, self.timing_edition)
+        verify_conditions(self.clauses, self.product, self.rules)
         return self
 
 

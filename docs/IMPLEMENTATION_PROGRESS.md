@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-23 · W3.3.3 policy rule selection and conditions
+
+**Implemented.** Mistral selects complete product rows and the sentences governing required items, missing evidence and conditional timing in one policy call. The service verifies each reference. The chatbot checks the response and shows the matching conditions and pages under **View rules**. [D79](DECISION_LOG.md#d79--require-evidence-for-each-policy-condition) records why revised wording requires review.
+
+**Live frontend.** The [walkthrough](W3.3.3_DEMO.md) and [evidence PDF](W3.3.3_POLICY_EVIDENCE.pdf) compare two fictional business applications. The first cited 10 fields and three receipts. It requested only the cash-flow summary and withheld timing. The second cited 11 fields and four receipts. December 9 was day zero for the Enterprise desk’s four-business-day target. Two extractions and two policy selections returned successfully. The initial file picker stalled before extraction. Using the Mac picker completed both runs. The locally narrated guide and logs stay outside Git.
+
+**Regression checks on macOS.** All 85 focused application tests and five simulated policy scenarios passed. The browser rejected 17 altered responses and recovered through GET alone. The full run passed 713 Python tests in each of eight configurations and the locked environment, 262 simulated Chrome tests, a separate live three-question Mistral dashboard test and nine Java tests. Lint, both TypeScript checks, the production build, Poetry lock verification and wheel build passed. Four financial previews, 330 policy chunks and 60 saved comparison rows were checked offline.
+
+**Corrections and limits.** Fixed a misplaced test assertion, a typography type error and a missing wait in a mobile assertion. Serialized overlapping builds. Vite still warns about bundle size. Windows, a new live financial benchmark and the final Week 3 scorecard remain unverified. A receipt does not establish attachment quality. Deadline calculations, exception review and sign-off remain separate.
+
 ## 2026-12-23 · W3.3.2 review of PR #72
 
 **Findings and fixes.** A shortened quote could hide an expected application date. Internally consistent dates and pages could disagree with the intake. The browser accepted changed edition windows that still covered the date. [D78](DECISION_LOG.md#d78--verify-policy-dates-against-independent-sources) checks the source line, binds the checklist to the selected evidence and original training snapshot, and compares browser citations with the public manifest. The [original demo PDF](W3.3.2_POLICY_EVIDENCE.pdf) is unchanged.

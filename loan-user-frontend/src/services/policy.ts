@@ -26,6 +26,7 @@ export type Checklist = {
   complete_date: string | null; timing_edition: Edition | null;
   product: string; product_page: number; owner: string; items: Item[];
   business_days: number | null; as_of: string; clauses: Clause[];
+  rules: Record<string, string>;
 };
 export type PolicyResult = {
   extraction_id: string; validation_id: string; revision: number;
@@ -69,12 +70,27 @@ function matchesRules(report: Checklist) {
   const row = productRow(documents.quote, 'Product Additional documents Review owner', report.product);
   const expected = [report.product, extra.join(' and '), report.owner].join(' ');
   if (!documents.quote.toLowerCase().startsWith(common.toLowerCase()) ||
-      !row || row.toLowerCase() !== expected.toLowerCase() || !row.endsWith(' ' + report.owner) ||
-      !missing.quote.replace(/\s+/g, ' ').includes('request only the missing items')) return false;
-  if (report.business_days === null) return true;
+      !row || row.toLowerCase() !== expected.toLowerCase() || !row.endsWith(' ' + report.owner)) return false;
+  const rules = report.rules;
+  if (!rules || typeof rules !== 'object' || rules.document_row !== row) return false;
+  // Match a whole sentence in its verified section. A substring can omit a qualification.
+  function supported(key: string, source: Clause, sentence: string) {
+    const sentences = source.quote.replace(/\s+/g, ' ').split(/(?<=\.) /);
+    return rules[key] === sentence && sentences.filter(s => s === sentence).length === 1;
+  }
+  if (!supported('all_required', documents, 'All listed items are required.') ||
+      !supported('if_missing', missing,
+        'Mark the file incomplete and request only the missing items from the sample file owner.')) return false;
+  if (report.business_days === null) return Object.keys(rules).length === 3;
   const target = productRow(timing.quote, 'Product Target Clock starts', report.product);
-  return target === report.product + ' ' + report.business_days + ' business days Complete file received' &&
-    holds.quote.replace(/\s+/g, ' ').includes('A documented hold pauses the clock for each full business day on hold.');
+  return Object.keys(rules).length === 10 && rules.target_row === target &&
+    target === report.product + ' ' + report.business_days + ' business days Complete file received' &&
+    supported('day_zero', timing, 'The intake day is day zero.') &&
+    supported('count_forward', timing, 'Each following business day counts as one day.') &&
+    supported('weekdays', holds, 'Count Monday through Friday.') &&
+    supported('holiday_calendar', holds, 'This exercise has no holiday calendar.') &&
+    supported('pause', holds, 'A documented hold pauses the clock for each full business day on hold.') &&
+    supported('resume', holds, 'Retain days already counted when work resumes.');
 }
 
 export function readPolicy(value: unknown, intake: Answers, fields: ExtractedField[], recovering: boolean) {

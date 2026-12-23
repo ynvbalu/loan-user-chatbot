@@ -915,6 +915,19 @@ if (reviewEnabled) {
       await expect(policy).toContainText('DOC-012 v1.0 · Effective from 2026-12-01');
       await expect(policy.getByRole('alert')).toContainText('Request Cash-flow summary');
       await expect(policy).not.toContainText('Review target');
+      const rules = policy.getByRole('region', { name: 'Selected rules and conditions' });
+      const blocked = rules.getByRole('button', { name: /Timing blocked/ });
+      await blocked.press('Enter');
+      await expect(blocked).toHaveAttribute('aria-expanded', 'true');
+      await expect(rules).toContainText('Business profile · Cash-flow summary');
+      await expect(rules).toContainText('Still needed · Cash-flow summary');
+      await expect(rules).toContainText('request only the missing items');
+      await expect(rules).toContainText('DOC-012 §2 · p. 3');
+      await expect(rules).not.toContainText('Day zero');
+      await expect(rules).not.toContainText('SLA-009');
+      expect(await policy.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await blocked.press('Space');
+      await expect(blocked).toHaveAttribute('aria-expanded', 'false');
       await policy.locator('summary').press('Enter');
       await expect(policy.getByText('DOC-012 v1.0 · Page 2')).toBeVisible();
       await expect(policy).not.toContainText('SLA-009 v2.0');
@@ -978,6 +991,11 @@ if (reviewEnabled) {
         if (methods.length === 10) json.checklist.checklist_edition.effective_until = '2026-12-31';
         if (methods.length === 11) json.checklist.as_of = '2026-12-12';
         if (methods.length === 12) json.checklist.clauses[2].heading = 'Unrelated guidance';
+        if (methods.length === 13) json.checklist.rules.pause = json.checklist.rules.resume;
+        if (methods.length === 14) delete json.checklist.rules.all_required;
+        if (methods.length === 15) json.checklist.rules.target_row = 'Home loan 5 business days Complete file received';
+        if (methods.length === 16) json.checklist.rules.weekdays = 'Count every calendar day.';
+        if (methods.length === 17) json.checklist.rules.deadline = '2026-12-15';
         await route.fulfill({ response, json });
       });
       const panel = await extractApplication(page, disputedFile(terms, false,
@@ -986,7 +1004,7 @@ if (reviewEnabled) {
       await policy.getByRole('checkbox').check();
       await policy.getByRole('button', { name: 'Run policy check' }).click();
       const recover = policy.getByRole('button', { name: 'Recover policy result' });
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 17; i++) {
         await expect(recover).toBeVisible({ timeout: 4000 });
         await expect(policy).not.toContainText('Review target');
         await recover.click();
@@ -1001,7 +1019,15 @@ if (reviewEnabled) {
       await expect(dates).toContainText('Application received · 2026-12-07 · Page 1');
       await expect(dates).toContainText('Last required receipt · 2026-12-09 · Page 2');
       await expect(dates).toContainText('SLA-009 v2.0 · Effective from 2026-12-01');
-      expect(methods).toEqual(['POST', ...Array(12).fill('GET')]);
+      const rules = policy.getByRole('region', { name: 'Selected rules and conditions' });
+      await rules.getByRole('button', { name: /Timing condition met/ }).click();
+      await expect(rules).toContainText('4 business days · Day zero 2026-12-09');
+      await expect(rules).toContainText('Count Monday through Friday.');
+      await expect(rules).toContainText('SLA-009 §2 · p. 3');
+      await expect(rules).toContainText('Retain days already counted');
+      await expect(rules).toContainText('No hold assumed');
+      await expect(rules).not.toContainText('Still needed');
+      expect(methods).toEqual(['POST', ...Array(17).fill('GET')]);
     });
 
     test('policy specialist blocks unknown products and clears on edits', async ({ page }) => {

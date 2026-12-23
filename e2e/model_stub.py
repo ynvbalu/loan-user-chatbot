@@ -66,10 +66,16 @@ def install(provider):
             schema = body.get("response_format", {}).get("json_schema", {}).get("name")
             if schema == "policy_selection":
                 payload = json.loads(messages[-1]["content"])
-                assert provider == "mistral" and "tools" not in body and set(payload) == {"product", "clauses"}
+                assert provider == "mistral" and "tools" not in body and set(payload) == {"product", "clauses", "options"}
                 assert payload["product"] == "Business loan" and len(payload["clauses"]) in (2, 4)
+                refs = dict(document_row="R3", all_required="D3", if_missing="M1")
+                if len(payload["clauses"]) == 4:
+                    refs.update(target_row="B3", day_zero="T2", count_forward="T3", weekdays="H1",
+                                holiday_calendar="H2", pause="H3", resume="H4")
+                assert all(ref in payload["options"] for ref in refs.values())
                 fields = {"required_items": ["Application form", "Income summary", "Business profile", "Cash-flow summary"],
-                          "review_owner": "Enterprise desk", "business_days": 4 if len(payload["clauses"]) == 4 else None}
+                          "review_owner": "Enterprise desk", "business_days": 4 if len(payload["clauses"]) == 4 else None,
+                          "rule_refs": refs}
             elif schema == "application_facts":
                 pages = json.loads(messages[-1]["content"])
                 assert provider == "mistral" and "tools" not in body

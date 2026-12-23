@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.3.2 · Applicable policy retrieval by product and date**
+**W3.3.3 · Policy rule selection and conditions**
 
 See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). Prioritize the third specialist and an integrated review brief before optional tools or additional frameworks.
 
@@ -179,6 +179,19 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.3.3 · Policy rule selection and conditions
+
+**Verified on macOS · December 23, 2026.** Compare the [two live results](W3.3.3_DEMO.md) and [source screenshots](W3.3.3_POLICY_EVIDENCE.pdf). [D79](DECISION_LOG.md#d79--require-evidence-for-each-policy-condition) records which choices the model makes and how the app checks them.
+
+Extend the existing policy assignment. Mistral selects the product rows and supporting sentences from the retrieved editions. Resolve its references to local source text and verify the conditions before saving. Show the common requirements separately from the product row and explain whether the receipt evidence satisfies the timing prerequisite.
+
+**Acceptance checks**
+
+- A partial business file requests only the missing cash-flow summary. Show the requirement and the missing-item instruction with page references. Withhold the timing clauses and target.
+- With the final receipt present, show the selected product target, day zero, counting convention, weekday and holiday treatment, and how a documented full-day hold would pause and resume counting. Do not infer a hold or calculate a deadline.
+- A wrong row, swapped condition, missing reference or altered result must not produce a verified finding. Use one policy request at most. Expanding evidence and recovering a saved response must make no new provider request.
+- Exercise all three products with simulated responses. Compare partial and complete fictional applications in the existing frontend with live Mistral and separate page-sharing and policy consent.
 
 ## W3.3.2 · Applicable policy retrieval by product and date
 
