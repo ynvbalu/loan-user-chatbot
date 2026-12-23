@@ -17,7 +17,7 @@ from src.core.context import ContextLimitExceeded
 from src.core.token_usage import track_usage, usage_context
 from src.core.turn_deadline import Deadline, deadline, remaining
 from src.rag import chat
-from src.rag.ingestion import ingest
+from src.rag.ingestion import DuplicateSection, ingest
 from src.rag.manifest import OverlappingEditions
 
 from .application_fields import Evidence, ExtractionResult, normalize_value
@@ -165,7 +165,7 @@ def _policy(state: State, runtime: Runtime[Library]) -> dict:
                            rules=resolve_rules(clauses, choice.rule_refs))
         finding = "checklist_ready" if complete else "incomplete_checklist"
         return {"case": case.complete(task, finding, count=len(report.clauses)), "checklist": report}
-    except (OverlappingEditions, ConflictingRules) as exc:
+    except (OverlappingEditions, DuplicateSection, ConflictingRules) as exc:
         conflict = "overlapping_editions" if isinstance(exc, OverlappingEditions) else "conflicting_rules"
         return {"case": case.complete(task, "unverified", input_valid=False), "issue": conflict}
     except UnsupportedProduct:
@@ -239,8 +239,8 @@ class PolicyGraph:
         evidence = _selected_evidence(source, intake)
         try:
             _check_sources(saved.checklist, evidence, Library().snapshot)
-        except OverlappingEditions as exc:
-            raise ValueError("Cannot confirm the applicable edition") from exc
+        except (OverlappingEditions, DuplicateSection) as exc:
+            raise ValueError("Cannot confirm the applicable policy") from exc
         return saved.model_copy(update={"verified_against_sources": True, "replayed": True,
                                         "model_calls": 0, "transfer_cancelled": False})
 

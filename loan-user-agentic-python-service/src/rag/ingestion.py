@@ -60,38 +60,49 @@ def _pages(doc: Source, data: bytes) -> list[str]:
     return pages
 
 
+class DuplicateSection(IngestionError):
+    """A reviewed heading occurs more than once in the source."""
+
+
 def _sections(doc: Source, pages: list[str]) -> list[dict]:
     cover = " ".join(pages[0].split())
     for value in (doc.document_id, "v" + doc.version, doc.title, doc.effective_from.isoformat()):
         if not re.search(r"(?<![\w.-])" + re.escape(value) + r"(?![\w.-])", cover):
             raise IngestionError("Source identity disagrees with manifest")
 
+    # Look for repeated headings across the whole document, even on a page
+    # where the manifest does not expect that section.
+    labels = {}
+    for section in sorted(doc.sections, key=int):
+        title = doc.sections[section]
+        label = f"{int(section):02} {title}"
+        if doc.format == "md":
+            label = "## " + label
+        elif title == "WORKED EXAMPLE":
+            label = title  # Legacy archived editions have an unnumbered final heading.
+        labels[label] = section
+
+    seen = set()
     result = []
     for number, page in enumerate(pages, start=1):
         # PDF pages in this collection have complete sections, never split across pages.
         # Keep the line breaks and original Markdown indentation inside each section.
         lines = page.splitlines()
-        labels = {}
-        for section in sorted(doc.sections, key=int):
-            if doc.section_pages and doc.section_pages[section] != number:
-                continue
-            title = doc.sections[section]
-            label = f"{int(section):02} {title}"
-            if doc.format == "md":
-                label = "## " + label
-            elif title == "WORKED EXAMPLE":
-                label = title  # Legacy archived editions have an unnumbered final heading.
-            labels[label] = section
-
+        expected = [s for s in labels.values() if not doc.section_pages or doc.section_pages[s] == number]
         matches = []
         for index, line in enumerate(lines):
             label = " ".join(line.split())
             if label in labels:
-                matches.append((index, labels[label]))
+                section = labels[label]
+                if section in seen:
+                    raise DuplicateSection("Duplicate section heading")
+                seen.add(section)
+                if section in expected:
+                    matches.append((index, section))
             elif doc.format == "md" and line.startswith("## "):
                 raise IngestionError("Unlisted Markdown heading")
-        if [key for _, key in matches] != list(labels.values()):
-            raise IngestionError("Missing, duplicate or misplaced section heading")
+        if [key for _, key in matches] != expected:
+            raise IngestionError("Missing or misplaced section heading")
 
         for i, (start, section) in enumerate(matches):
             stop = matches[i + 1][0] if i + 1 < len(matches) else len(lines)
@@ -126,6 +137,8 @@ def ingest(root: Path = LIBRARY) -> dict:
         try:
             data = verified_bytes(root, doc)
             sections = _sections(doc, _pages(doc, data))
+        except DuplicateSection as exc:
+            raise DuplicateSection(f"{revision} - {exc}") from exc
         except IngestionError as exc:
             raise IngestionError(f"{revision} - {exc}") from exc
         snapshot[doc.status][revision] = {

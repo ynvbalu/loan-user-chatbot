@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-23 · W3.3.5 review of PR #75
+
+**Findings.** Four new tests reproduced two defects. Spacing or indentation hid competing rows in the current and archived tables, allowing model selection. A repeated PDF heading lost its conflict classification on the original page and escaped verification on another page.
+
+**Fixes.** [D83](DECISION_LOG.md#d83--preserve-source-rows-when-detecting-conflicts) records how product matching and citations work together. The parser now checks repeated headings across pages and rejects repeated tables. The browser distinguishes an ambiguous historical row from an absent product. Six new Python tests and an additional browser scenario cover these cases.
+
+**Focused checks.** Passed 48 policy tests, 14 ingestion tests, 105 application tests and nine simulated Chrome policy scenarios. A separate check sent selection, verification and recovery results for complete and partial files across three products through the browser validator. It accepted all 18 valid responses and rejected 18 ambiguous variants. Twelve checks with temporary library copies exercised repeated headings, duplicate targets and overlapping dates during selection and verification. The original training PDFs and [live evidence](W3.3.5_POLICY_EVIDENCE.pdf) are unchanged.
+
+**Full rerun on macOS.** All 733 Python tests passed in each of eight configurations and in the locked environment. Passed nine Java tests, 266 simulated Chrome scenarios and a separate live Mistral smoke test with three read-only dashboard questions. Lint, both TypeScript checks, the production build, lock validation and wheel packaging passed. All six exported policy clauses matched. Four financial previews passed. Rechecked 330 indexed chunks and 60 saved protocol 8 results offline. Vite still warns about bundle size. Windows verification and a new paid financial benchmark were outside this run.
+
 ## 2026-12-23 · W3.3.5 handling conflicting policy evidence
 
 **Result.** The policy specialist explains a superseded target, skips matching historical targets and stops for a reviewer when editions overlap or rows compete. [D82](DECISION_LOG.md#d82--compare-targets-after-checking-coverage) describes the selection boundary. The browser checks the earlier citation against its own reviewed sources. **Verify policy** checks both editions again. Recovery retains the original selection.

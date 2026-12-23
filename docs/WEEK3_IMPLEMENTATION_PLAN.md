@@ -182,6 +182,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.3.5 · Conflicting policy evidence
 
+**PR #75 review checks.** Exercise spacing variants in applicable and historical rows and repeated headings in extracted policy pages. Selection must stop before any model request. If fresh sources become ambiguous, reject verification and preserve the original receipt. The browser must withhold ambiguous evidence.
+
 **Verified on macOS · December 23, 2026.** The [walkthrough](W3.3.5_DEMO.md) and [live evidence](W3.3.5_POLICY_EVIDENCE.pdf) show a changed home loan target and an unchanged business loan target. Automated tests cover conflicts that require a reviewer. [D82](DECISION_LOG.md#d82--compare-targets-after-checking-coverage) records the decision.
 
 Use the existing policy specialist to compare the same product across reviewed timing editions. The last required receipt selects the applicable interval. Show any different earlier target, its source page, its exclusive end date and the applicable row. Keep historical alternatives out of the model prompt and the selected rules. Never choose by version number, retrieval rank or majority.

@@ -57,16 +57,20 @@ class Clause(Contract):
 
 
 def table_rows(clause: Clause, header: str) -> dict[str, str]:
+    if clause.quote.count(header + "\n") > 1:
+        raise ConflictingRules("Duplicate policy table")
     _, table = clause.quote.split(header + "\n")
     rows = {}
     for line in table.splitlines():
-        label, cells = line.split(" loan ", 1)
+        # Normalize only the lookup key. Citations and model options must
+        # still use the original, complete source row.
+        label, cells = " ".join(line.casefold().split()).split(" loan ", 1)
         product = label + " loan"
-        if product.casefold() in rows:
+        if product in rows:
             raise ConflictingRules("Duplicate product row")
         if not label or not cells:
             raise ValueError("Ambiguous table")
-        rows[product.casefold()] = line
+        rows[product] = line
     return rows
 
 

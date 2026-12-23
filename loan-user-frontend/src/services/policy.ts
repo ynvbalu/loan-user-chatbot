@@ -66,9 +66,14 @@ function verifiedEdition(edition: Edition | null, id: string, day: string) {
 
 function productRow(quote: string, header: string, product: string) {
   const parts = quote.split('\n' + header + '\n');
-  if (parts.length !== 2) return;
-  const rows = parts[1].split('\n').filter(line => line.toLowerCase().startsWith(product.toLowerCase() + ' '));
-  if (rows.length === 1) return rows[0];
+  if (parts.length !== 2) return null;
+  // Match product names across PDF spacing variations, but keep the original
+  // row for exact rule checks. Only a missing product can be skipped in history.
+  const prefix = product.toLowerCase() + ' ';
+  const rows = parts[1].split('\n').filter(line =>
+    line.trim().replace(/\s+/g, ' ').toLowerCase().startsWith(prefix));
+  if (rows.length > 1) return null;
+  return rows[0];
 }
 
 // Rebuild the comparison from the reviewed browser sources. The API cannot omit
@@ -87,7 +92,8 @@ function matchesHistory(report: Checklist) {
     const quote = quotes['SLA-009@' + ref.version]?.['1'];
     if (!quote) return false;
     const row = productRow(quote, 'Product Target Clock starts', report.product);
-    if (!row || row === report.rules.target_row) continue;
+    if (row === null) return false;
+    if (row === undefined || row === report.rules.target_row) continue;
     const other = earlier[index++];
     const clause = other?.clause;
     if (!clause || verifiedEdition(other.edition, 'SLA-009', ref.effective_from) !== ref ||

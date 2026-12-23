@@ -949,26 +949,32 @@ if (reviewEnabled) {
       expect(reads).toBe(5);
     });
 
-    test('policy specialist withholds findings for overlapping editions', async ({ page }) => {
-      const panel = await extractApplication(page, disputedFile(terms, false, partial));
-      await page.route(applicationUrl + '/extract/policy', async route => {
-        const headers = route.request().headers();
-        await route.fulfill({ json: {
-          extraction_id: headers['x-review-request'], validation_id: headers['x-validation-request'],
-          revision: 1, issue: 'overlapping_editions', checklist: null, model_calls: 0,
-          replayed: false, verified_against_sources: false, transfer_cancelled: false,
-          decisions: [{ step: 'policy', reason: 'intake_validated' }, { step: 'manual_review', reason: 'unverified' }],
-          validation: { revision: 1, checks: [{ worker: 'policy', input_valid: false, output_valid: false, count: null }] },
-        } });
+    for (const [issue, explanation] of [
+      ['overlapping_editions', 'Policy dates overlap'],
+      ['conflicting_rules', 'competing rows or sections'],
+    ]) {
+      test('policy specialist withholds findings for ' + issue, async ({ page }) => {
+        const panel = await extractApplication(page, disputedFile(terms, false, partial));
+        await page.route(applicationUrl + '/extract/policy', async route => {
+          const headers = route.request().headers();
+          await route.fulfill({ json: {
+            extraction_id: headers['x-review-request'], validation_id: headers['x-validation-request'],
+            revision: 1, issue, checklist: null, model_calls: 0,
+            replayed: false, verified_against_sources: false, transfer_cancelled: false,
+            decisions: [{ step: 'policy', reason: 'intake_validated' }, { step: 'manual_review', reason: 'unverified' }],
+            validation: { revision: 1, checks: [{ worker: 'policy', input_valid: false, output_valid: false, count: null }] },
+          } });
+        });
+        const policy = panel.getByRole('region', { name: 'Policy specialist' });
+        await policy.getByRole('checkbox').check();
+        await policy.getByRole('button', { name: 'Run policy check' }).click();
+        await expect(policy.getByRole('alert')).toContainText('Policy conflict · Findings withheld');
+        await expect(policy.getByRole('alert')).toContainText(explanation);
+        await expect(policy).toContainText('No model call');
+        await expect(policy).not.toContainText('business days');
+        await expect(policy.getByRole('button', { name: 'Verify policy' })).toHaveCount(0);
       });
-      const policy = panel.getByRole('region', { name: 'Policy specialist' });
-      await policy.getByRole('checkbox').check();
-      await policy.getByRole('button', { name: 'Run policy check' }).click();
-      await expect(policy.getByRole('alert')).toContainText('Policy dates overlap');
-      await expect(policy).toContainText('No model call');
-      await expect(policy).not.toContainText('business days');
-      await expect(policy.getByRole('button', { name: 'Verify policy' })).toHaveCount(0);
-    });
+    }
 
     test('policy specialist requests only missing receipts and withholds timing', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 720 });

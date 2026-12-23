@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## PR #75 · When are two product rows the same?
+
+A PDF can put two spaces or a tab between the product name and “loan”. Direct text comparison can miss a competing rule. Rewriting the whole row would also change the evidence a reviewer sees. Compare the product names with consistent spacing and case, then check and display the original row. Look for repeated headings across all pages so a second copy cannot escape the page map.
+
 ## W3.3.5 · What should we show when two rules disagree?
 
 Hiding every old rule leaves a reviewer wondering why the seven-day row was ignored. Sending both editions to Mistral lets an expired row influence selection. Compare the dates locally and show the excluded row beside the applicable one. When both editions agree, one target is enough. If two rows could apply, ask the policy owner to resolve the conflict.

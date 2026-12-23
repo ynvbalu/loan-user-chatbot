@@ -13,6 +13,7 @@ from test_application import document
 from test_application_extraction import ApplicationFixture, EXTRACT, fact
 from src.core import memory
 from src.core.token_usage import TokenCallback
+from src.rag import ingestion
 from src.rag.manifest import OverlappingEditions
 from src.review import extraction, policy
 from src.review.policy_retrieval import NoCoverage, retrieve
@@ -369,6 +370,62 @@ class PolicyTests(ApplicationFixture):
         sections = self.rules.return_value["active"]["SLA-009@2.0"]["sections"]
         sections.append(deepcopy(sections[0]))
         self.assert_conflict("conflicting_rules")
+
+    def test_extra_spaces_cannot_hide_a_competing_target(self):
+        self.prepare()
+        section = self.rules.return_value["active"]["SLA-009@2.0"]["sections"][0]
+        section["text"] = section["text"].replace(
+            "Business loan 4 business days Complete file received",
+            "Business loan 4 business days Complete file received\nBusiness  loan 6 business days Complete file received")
+        self.assert_conflict("conflicting_rules")
+
+    def test_variant_spacing_cannot_hide_a_competing_checklist(self):
+        self.prepare()
+        section = self.rules.return_value["active"]["DOC-012@1.0"]["sections"][0]
+        section["text"] = section["text"].replace(
+            "Business loan Business profile", "BUSINESS\tLOAN Valuation Housing desk\nBusiness loan Business profile")
+        self.assert_conflict("conflicting_rules")
+
+    def test_repeated_timing_table_is_a_conflict(self):
+        self.prepare()
+        section = self.rules.return_value["active"]["SLA-009@2.0"]["sections"][0]
+        section["text"] = section["text"].replace(
+            "Product Target Clock starts\n",
+            "Product Target Clock starts\nBusiness loan 8 business days Complete file received\n"
+            "Product Target Clock starts\n")
+        self.assert_conflict("conflicting_rules")
+
+    def test_indented_archived_row_cannot_hide_a_conflict(self):
+        self.prepare()
+        section = self.rules.return_value["archived"]["SLA-009@1.0"]["sections"][0]
+        section["text"] += "\n  BUSINESS loan 8 business days Complete file received"
+        self.assert_conflict("conflicting_rules")
+
+    def repeat_target_heading(self, page):
+        # Exercise ingestion before the snapshot exists. Leave the on-disk PDFs intact.
+        original = ingestion._pages
+
+        def read_pages(doc, data):
+            pages = original(doc, data)
+            if doc.document_id == "SLA-009" and doc.version == "2.0":
+                pages[page - 1] += "\n01 Review targets\nCompeting policy text\n"
+            return pages
+
+        self.enterContext(patch.object(ingestion, "_pages", side_effect=read_pages))
+        self.rules.side_effect = ingestion.ingest
+
+    def test_duplicate_pdf_heading_reports_the_conflict_before_selection(self):
+        self.prepare()
+        self.repeat_target_heading(2)
+        self.assert_conflict("conflicting_rules")
+
+    def test_repeated_heading_on_another_page_blocks_verification(self):
+        self.prepare()
+        saved = self.check().json()["checklist"]
+        self.repeat_target_heading(3)
+        self.assertEqual(self.verify().status_code, 412)
+        self.assertEqual(self.recover().json()["checklist"], saved)
+        self.model.invoke.assert_called_once()
 
     def prepare_home(self, complete=True):
         items = COMMON + ["Property summary", "Valuation"]
