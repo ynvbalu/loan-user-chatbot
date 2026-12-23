@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.2.4 · Complete intake validation · 22 December 2026**
+**W3.3.1 · Policy Specialist Agent**
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -177,6 +177,16 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.3.1 · Policy Specialist Agent
+
+Run a separate, consented LangGraph step from a ready Application PDF revision. Give Mistral the matched product and scoped training clauses. Check the proposed document requirements, owner and target against the original tables before comparing them with dated, page-backed receipts locally.
+
+**Acceptance checks**
+
+- Show the missing cash-flow summary for a partial business file. Withhold timing until all required items have receipt evidence. Show the Enterprise desk, four business days and the complete-file condition for the complete example.
+- Cite the source editions, pages, table headings and conditions. Stop for human review on unsupported products, stale rules or unverifiable model output. Check all three supported products.
+- Reject unready and stale requests. Reopen results without another paid call. Never infer a lending decision, calculate a deadline or change a loan.
 
 ## W3.2.4 · Complete intake validation
 

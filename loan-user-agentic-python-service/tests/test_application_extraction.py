@@ -196,7 +196,7 @@ class FieldTests(unittest.TestCase):
         self.assertEqual(fields["product"].status, "supported")
 
 
-class ExtractionTests(unittest.TestCase):
+class ApplicationFixture(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, REVIEW_GRAPH_ENABLED="true"))
         self.enterContext(patch.object(settings, "LLM_PROVIDER", Provider.MISTRAL))
@@ -231,6 +231,8 @@ class ExtractionTests(unittest.TestCase):
         return self.api.put(CLARIFY, json=change,
                             headers={**self.headers, "Content-Type": "application/json", **headers})
 
+
+class ExtractionTests(ApplicationFixture):
     def extract_for_intake(self, *extra, omit_rate=False, rate="6.5%", next_page="USD 49,000"):
         data = document(*PAGES, f"36 months at {rate} on 7 December 2026", next_page, "USD 50,000")
         self.assertEqual(self.validate(data), "valid")

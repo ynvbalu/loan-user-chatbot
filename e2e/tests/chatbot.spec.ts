@@ -814,10 +814,11 @@ if (reviewEnabled) {
   }
 
   // Tiny ASCII PDF with an optional second requested amount.
-  function disputedFile(extraText = '', conflict = true) {
+  function disputedFile(extraText = '', conflict = true, receipts?: string[]) {
     const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>'];
-    for (const rows of [['Facility: Equipment loan' + extraText, 'Costs USD 75,000 and we seek USD 48,000'],
-      ['Dossier JW-021', conflict ? 'Financing sought USD 49,000' : 'End of application']]) {
+    for (const rows of [['Facility: ' + (receipts ? 'Business loan' : 'Equipment loan') + extraText,
+      'Costs USD 75,000 and we seek USD 48,000'],
+      ['Dossier JW-021', conflict ? 'Financing sought USD 49,000' : 'End of application', ...(receipts ?? [])]]) {
       const stream = 'BT /F1 12 Tf 20 450 Td (' + rows.join(') Tj 0 -20 Td (') + ') Tj ET\n';
       objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /Resources << /Font << /F1 7 0 R >> >>' +
         ' /Contents ' + (objects.length + 2) + ' 0 R >>', `<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
@@ -899,6 +900,67 @@ if (reviewEnabled) {
     }
 
     const terms = ' 36 months at 6.5% Received 7 December 2026';
+    const partial = ['Application form', 'Income summary', 'Business profile'].map(n => n + ' received 7 December 2026');
+
+    test('policy specialist requests only missing receipts and withholds timing', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 720 });
+      const panel = await extractApplication(page, disputedFile(terms, false, partial));
+      const policy = panel.getByRole('region', { name: 'Policy specialist' });
+      const start = policy.getByRole('button', { name: 'Run policy check' });
+      await expect(start).toBeDisabled();
+      await policy.getByRole('checkbox').press('Space');
+      await start.press('Enter');
+      await expect(policy).toContainText('3 of 4 receipts cited');
+      await expect(policy.getByRole('alert')).toContainText('Request Cash-flow summary');
+      await expect(policy).not.toContainText('Review target');
+      await policy.locator('summary').press('Enter');
+      await expect(policy.getByText('DOC-012 v1.0 · Page 2')).toBeVisible();
+      await expect(policy).not.toContainText('SLA-009 v2.0');
+      expect(await policy.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await panel.locator('input[type=file]').setInputFiles(disputedFile());
+      await expect(policy).toHaveCount(0);
+    });
+
+    test('policy specialist recovers a complete checklist after a mismatched page without resubmission', async ({ page }) => {
+      let writes = 0;
+      await page.route(applicationUrl + '/extract/policy*', async route => {
+        if (route.request().method() !== 'POST') return route.continue();
+        writes++;
+        expect(route.request().postDataJSON()).toEqual({ revision: 1 });
+        const response = await route.fetch();
+        const json = await response.json();
+        json.checklist.items[0].page = 1;
+        await route.fulfill({ response, json });
+      });
+      const panel = await extractApplication(page, disputedFile(terms, false,
+        [...partial, 'Cash-flow summary received 9 December 2026']));
+      const policy = panel.getByRole('region', { name: 'Policy specialist' });
+      await policy.getByRole('checkbox').check();
+      await policy.getByRole('button', { name: 'Run policy check' }).click();
+      await policy.getByRole('button', { name: 'Recover policy result' }).click();
+      await expect(policy).toContainText('Recovered · No new call');
+      await expect(policy).toContainText('4 of 4 receipts cited');
+      await expect(policy).toContainText('2026-12-09 · Page 2');
+      await expect(policy).toContainText('4 business days from receipt of the complete file');
+      await policy.locator('summary').click();
+      await expect(policy.getByText('SLA-009 v2.0 · Page 3')).toBeVisible();
+      expect(writes).toBe(1);
+    });
+
+    test('policy specialist blocks unknown products and clears on edits', async ({ page }) => {
+      const panel = await extractApplication(page, disputedFile(terms));
+      const policy = panel.getByRole('region', { name: 'Policy specialist' });
+      await expect(panel.getByText('Clarification needed')).toBeVisible();
+      await expect(policy).toHaveCount(0);
+      await panel.getByRole('radio', { name: /49,000.00 · Page 2/ }).check();
+      await panel.getByRole('button', { name: 'Save answer' }).click();
+      await policy.getByRole('checkbox').check();
+      await policy.getByRole('button', { name: 'Run policy check' }).click();
+      await expect(policy).toContainText('No model call');
+      await expect(policy).toContainText('No exact product match');
+      await panel.getByRole('button', { name: 'Edit Requested amount' }).click();
+      await expect(policy).toHaveCount(0);
+    });
     test('intake stays blocked when the extracted quote omits the rate type', async ({ page }) => {
       // The test provider quotes only "36 months at 6.5%" and misses the next word.
       const panel = await extractApplication(page, disputedFile(terms.replace('6.5%', '6.5% fixed'), false));

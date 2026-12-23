@@ -6,7 +6,7 @@ const titles = {
   purpose: 'Loan purpose', asset_cost: 'Purchase price',
 };
 const core = ['product', 'amount', 'currency', 'rate', 'term', 'received', 'reference'];
-const documents = ['Application form', 'Business profile', 'Income summary', 'Cash-flow summary',
+export const documents = ['Application form', 'Business profile', 'Income summary', 'Cash-flow summary',
   'Property summary', 'Valuation', 'Expense summary'];
 
 type Proof = { page: number; value: string; quote: string };

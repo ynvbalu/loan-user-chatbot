@@ -13,7 +13,7 @@ Worker = Literal["intake", "policy", "retrieve", "assess", "extract"]
 Terminal = Literal["needs_evidence", "draft", "cite", "insufficient", "manual_review", "show_fields"]
 Finding = Literal["missing_items", "file_complete", "policy_timeout", "policy_ready",
                   "no_passages", "invalid_passages", "passages_found", "verified", "unsupported", "unverified",
-                  "fields_ready", "fields_incomplete"]
+                  "fields_ready", "fields_incomplete", "checklist_ready", "incomplete_checklist"]
 
 
 @dataclass(frozen=True)
@@ -30,7 +30,7 @@ class Contract(BaseModel):
 
 class Decision(Contract):
     step: Worker | Terminal
-    reason: Finding | Literal["sample_selected", "source_selected", "application_validated", "no_progress",
+    reason: Finding | Literal["sample_selected", "source_selected", "application_validated", "intake_validated", "no_progress",
                               "invalid_transition", "step_limit", "call_limit", "retry_exhausted"]
 
 
@@ -95,6 +95,9 @@ _NEXT: dict[tuple[Worker, Finding], Worker | Terminal] = {
     ("intake", "missing_items"): "needs_evidence",
     ("intake", "file_complete"): "policy",
     ("policy", "policy_ready"): "draft",
+    ("policy", "checklist_ready"): "cite",
+    ("policy", "incomplete_checklist"): "needs_evidence",
+    ("policy", "unverified"): "manual_review",
     ("policy", "policy_timeout"): "policy",
     ("retrieve", "no_passages"): "insufficient",
     ("retrieve", "invalid_passages"): "manual_review",
@@ -108,7 +111,7 @@ _CALLS = {"policy", "retrieve", "assess", "extract"}
 
 @dataclass(frozen=True)
 class Supervisor:
-    start: Literal["intake", "retrieve", "extract"]
+    start: Literal["intake", "retrieve", "extract", "policy"]
     max_steps: int
     max_calls: int = 2
 
@@ -117,7 +120,7 @@ class Supervisor:
         remaining()
         calls = sum(d.step in _CALLS for d in history)
         first_reason = {"intake": "sample_selected", "retrieve": "source_selected",
-                        "extract": "application_validated"}[self.start]
+                        "extract": "application_validated", "policy": "intake_validated"}[self.start]
         if not history:
             if observation is not None:
                 return Decision(step="manual_review", reason="invalid_transition")

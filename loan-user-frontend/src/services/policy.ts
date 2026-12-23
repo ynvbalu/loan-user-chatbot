@@ -1,0 +1,70 @@
+import type { Answers } from './clarifications';
+import { documents, type ExtractedField } from './extraction';
+
+export const issues = {
+  unsupported_product: 'No exact product match in the training checklist. Check the product with a reviewer.',
+  unavailable_rules: 'No single verified edition covers this file. Check the application date and training policies.',
+  uncertain_receipt: 'A receipt name or date needs review. Check the original entries and the training cutoff.',
+  unverified: 'The policy selection could not be verified. Review the policy tables manually.',
+};
+
+type Clause = { document_id: string; version: string; page: number; section: string; quote: string; heading: string };
+type Item = { name: string; received: string | null; page: number | null };
+export type Checklist = {
+  product: string; product_page: number; owner: string; items: Item[];
+  business_days: number | null; as_of: string; clauses: Clause[];
+};
+export type PolicyResult = {
+  extraction_id: string; validation_id: string; revision: number;
+  replayed: boolean; transfer_cancelled: boolean; model_calls: number;
+  checklist: Checklist | null; issue: keyof typeof issues | null;
+  decisions: { step: string; reason: string }[];
+  validation: { revision: number; checks: { worker: string; input_valid: boolean; output_valid: boolean; count: number }[] };
+};
+
+export function readPolicy(value: unknown, intake: Answers, fields: ExtractedField[], recovering: boolean) {
+  const data = value as PolicyResult;
+  if (!data || data.extraction_id !== intake.extraction_id || data.validation_id !== intake.validation_id ||
+      data.revision !== intake.revision || data.validation?.revision !== intake.revision ||
+      !Array.isArray(data.decisions) || data.decisions.length !== 2 || data.decisions[0]?.step !== 'policy' ||
+      data.decisions[0].reason !== 'intake_validated' || !Array.isArray(data.validation.checks) ||
+      data.validation.checks.length !== 1 || typeof data.replayed !== 'boolean' ||
+      typeof data.transfer_cancelled !== 'boolean' || ![0, 1].includes(data.model_calls) ||
+      (recovering && !data.replayed) || (data.replayed && (data.model_calls || data.transfer_cancelled))) return;
+  const [check] = data.validation.checks;
+  const stop = data.decisions[1];
+  const report = data.checklist;
+  if (check?.worker !== 'policy' || check.output_valid !== !!report || !stop) return;
+  if (report === null) {
+    if (typeof data.issue === 'string' && Object.prototype.hasOwnProperty.call(issues, data.issue) &&
+        stop.step === 'manual_review' && stop.reason === 'unverified') return data;
+    return;
+  }
+  function source(key: string) {
+    const index = intake.answers.find(a => a.key === key)?.evidence_index ?? 0;
+    return fields.find(f => f.key === key)?.evidence[index];
+  }
+  const product = source('product');
+  if (!report || data.issue !== null || check.input_valid !== true || (!data.replayed && !data.model_calls) ||
+      !product || typeof report.product !== 'string' || report.product.toLowerCase() !== product.value.toLowerCase() ||
+      report.product_page !== product.page || typeof report.owner !== 'string' || !/^[A-Za-z]+ desk$/.test(report.owner) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(report.as_of) || !Array.isArray(report.items) || report.items.length < 3 ||
+      report.items.length > documents.length || new Set(report.items.map(i => i?.name)).size !== report.items.length) return;
+  for (const item of report.items) {
+    if (!item || !documents.includes(item.name)) return;
+    const proof = source('item:' + item.name);
+    if (item.page !== (proof?.page ?? null) || item.received !== (proof?.value ?? null)) return;
+  }
+  const complete = report.items.every(item => item.received);
+  if (stop.step !== (complete ? 'cite' : 'needs_evidence') ||
+      stop.reason !== (complete ? 'checklist_ready' : 'incomplete_checklist') ||
+      (complete ? !Number.isInteger(report.business_days) || (report.business_days ?? 0) < 1 : report.business_days !== null) ||
+      !Array.isArray(report.clauses) || report.clauses.length !== (complete ? 4 : 2) ||
+      check.count !== report.clauses.length) return;
+  for (const [i, c] of report.clauses.entries()) {
+    if (!c || c.document_id !== (i < 2 ? 'DOC-012' : 'SLA-009') || c.version !== (i < 2 ? '1.0' : '2.0') ||
+        c.section !== String(i % 2 + 1) || c.page !== i % 2 + 2 || typeof c.heading !== 'string' ||
+        typeof c.quote !== 'string' || c.quote.length < 12 || c.quote.length > 900) return;
+  }
+  return data;
+}

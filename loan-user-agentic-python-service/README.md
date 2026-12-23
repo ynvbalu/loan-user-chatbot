@@ -88,6 +88,14 @@ After every successful application extraction, including one with no questions, 
 
 The seven core fields are product, amount, currency, annual rate, term, application receipt date and file reference. Additional fields count when extracted. **Review field sources** uses the current selection and retains the original evidence below. **Recheck intake** refreshes the same receipt when no answer is being edited. Neither action makes a model request. Reopening a question removes readiness. Product-specific requirements, deadline calculations and human approval remain separate. See the [demo](../docs/W3.2.4_DEMO.md).
 
+## Application policy specialist
+
+After a ready intake, the [policy graph](src/review/policy.py) reads the reviewed training library and asks Mistral to select the common requirements, product-specific documents, review desk and target. The request contains only a library product label and four policy clauses. The earlier extraction call sends the full fictional page text. The policy call does not resend the PDF, dates or file reference.
+
+Use `POST /api/v1/review/application/extract/policy` with the extraction's `X-Review-Session`, `X-Review-Request` and `X-Validation-Request` headers. Confirm `X-Share-Policy-Product: mistral` separately. Send only the current integer `revision` in a JSON object. A new check consumes any pending transfer. Recover with a bodyless GET on the same path with `?revision=1` for revision 1 and the same three identifiers. A repeat returns the saved result for that revision with zero new calls. A stopped check without a saved result requires fresh extraction. Edits invalidate the receipt. The normal session reset, expiration and retention limits apply.
+
+Use the exact active DOC-012 v1.0 and SLA-009 v2.0 tables and accompanying conditions in the [training library](knowledge_base). Check the model selection against the whole matching rows and compare the required names with the selected receipt quotes locally. An unsupported product, uncertain receipt, unusable edition or unverifiable selection stops for review. Missing items withhold the timing target. No attachment authentication, date arithmetic, credit decision or loan write occurs. See the [walkthrough](../docs/W3.3.1_DEMO.md).
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

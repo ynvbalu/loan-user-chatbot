@@ -35,7 +35,7 @@ export default function ApplicationIntake({ data, fields, busy, onRefresh }: Pro
       {!!missing.length && <Typography variant="body2">Needs PDF evidence · {missing.join(', ')}</Typography>}
     </Box>
     <Typography variant="caption" color="text.secondary">
-      {ready ? 'Check the quotes before proceeding. Document requirements and policy rules have not been checked.'
+      {ready ? 'Check the quotes before proceeding. The policy specialist checks document requirements separately.'
         : data.remaining.length ? 'Review the open questions below. Leave uncertain answers open.'
           : 'Replace the PDF with one that supports these fields, then validate and extract again.'}
     </Typography>

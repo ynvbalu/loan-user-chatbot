@@ -2,6 +2,10 @@
 
 Status as of 2026-12-22. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D75 · Verify the policy selection before comparing receipts
+
+**Adopted · 2026-12-22.** Run a separate LangGraph policy assignment on a ready intake revision. Retrieve the known checklist and timing sections by exact edition and verify the original library bytes. Ask Mistral to identify the matching requirements. Reconstruct the rows and compare named receipts locally. This limits what the second call receives and prevents a plausible neighboring target from passing. New layouts require review before use. A missing item withholds timing. A new answer invalidates the saved result.
+
 ## D74 · Preserve units in intake evidence
 
 **Adopted · 2026-12-22.** Verify adjacent currency and rate qualifiers against the page and the exact quoted span before normalizing values. Keep a qualifier already inside the quote. Flag an incomplete citation for that field without discarding unrelated evidence. A reviewer entry cannot turn this gap into a citation.
