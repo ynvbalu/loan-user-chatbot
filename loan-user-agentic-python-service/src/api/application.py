@@ -310,6 +310,13 @@ async def clarify_application(
 async def _policy(request: Request, response: Response, session: UUID, extraction: UUID,
                   validation: UUID, revision: int, *, mode: Literal["select", "recover", "verify"]) -> PolicyResult:
     _require_extraction(request, response)
+    # FastAPI selects one scalar from repeated headers or query parameters.
+    # Reject ambiguous bindings before reading a receipt or reserving a paid call.
+    identifiers = ("x-review-session", "x-review-request", "x-validation-request")
+    expected_query = [] if mode == "select" else [str(revision)]
+    if (any(len(request.headers.getlist(name)) != 1 for name in identifiers)
+            or request.query_params.getlist("revision") != expected_query or revision < 1):
+        raise HTTPException(422, "Specify each review identifier and revision once.", headers=NO_STORE)
     graph = request.app.state.policy_graph
     if mode == "select" and request.headers.getlist("x-share-policy-product") != ["mistral"]:
         raise HTTPException(422, "Confirm sharing the training product with Mistral.", headers=NO_STORE)

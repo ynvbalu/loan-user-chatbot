@@ -89,6 +89,42 @@ class PolicyTests(ApplicationFixture):
         self.model.invoke.assert_called_once()
         self.assertIs(chat.pending, pending)
 
+    def test_ambiguous_policy_requests_do_not_select_recover_or_verify(self):
+        self.prepare()
+        chat = memory.conversation(self.session)
+        pending = chat.pending = memory.Transfer("alex", "jack")
+
+        def reject(response):
+            self.assertEqual(response.status_code, 422)
+            self.assertEqual(response.headers["cache-control"], "no-store")
+            self.assertNotIn("checklist", response.text)
+
+        def duplicates(headers):
+            for key in ("X-Review-Session", "X-Review-Request", "X-Validation-Request"):
+                other = [(key, str(uuid4()))]
+                yield list(headers.items()) + other
+                yield other + list(headers.items())
+
+        for headers in duplicates(self.policy_headers):
+            reject(self.api.post(POLICY, headers=headers, json={"revision": 1}))
+        reject(self.api.post(POLICY + "?revision=2", headers=self.policy_headers, json={"revision": 1}))
+        self.model.invoke.assert_not_called()
+        self.rules.assert_not_called()
+        self.assertIs(chat.pending, pending)
+
+        self.assertEqual(self.check().status_code, 200)
+        chat.pending = pending
+        for path in (POLICY, POLICY + "/verify"):
+            for headers in duplicates(self.headers):
+                reject(self.api.get(path, headers=headers, params={"revision": 1}))
+            for query in ("revision=2&revision=1", "revision=1&revision=2", "revision=1.0"):
+                reject(self.api.get(path + "?" + query, headers=self.headers))
+        self.rules.assert_called_once()
+        self.model.invoke.assert_called_once()
+        self.assertIs(chat.pending, pending)
+        self.assertTrue(self.verify().json()["verified_against_sources"])
+        self.assertIs(chat.pending, pending)
+
     def test_verification_supports_a_missing_item_without_disclosing_timing(self):
         self.prepare(names=BUSINESS[:-1])
         self.choice.update(business_days=None, rule_refs=DOCUMENT_REFS.copy())

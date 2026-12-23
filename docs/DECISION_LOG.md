@@ -2,6 +2,10 @@
 
 Status as of 2026-12-23. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D81 · Require an unambiguous policy request
+
+**Adopted · 2026-12-23.** The [policy endpoints](../loan-user-agentic-python-service/src/api/application.py) check that each review identifier occurs once. Selection takes its revision from the request body. Recovery and verification require one positive decimal integer in the query. Repeated identifiers or competing query revisions return HTTP 422 before a session read, transfer change or model request. Existing single-revision requests work unchanged.
+
 ## D80 · Verify saved findings against fresh sources
 
 **Adopted · 2026-12-23.** A reviewer can recover the original selection after a lost response or explicitly request a fresh check. [Verification](../loan-user-agentic-python-service/src/review/policy.py) checks the saved finding against the current intake revision and rereads the training policies. It preserves the original selection and any pending transfer. Only a successful verification response carries the verified flag. The [browser](../loan-user-frontend/src/services/policy.ts) compares entire quotes with a reviewed copy to catch a coordinated change to a quote and its conclusion. This requires rebuilding the browser when an edition changes. If verification fails, hide the finding until a successful check. A reviewer still has to inspect the actual attachments. See the [two examples](W3.3.4_DEMO.md).

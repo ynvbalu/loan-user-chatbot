@@ -104,6 +104,8 @@ Keep the training sentences, table parser and [browser checks](../loan-user-fron
 
 ### Policy verification
 
+For selection, recovery and verification, send each review identifier exactly once. Use the JSON revision for selection and a single positive integer query revision for either GET. Duplicate identity headers, a competing query revision on selection or a repeated revision on a GET return HTTP 422 before the service looks up the review.
+
 For [W3.3.4](../docs/W3.3.4_DEMO.md), send a bodyless `GET /api/v1/review/application/extract/policy/verify?revision=1` for revision 1 with the same `X-Review-Session`, `X-Review-Request` and `X-Validation-Request` headers. Omit the sharing header. The service checks the current intake, rereads the training library and compares the selected pages, required receipts, dates, editions, clauses and rules. It does not reopen the uploaded PDF. It uses the selected evidence from the extraction.
 
 Only successful verification sets `verified_against_sources=true`. The response also has `replayed=true`, `model_calls=0` and `transfer_cancelled=false`. Recovery still returns the original snapshot. Neither GET replaces the saved policy result or consumes a pending transfer.

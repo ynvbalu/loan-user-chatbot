@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## PR #74 · Which revision should the verifier use?
+
+The server could silently choose the first or last value when two revisions arrive. That makes the result depend on parameter order. Reject ambiguous requests before looking up the file. In the browser, when a progress indicator temporarily replaces the verification button, return keyboard focus to the next action unless the reviewer has moved elsewhere.
+
 ## W3.3.4 · What does verification establish?
 
 Suppose a response says eight days and even quotes a row saying eight. Comparing those two strings would miss the error. Repeating the model call could repeat it and incur another charge. Instead, read the applicable policy again and compare its exact text with the saved result. Give the browser a separately reviewed copy so it can catch changes in transit. How should a reviewer handle two applicable policies that disagree?

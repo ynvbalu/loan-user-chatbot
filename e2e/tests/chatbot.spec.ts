@@ -934,6 +934,7 @@ if (reviewEnabled) {
       await policy.getByRole('button', { name: 'Verify policy' }).press('Enter');
       const receipt = policy.getByRole('region', { name: 'Policy verification' });
       await expect(receipt).toContainText('2 clauses matched · 3 rules checked');
+      await expect(policy.getByRole('button', { name: 'Verify again' })).toBeFocused();
       await expect(receipt).toContainText('Timing blocked · Still needed · Cash-flow summary');
       await expect(receipt).toContainText('Missing receipt');
       await expect(receipt).not.toContainText('Day zero');
@@ -1015,6 +1016,7 @@ if (reviewEnabled) {
       await policy.getByRole('button', { name: 'Verify again' }).click();
       const retry = policy.getByRole('button', { name: 'Retry verification' });
       await expect(retry).toBeVisible();
+      await expect(retry).toBeFocused();
       const refresh = page.waitForResponse(applicationUrl + '/extract/clarifications');
       await panel.getByRole('button', { name: 'Recheck intake' }).click();
       await refresh;

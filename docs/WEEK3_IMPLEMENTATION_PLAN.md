@@ -182,6 +182,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.3.4 · Policy verification
 
+**PR #74 review checks.** Require one session, extraction and validation identifier per policy request. Take the revision from one place only. Test conflicting identifiers and revisions, including both orders, with no new model call or transfer change. A keyboard user should be able to continue from the verification or retry control when the check finishes.
+
 **Verified on macOS · December 23, 2026.** The [live comparison](W3.3.4_DEMO.md) and [three screenshots](W3.3.4_POLICY_EVIDENCE.pdf) show a supported missing-item request and a supported timing target. [D80](DECISION_LOG.md#d80--verify-saved-findings-against-fresh-sources) explains how the app checks each finding.
 
 Add **Verify policy** to the existing results panel. Keep ordinary response recovery bound to the original snapshot. An explicit read-only check compares the saved checklist against a fresh verified library read and the current application evidence. The browser must also verify complete citation text independently of the returned claims.

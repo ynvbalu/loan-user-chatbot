@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+For PR #74, send competing session, extraction and validation headers in both orders. Try competing revision queries on both GETs and a query revision alongside the POST body. Expect 422 with no returned findings, library read, transfer change or model request. A subsequent valid verification must still succeed. In Chrome, activate **Verify policy** with Enter and check focus on **Verify again**. A failed check should focus **Retry verification** and hide the result.
+
 For W3.3.4, run the [policy tests](../loan-user-agentic-python-service/tests/test_application_policy.py) and all six Chrome scenarios matching `policy specialist` with review enabled and Mistral simulated. Check that the browser reference matches each reviewed clause. Test session and revision changes, changed source text, unavailable sources, unsupported findings, the selected evidence page and pending transfer preservation. A partial checklist must still block timing when verified by keyboard on a narrow screen.
 
 In the [browser regression](../e2e/tests/chatbot.spec.ts), follow one successful verification with a response changing the quoted row, selected rule and target from four to eight days. Expect the previous finding to stay hidden across **Recheck intake**, a false verification flag and HTTP 412. The fifth GET restores the supported four-day result. No verification request may include a body or sharing header. Run the [live comparison](W3.3.4_DEMO.md) separately.

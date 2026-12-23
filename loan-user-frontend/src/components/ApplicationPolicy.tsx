@@ -179,9 +179,17 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
   const [phase, setPhase] = useState<'idle' | 'pending' | 'verifying' | 'recover' | 'expired' | 'stale'>('idle');
   const active = useRef<AbortController | null>(null);
   const top = useRef<HTMLDivElement>(null);
+  const verificationAction = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
 
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
   useEffect(() => {
+    // The progress indicator replaces the button. Respect navigation away during the check.
+    if (restoreFocus.current && phase !== 'verifying') {
+      restoreFocus.current = false;
+      if (document.activeElement !== document.body) return;
+      verificationAction.current?.focus({ preventScroll: true });
+    }
     if (result || phase !== 'idle') top.current?.scrollIntoView({ block: 'start' });
   }, [result, phase]);
 
@@ -194,7 +202,10 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
     active.current = controller;
     onBusy(true);
     // Keep failed findings hidden even if the reviewer cancels an edit or refreshes intake.
-    if (verifying) onResult(result, true);
+    if (verifying) {
+      restoreFocus.current = document.activeElement === verificationAction.current;
+      onResult(result, true);
+    }
     setPhase(verifying ? 'verifying' : 'pending');
     const headers = { 'X-Review-Session': sessionId, 'X-Review-Request': data.extraction_id,
       'X-Validation-Request': data.validation_id };
@@ -233,10 +244,10 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
     </Stack>
     {phase === 'verifying' ? <LinearProgress aria-label="Verifying policy sources" />
       : phase === 'expired' ? <Alert severity="warning">No saved policy result. Validate and extract the PDF again.</Alert>
-      : phase === 'stale' ? <Button onClick={onRefresh} disabled={busy}>Reload latest intake</Button>
+      : phase === 'stale' ? <Button ref={verificationAction} onClick={onRefresh} disabled={busy}>Reload latest intake</Button>
       : withheld ? <>
         <Alert severity="warning">Could not verify the saved evidence. Findings are hidden. Retry or review the sources manually.</Alert>
-        <Button onClick={run} disabled={busy}>Retry verification</Button>
+        <Button ref={verificationAction} onClick={run} disabled={busy}>Retry verification</Button>
       </> : result ? <>
       {!result.verified_against_sources && <Typography variant="caption" color="text.secondary">
         {result.replayed ? 'Recovered · No new call' : result.model_calls ? '1 Mistral call' : 'No model call'}
@@ -246,7 +257,8 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
       {result.issue && <Alert severity="warning">{issues[result.issue]}</Alert>}
       {result.checklist && <>
         <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <Button variant="outlined" size="small" startIcon={<FactCheckOutlinedIcon />} onClick={run} disabled={busy}>
+          <Button ref={verificationAction} variant="outlined" size="small" startIcon={<FactCheckOutlinedIcon />}
+            onClick={run} disabled={busy}>
             {result.verified_against_sources ? 'Verify again' : 'Verify policy'}
           </Button>
           <Typography variant="caption" color="text.secondary">Local check · No model call</Typography>

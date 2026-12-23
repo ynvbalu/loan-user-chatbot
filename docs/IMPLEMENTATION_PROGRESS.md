@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-23 · W3.3.4 review of PR #74
+
+**Findings and fixes.** A request with two review identifiers or two revisions could succeed depending on their order. The new API test reproduced a 200 response where 422 was expected. [D81](DECISION_LOG.md#d81--require-an-unambiguous-policy-request) records the input checks. Two Chrome assertions exposed lost keyboard focus when the progress indicator replaced the button. Verification now returns focus to the next action if the user has stayed in place.
+
+**Focused rerun.** Passed 92 application tests and six simulated Chrome policy scenarios. In a separate local check, partial and complete home, personal and business files each went through selection, two fresh source checks and recovery. Each used one simulated policy call. Rechecking the training PDFs preserved the saved answers and pending transfers in all six cases.
+
+**Build and data checks.** Passed nine Java tests, lint, both TypeScript checks, the production build, Poetry lock validation and wheel packaging. Retried packaging with the local Poetry 2.5 tool and cache after the default tool could not reach PyPI. All six exported clauses matched. Four financial previews passed. Rebuilt 330 policy chunks in memory and compared them with the saved index. Verified all 60 saved protocol 8 rows offline. No completed protocol 9 run was available. Vite still warns about bundle size.
+
+**Full regression on macOS.** All 720 Python tests passed in each of eight provider, review and retrieval-detail configurations and again in the locked environment. Chrome passed 263 simulated tests across both providers with review on and off, plus a separate live Mistral test with three read-only dashboard questions. Windows, the paid financial benchmark and the future Week 3 scorecard were outside this run.
+
 ## 2026-12-23 · W3.3.4 policy verification
 
 **Implemented.** [Verify policy](W3.3.4_DEMO.md) checks the saved result against the current intake evidence and rereads the training library without a model call. The browser checks full clause text against reviewed references. Failed checks hide the answer, including after an intake refresh. The original selection remains available for recovery. [D80](DECISION_LOG.md#d80--verify-saved-findings-against-fresh-sources) records the tradeoff.
