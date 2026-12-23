@@ -931,6 +931,14 @@ if (reviewEnabled) {
       await policy.locator('summary').press('Enter');
       await expect(policy.getByText('DOC-012 v1.0 · Page 2')).toBeVisible();
       await expect(policy).not.toContainText('SLA-009 v2.0');
+      await policy.getByRole('button', { name: 'Verify policy' }).press('Enter');
+      const receipt = policy.getByRole('region', { name: 'Policy verification' });
+      await expect(receipt).toContainText('2 clauses matched · 3 rules checked');
+      await expect(policy.getByRole('button', { name: 'Verify again' })).toBeFocused();
+      await expect(receipt).toContainText('Timing blocked · Still needed · Cash-flow summary');
+      await expect(receipt).toContainText('Missing receipt');
+      await expect(receipt).not.toContainText('Day zero');
+      await expect(receipt).not.toContainText('SLA-009');
       expect(await policy.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       await panel.locator('input[type=file]').setInputFiles(disputedFile());
       await expect(policy).toHaveCount(0);
@@ -943,6 +951,7 @@ if (reviewEnabled) {
       await policy.getByRole('checkbox').check();
       await policy.getByRole('button', { name: 'Run policy check' }).click();
       await expect(policy).toContainText('No checklist covers the application date');
+      await expect(policy.getByRole('button', { name: 'Verify policy' })).toHaveCount(0);
       await expect(policy).toContainText('No model call');
       await expect(policy).not.toContainText('Review target');
     });
@@ -971,6 +980,55 @@ if (reviewEnabled) {
       await policy.locator('summary').click();
       await expect(policy.getByText('SLA-009 v2.0 · Page 3')).toBeVisible();
       expect(writes).toBe(1);
+    });
+
+    test('policy specialist verifies locally and withholds a changed finding across intake refresh', async ({ page }) => {
+      const attempts: string[] = [];
+      await page.route(applicationUrl + '/extract/policy/**', async route => {
+        const req = route.request();
+        expect(new URL(req.url()).pathname + new URL(req.url()).search)
+          .toBe('/api/v1/review/application/extract/policy/verify?revision=1');
+        expect(req.headers()['x-share-policy-product']).toBeUndefined();
+        expect(req.postData()).toBeNull();
+        attempts.push(req.method());
+        const response = await route.fetch();
+        const json = await response.json();
+        if (attempts.length === 2) {
+          json.checklist.business_days = 8;
+          json.checklist.clauses[2].quote = json.checklist.clauses[2].quote.replace('4 business days', '8 business days');
+          json.checklist.rules.target_row = 'Business loan 8 business days Complete file received';
+        }
+        if (attempts.length === 3) json.verified_against_sources = false;
+        if (attempts.length === 4) return route.fulfill({ status: 412, body: '' });
+        await route.fulfill({ response, json });
+      });
+      const panel = await extractApplication(page, disputedFile(terms, false,
+        [...partial, 'Cash-flow summary received 9 December 2026']));
+      const policy = panel.getByRole('region', { name: 'Policy specialist' });
+      await policy.getByRole('checkbox').check();
+      await policy.getByRole('button', { name: 'Run policy check' }).click();
+      await policy.getByRole('button', { name: 'Verify policy' }).click();
+      const receipt = policy.getByRole('region', { name: 'Policy verification' });
+      await expect(receipt).toContainText('Verified against sources · No new model call');
+      await expect(receipt).toContainText('4 clauses matched · 10 rules checked');
+      await expect(receipt).toContainText('Day zero 2026-12-09 · 4 business days');
+      await expect(receipt).toContainText('2026-12-09 · Page 2');
+      await policy.getByRole('button', { name: 'Verify again' }).click();
+      const retry = policy.getByRole('button', { name: 'Retry verification' });
+      await expect(retry).toBeVisible();
+      await expect(retry).toBeFocused();
+      const refresh = page.waitForResponse(applicationUrl + '/extract/clarifications');
+      await panel.getByRole('button', { name: 'Recheck intake' }).click();
+      await refresh;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await expect(retry).toBeVisible();
+        await expect(receipt).toHaveCount(0);
+        await expect(policy).not.toContainText('business days');
+        await expect(policy.getByRole('button', { name: 'Run policy check' })).toHaveCount(0);
+        await retry.click();
+      }
+      await expect(receipt).toContainText('4 business days');
+      expect(attempts).toEqual(Array(5).fill('GET'));
     });
 
     test('policy specialist rejects rows that disagree with the cited rules and preserves a rechecked result', async ({ page }) => {
