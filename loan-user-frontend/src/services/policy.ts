@@ -10,6 +10,8 @@ export const issues = {
   no_timing: 'No timing policy covers the last required receipt. Ask a reviewer to verify the edition.',
   unsupported_product: 'No exact product match in the training checklist. Check the product with a reviewer.',
   unavailable_rules: 'No single verified edition covers this file. Check the application date and training policies.',
+  overlapping_editions: 'Policy dates overlap. Ask the policy owner to confirm which edition applies and correct the date ranges before review.',
+  conflicting_rules: 'The policy contains competing rows or sections. Ask the policy owner to confirm a single rule for this product before review.',
   uncertain_receipt: 'A receipt name or date needs review. Check the original entries and the training cutoff.',
   unverified: 'The policy selection could not be verified. Review the policy tables manually.',
 };
@@ -31,6 +33,7 @@ export type Checklist = {
   product: string; product_page: number; owner: string; items: Item[];
   business_days: number | null; as_of: string; clauses: Clause[];
   rules: Record<string, string>;
+  earlier_targets: { edition: Edition; clause: Clause; business_days: number }[];
 };
 export type PolicyResult = {
   verified_against_sources: boolean;
@@ -38,7 +41,7 @@ export type PolicyResult = {
   replayed: boolean; transfer_cancelled: boolean; model_calls: number;
   checklist: Checklist | null; issue: keyof typeof issues | null;
   decisions: { step: string; reason: string }[];
-  validation: { revision: number; checks: { worker: string; input_valid: boolean; output_valid: boolean; count: number }[] };
+  validation: { revision: number; checks: { worker: string; input_valid: boolean; output_valid: boolean; count: number | null }[] };
 };
 
 function isDay(value: unknown): value is string {
@@ -66,6 +69,35 @@ function productRow(quote: string, header: string, product: string) {
   if (parts.length !== 2) return;
   const rows = parts[1].split('\n').filter(line => line.toLowerCase().startsWith(product.toLowerCase() + ' '));
   if (rows.length === 1) return rows[0];
+}
+
+// Rebuild the comparison from the reviewed browser sources. The API cannot omit
+// a different historical target or add a row belonging to a different product.
+function matchesHistory(report: Checklist) {
+  const earlier = report.earlier_targets;
+  const selected = report.timing_edition;
+  if (!Array.isArray(earlier)) return false;
+  if (!selected) return earlier.length === 0;
+  const sources = library.editions.filter(e => e.document_id === 'SLA-009' && e.status === 'archived' &&
+    e.effective_from < selected.effective_from).sort((a, b) => b.effective_from.localeCompare(a.effective_from));
+  let index = 0;
+  for (const ref of sources) {
+    if (!ref.effective_until || ref.effective_until > selected.effective_from ||
+        !verifiedEdition(ref, 'SLA-009', ref.effective_from)) return false;
+    const quote = quotes['SLA-009@' + ref.version]?.['1'];
+    if (!quote) return false;
+    const row = productRow(quote, 'Product Target Clock starts', report.product);
+    if (!row || row === report.rules.target_row) continue;
+    const other = earlier[index++];
+    const clause = other?.clause;
+    if (!clause || verifiedEdition(other.edition, 'SLA-009', ref.effective_from) !== ref ||
+        clause.document_id !== 'SLA-009' || clause.version !== ref.version || clause.section !== '1' ||
+        clause.page !== ref.section_pages['1'] || clause.heading !== ref.sections['1'] || clause.quote !== quote ||
+        !Number.isInteger(other.business_days) || other.business_days < 1 || other.business_days > 365 ||
+        other.business_days === report.business_days ||
+        row !== report.product + ' ' + other.business_days + ' business days Complete file received') return false;
+  }
+  return index === earlier.length;
 }
 
 function matchesRules(report: Checklist) {
@@ -115,6 +147,8 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
   const report = data.checklist;
   if (check?.worker !== 'policy' || check.output_valid !== !!report || !stop) return;
   if (report === null) {
+    if ((data.issue === 'overlapping_editions' || data.issue === 'conflicting_rules') &&
+        (data.model_calls || check.input_valid !== false || check.count !== null)) return;
     if (typeof data.issue === 'string' && Object.prototype.hasOwnProperty.call(issues, data.issue) &&
         stop.step === 'manual_review' && stop.reason === 'unverified') return data;
     return;
@@ -158,5 +192,5 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
         c.heading !== edition.sections[c.section] ||
         typeof c.quote !== 'string' || c.quote !== quotes[c.document_id + '@' + c.version]?.[c.section]) return;
   }
-  if (matchesRules(report)) return data;
+  if (matchesRules(report) && matchesHistory(report)) return data;
 }

@@ -815,8 +815,9 @@ if (reviewEnabled) {
 
   // Tiny ASCII PDF with an optional second requested amount.
   function disputedFile(extraText = '', conflict = true, receipts?: string[]) {
+    const product = receipts?.some(line => line.startsWith('Valuation ')) ? 'Home loan' : 'Business loan';
     const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>'];
-    for (const rows of [['Facility: ' + (receipts ? 'Business loan' : 'Equipment loan') + extraText,
+    for (const rows of [['Facility: ' + (receipts ? product : 'Equipment loan') + extraText,
       'Costs USD 75,000 and we seek USD 48,000'],
       ['Dossier JW-021', conflict ? 'Financing sought USD 49,000' : 'End of application', ...(receipts ?? [])]]) {
       const stream = 'BT /F1 12 Tf 20 450 Td (' + rows.join(') Tj 0 -20 Td (') + ') Tj ET\n';
@@ -901,6 +902,73 @@ if (reviewEnabled) {
 
     const terms = ' 36 months at 6.5% Received 7 December 2026';
     const partial = ['Application form', 'Income summary', 'Business profile'].map(n => n + ' received 7 December 2026');
+
+    test('policy specialist compares only the home loan rows and verifies the archived source', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 740 });
+      const panel = await extractApplication(page, disputedFile(terms, false,
+        [...partial.slice(0, 2), 'Property summary received 7 December 2026', 'Valuation received 9 December 2026']));
+      let reads = 0;
+      await page.route(applicationUrl + '/extract/policy/verify*', async route => {
+        expect(route.request().method()).toBe('GET');
+        const response = await route.fetch();
+        const json = await response.json();
+        const history = json.checklist.earlier_targets;
+        reads++;
+        if (reads === 1) history.length = 0;
+        if (reads === 2) history[0].edition.effective_until = '2026-12-10';
+        if (reads === 3) {
+          history[0].business_days = 8;
+          history[0].clause.quote = history[0].clause.quote.replace('7 business days', '8 business days');
+        }
+        if (reads === 4) history[0].clause.page = 2;
+        await route.fulfill({ response, json });
+      });
+      const policy = panel.getByRole('region', { name: 'Policy specialist' });
+      await policy.getByRole('checkbox').check();
+      await policy.getByRole('button', { name: 'Run policy check' }).click();
+      const comparison = policy.getByRole('region', { name: 'Policy comparison' });
+      await expect(comparison).toContainText('Applies · 5 business days');
+      await expect(comparison).toContainText('Excluded · 7 business days');
+      await expect(comparison).toContainText('Not valid on or after 2026-12-01');
+      await comparison.locator('summary').press('Enter');
+      await expect(comparison.getByText('Home loan 7 business days Complete file received')).toBeVisible();
+      await expect(comparison).toContainText('SLA-009 v2.0 · §1 · Page 2');
+      await expect(comparison).toContainText('SLA-009 v1.0 · §1 · Page 1');
+      expect(await policy.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(reads).toBe(0);
+      await policy.getByRole('button', { name: 'Verify policy' }).click();
+      for (let i = 0; i < 4; i++) {
+        const retry = policy.getByRole('button', { name: 'Retry verification' });
+        await expect(retry).toBeVisible();
+        await expect(comparison).toHaveCount(0);
+        await expect(policy).not.toContainText('business days');
+        await retry.click();
+      }
+      await expect(comparison).toBeVisible();
+      await expect(policy).toContainText('Day zero 2026-12-09 · 5 business days');
+      expect(reads).toBe(5);
+    });
+
+    test('policy specialist withholds findings for overlapping editions', async ({ page }) => {
+      const panel = await extractApplication(page, disputedFile(terms, false, partial));
+      await page.route(applicationUrl + '/extract/policy', async route => {
+        const headers = route.request().headers();
+        await route.fulfill({ json: {
+          extraction_id: headers['x-review-request'], validation_id: headers['x-validation-request'],
+          revision: 1, issue: 'overlapping_editions', checklist: null, model_calls: 0,
+          replayed: false, verified_against_sources: false, transfer_cancelled: false,
+          decisions: [{ step: 'policy', reason: 'intake_validated' }, { step: 'manual_review', reason: 'unverified' }],
+          validation: { revision: 1, checks: [{ worker: 'policy', input_valid: false, output_valid: false, count: null }] },
+        } });
+      });
+      const policy = panel.getByRole('region', { name: 'Policy specialist' });
+      await policy.getByRole('checkbox').check();
+      await policy.getByRole('button', { name: 'Run policy check' }).click();
+      await expect(policy.getByRole('alert')).toContainText('Policy dates overlap');
+      await expect(policy).toContainText('No model call');
+      await expect(policy).not.toContainText('business days');
+      await expect(policy.getByRole('button', { name: 'Verify policy' })).toHaveCount(0);
+    });
 
     test('policy specialist requests only missing receipts and withholds timing', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 720 });
@@ -1011,6 +1079,7 @@ if (reviewEnabled) {
       const receipt = policy.getByRole('region', { name: 'Policy verification' });
       await expect(receipt).toContainText('Verified against sources · No new model call');
       await expect(receipt).toContainText('4 clauses matched · 10 rules checked');
+      await expect(policy.getByRole('region', { name: 'Policy comparison' })).toHaveCount(0);
       await expect(receipt).toContainText('Day zero 2026-12-09 · 4 business days');
       await expect(receipt).toContainText('2026-12-09 · Page 2');
       await policy.getByRole('button', { name: 'Verify again' }).click();

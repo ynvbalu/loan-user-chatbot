@@ -13,6 +13,7 @@ from test_application import document
 from test_application_extraction import ApplicationFixture, EXTRACT, fact
 from src.core import memory
 from src.core.token_usage import TokenCallback
+from src.rag.manifest import OverlappingEditions
 from src.review import extraction, policy
 from src.review.policy_retrieval import NoCoverage, retrieve
 
@@ -333,8 +334,89 @@ class PolicyTests(ApplicationFixture):
         self.prepare()
         active = self.rules.return_value["active"]
         active["SLA-009@3.0"] = dict(active["SLA-009@2.0"], version="3.0")
-        self.assertEqual(self.check().json()["issue"], "unavailable_rules")
+        self.assert_conflict("overlapping_editions")
+
+    def assert_conflict(self, issue):
+        body = self.check().json()
+        self.assertEqual((body["issue"], body["checklist"], body["model_calls"]), (issue, None, 0))
+        self.assertEqual(body["decisions"][-1]["step"], "manual_review")
+        self.assertFalse(body["validation"]["checks"][0]["input_valid"])
+        self.assertEqual(self.recover().json()["issue"], issue)
+        self.assertEqual(self.verify().status_code, 422)
         self.model.invoke.assert_not_called()
+
+    def test_inventory_overlap_stops_before_selection(self):
+        self.prepare()
+        self.rules.side_effect = OverlappingEditions("private")
+        self.assert_conflict("overlapping_editions")
+
+    def test_competing_checklist_rows_stop_before_selection(self):
+        self.prepare()
+        section = self.rules.return_value["active"]["DOC-012@1.0"]["sections"][0]
+        section["text"] = section["text"].replace("Business loan Business profile",
+                                                   "Business loan Valuation Housing desk\nBusiness loan Business profile")
+        self.assert_conflict("conflicting_rules")
+
+    def test_competing_timing_rows_stop_before_selection(self):
+        self.prepare()
+        section = self.rules.return_value["active"]["SLA-009@2.0"]["sections"][0]
+        section["text"] = section["text"].replace("Business loan 4",
+                                                   "Business loan 6 business days Complete file received\nBusiness loan 4")
+        self.assert_conflict("conflicting_rules")
+
+    def test_duplicate_sections_stop_before_selection(self):
+        self.prepare()
+        sections = self.rules.return_value["active"]["SLA-009@2.0"]["sections"]
+        sections.append(deepcopy(sections[0]))
+        self.assert_conflict("conflicting_rules")
+
+    def prepare_home(self, complete=True):
+        items = COMMON + ["Property summary", "Valuation"]
+        self.prepare("Home loan", items if complete else items[:-1])
+        refs = dict(COMPLETE_REFS, document_row="R1", target_row="B1") if complete else dict(
+            DOCUMENT_REFS, document_row="R1")
+        self.choice = dict(required_items=items, review_owner="Housing desk",
+                           business_days=5 if complete else None, rule_refs=refs)
+
+    def test_dated_target_beats_previous_row_without_sending_history_to_model(self):
+        self.prepare_home()
+        report = self.check().json()["checklist"]
+        self.assertEqual((report["business_days"], report["timing_edition"]["version"]), (5, "2.0"))
+        old, = report["earlier_targets"]
+        self.assertEqual((old["edition"]["version"], old["edition"]["effective_until"],
+                          old["clause"]["page"], old["business_days"]), ("1.0", "2026-12-01", 1, 7))
+        self.assertIn("Home loan 7 business days", old["clause"]["quote"])
+        self.assertNotIn("Home loan 7 business days", str(self.model.invoke.call_args))
+        self.assertEqual(self.verify().json()["checklist"], report)
+        section = self.rules.return_value["archived"]["SLA-009@1.0"]["sections"][0]
+        section["text"] = section["text"].replace("Home loan 7", "Home loan 6")
+        self.assertEqual(self.verify().status_code, 412)
+        self.assertEqual(self.recover().json()["checklist"], report)
+        self.model.invoke.assert_called_once()
+
+    def test_verification_rejects_omitted_or_changed_history_and_new_overlap(self):
+        self.prepare_home()
+        self.check()
+        receipt = memory.conversation(self.session).review_receipt(self.key)
+        saved = receipt.policy_result
+        report = saved.checklist
+        old, = report.earlier_targets
+        for history in ((), (old, old), (old.model_copy(update={"business_days": 8}),),
+                        (old.model_copy(update={"edition": report.timing_edition}),)):
+            receipt.policy_result = saved.model_copy(update={
+                "checklist": report.model_copy(update={"earlier_targets": history})})
+            self.assertEqual(self.verify().status_code, 412)
+        receipt.policy_result = saved
+        self.rules.side_effect = OverlappingEditions("private")
+        self.assertEqual(self.verify().status_code, 412)
+        self.model.invoke.assert_called_once()
+
+    def test_incomplete_home_file_does_not_disclose_either_target(self):
+        self.prepare_home(complete=False)
+        report = self.check().json()["checklist"]
+        self.assertEqual(report["earlier_targets"], [])
+        self.assertIsNone(report["business_days"])
+        self.assertNotIn("SLA-009@", str(self.model.invoke.call_args))
 
     def test_wrong_receipt_label_cannot_complete_file(self):
         self.prepare(names=BUSINESS[:-1], extra=(fact("item:Cash-flow summary", "7 December 2026",
@@ -463,6 +545,7 @@ class PolicyTests(ApplicationFixture):
                 self.prepare(product, COMMON + extra)
                 result = self.check().json()["checklist"]
                 self.assertEqual((result["owner"], result["business_days"]), (owner, days))
+                self.assertEqual(len(result["earlier_targets"]), int(product == "Home loan"))
         self.choice["required_items"] = COMMON
         with self.assertRaises(ValueError):
             policy.Selection(**self.choice)

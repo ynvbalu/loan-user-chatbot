@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-23 · W3.3.5 handling conflicting policy evidence
+
+**Result.** The policy specialist explains a superseded target, skips matching historical targets and stops for a reviewer when editions overlap or rows compete. [D82](DECISION_LOG.md#d82--compare-targets-after-checking-coverage) describes the selection boundary. The browser checks the earlier citation against its own reviewed sources. **Verify policy** checks both editions again. Recovery retains the original selection.
+
+**Live in Chrome.** The [walkthrough](W3.3.5_DEMO.md) and [three screenshots](W3.3.5_POLICY_EVIDENCE.pdf) show five days replacing seven for the home loan and four days unchanged for the business loan. Both files became complete on December 9. Two extractions and two selections succeeded with Mistral. Each local verification matched four clauses and checked ten rules without a new call. Regenerated PDF text matched both inputs. The temporary dashboard initially blocked reads from the demo port. Restarting the demo Java process with its matching local origin restored the dashboard before recording.
+
+**Regression on macOS.** Passed 42 focused policy tests, 99 application tests, nine Java tests, eight focused Chrome scenarios and all 265 simulated Chrome tests across both providers and review settings. All 727 Python tests passed in each of eight configurations and again in the locked environment. A separate live Mistral dashboard test passed with three read-only questions. Overlaps and competing rules were simulated.
+
+**Other checks and limits.** Lint, both TypeScript checks, production build, Poetry lock and wheel, six source comparisons and four financial previews passed. Rechecked 330 policy chunks and all 60 saved protocol 8 rows offline. Vite still warns about bundle size. Windows, a new paid financial benchmark and the future Week 3 scorecard were outside this run. The historical comparison assumes the reviewed complete-file trigger and table layout. W3.4 still needs to carry unresolved policy issues into a review brief.
+
 ## 2026-12-23 · W3.3.4 review of PR #74
 
 **Findings and fixes.** A request with two review identifiers or two revisions could succeed depending on their order. The new API test reproduced a 200 response where 422 was expected. [D81](DECISION_LOG.md#d81--require-an-unambiguous-policy-request) records the input checks. Two Chrome assertions exposed lost keyboard focus when the progress indicator replaced the button. Verification now returns focus to the next action if the user has stayed in place.

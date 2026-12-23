@@ -122,10 +122,49 @@ function ReceiptList({ report }: { report: Checklist }) {
   </Stack>);
 }
 
+function TargetComparison({ report }: { report: Checklist }) {
+  if (!report.earlier_targets.length) return null;
+  const current = report.clauses[2];
+  return <Box component="section" aria-label="Policy comparison" sx={{ p: 1.25, borderRadius: 1.5,
+    bgcolor: 'action.hover', borderLeft: 3, borderColor: 'info.main' }}>
+    <Typography variant="subtitle2">Different targets · Resolved by date</Typography>
+    <Typography variant="body2" sx={{ my: 0.5 }}>
+      {report.product} · The last required receipt on {report.complete_date} sets the policy date.
+    </Typography>
+    <Typography variant="body2" color="primary.dark" sx={{ fontWeight: 700 }}>
+      Applies · {report.business_days} business days
+    </Typography>
+    <Typography variant="caption" component="p">
+      SLA-009 v{current.version} · Page {current.page} · From {report.timing_edition?.effective_from}
+    </Typography>
+    {report.earlier_targets.map(({ edition, clause, business_days }) => (
+      <Box key={edition.version} sx={{ mt: 0.75, pt: 0.75, borderTop: 1, borderColor: 'divider' }}>
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>Excluded · {business_days} business days</Typography>
+        <Typography variant="caption" component="p">
+          SLA-009 v{edition.version} · Page {clause.page} · Not valid on or after {edition.effective_until}
+        </Typography>
+        <Box component="details" sx={{ mt: 0.5, '& summary': { cursor: 'pointer', color: 'primary.dark',
+          typography: 'body2' } }}>
+          <summary>Compare source rows · v{current.version} and v{edition.version}</summary>
+          {[current, clause].map(source => <Box key={source.version} sx={{ mt: 0.75 }}>
+            <Typography variant="caption" color="text.secondary">
+              SLA-009 v{source.version} · §{source.section} · Page {source.page} · {source.heading}
+            </Typography>
+            <Typography variant="body2">
+              {source.quote.split('\n').find(line => line.startsWith(report.product + ' '))}
+            </Typography>
+          </Box>)}
+        </Box>
+      </Box>
+    ))}
+  </Box>;
+}
+
 function Findings({ report, verified }: { report: Checklist; verified: boolean }) {
   const last = report.items.find(item => item.received === report.complete_date);
   const missing = report.items.filter(item => !item.received);
   return <>
+    <TargetComparison report={report} />
     {verified && <Verification report={report} />}
     <Box role="status">
       <Typography variant="body2" sx={{ fontWeight: 700 }} color={missing.length ? 'warning.dark' : 'success.dark'}>
@@ -254,7 +293,11 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
         {' · '}{result.issue ? 'Manual review' : result.checklist?.business_days ? 'Checklist complete' : 'Evidence needed'}
       </Typography>}
       {result.transfer_cancelled && <Alert severity="info">Pending transfer cancelled.</Alert>}
-      {result.issue && <Alert severity="warning">{issues[result.issue]}</Alert>}
+      {result.issue && <Alert severity="warning">
+        {(result.issue === 'overlapping_editions' || result.issue === 'conflicting_rules') &&
+          <Typography variant="subtitle2">Policy conflict · Findings withheld</Typography>}
+        {issues[result.issue]}
+      </Alert>}
       {result.checklist && <>
         <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
           <Button ref={verificationAction} variant="outlined" size="small" startIcon={<FactCheckOutlinedIcon />}

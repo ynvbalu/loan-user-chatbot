@@ -16,6 +16,10 @@ class IngestionError(Exception):
     """Safe to show on the command line. Never include source text or parser input."""
 
 
+class OverlappingEditions(IngestionError):
+    """A date can match more than one edition. The inventory cannot be used."""
+
+
 class RelatedSection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -101,7 +105,7 @@ class Manifest(BaseModel):
                 raise IngestionError("Duplicate revision or source path")
             prior = previous.get(doc.document_id)
             if prior and (not prior.effective_until or prior.effective_until > doc.effective_from):
-                raise IngestionError("Overlapping policy revisions")
+                raise OverlappingEditions("Overlapping policy revisions")
             paths.add(doc.path)
             revisions.add(key)
             previous[doc.document_id] = doc

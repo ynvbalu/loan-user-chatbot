@@ -4,6 +4,12 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Explicit review routing
 
+For W3.3.5, run the [policy tests](../loan-user-agentic-python-service/tests/test_application_policy.py) and the eight [Chrome scenarios](../e2e/tests/chatbot.spec.ts) matching `policy specialist` with review enabled and simulated Mistral. Check the [home and business examples](W3.3.5_DEMO.md) separately with consent for live calls.
+
+- Expect the home loan comparison to cite five days on page 2 and exclude seven days on page 1. Open it with Enter at 375 pixels. Incomplete files must expose neither target. Equal business targets need no comparison.
+- Test missing history, altered dates, a changed quote and day count, and the wrong page. Hide findings after a failed check. A valid retry must restore them without another model call. Recovery must retain the original snapshot.
+- Introduce overlapping editions, duplicate sections and competing product rows in isolated tests. Expect manual review, no checklist and zero policy calls. Keep the reviewed PDFs and manifest intact.
+
 For PR #74, send competing session, extraction and validation headers in both orders. Try competing revision queries on both GETs and a query revision alongside the POST body. Expect 422 with no returned findings, library read, transfer change or model request. A subsequent valid verification must still succeed. In Chrome, activate **Verify policy** with Enter and check focus on **Verify again**. A failed check should focus **Retry verification** and hide the result.
 
 For W3.3.4, run the [policy tests](../loan-user-agentic-python-service/tests/test_application_policy.py) and all six Chrome scenarios matching `policy specialist` with review enabled and Mistral simulated. Check that the browser reference matches each reviewed clause. Test session and revision changes, changed source text, unavailable sources, unsupported findings, the selected evidence page and pending transfer preservation. A partial checklist must still block timing when verified by keyboard on a narrow screen.
