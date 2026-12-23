@@ -24,7 +24,11 @@ In **Clarify application**, select a cited value for a conflict or supply a miss
 
 **Intake check** shows how many fields have PDF evidence. Open **Review field sources** to see the current values and pages. A typed answer can close a question while the file still needs evidence. Try the [three-file walkthrough](docs/W3.2.4_DEMO.md). **Ready for policy review** covers the displayed fields only.
 
-When ready, open **Policy specialist**, confirm sharing the matched product and training clauses with Mistral, and choose **Run policy check**. The specialist checks the reported receipts against the required documents for a home, personal or business loan. Open **Policy sources** to inspect the exact rules. The review target appears only when all required receipts are cited. Try the [two business applications](docs/W3.3.1_DEMO.md). This training check never decides a loan or calculates a deadline.
+When ready, open **Policy specialist**, confirm sharing the matched product and training clauses with Mistral, and choose **Run policy check**. **Why these policies apply** shows how the application date selects the checklist and the last required receipt selects the timing rule. Expand **Policy sources** to verify the product row. Missing receipts withhold timing. Uncovered dates require manual review. The chatbot does not calculate a deadline or decide a loan.
+
+Try the [two dated home loans](docs/W3.3.2_DEMO.md) or the [partial and complete business files](docs/W3.3.1_DEMO.md). See [Week 3 coverage](docs/WEEK3_COVERAGE.md) for remaining work.
+
+Build the frontend and service from the same checkout. The frontend uses the [training manifest](loan-user-agentic-python-service/knowledge_base/manifest.json) to verify policy editions, dates, headings and page references. Rebuild it after a policy library update. If a response fails verification, **Recover policy result** reads the saved result without another model request.
 
 | Question | Where to look |
 | --- | --- |

@@ -11,6 +11,7 @@ from test_application_extraction import ApplicationFixture, EXTRACT, fact
 from src.core import memory
 from src.core.token_usage import TokenCallback
 from src.review import extraction, policy
+from src.review.policy_retrieval import NoCoverage, retrieve
 
 POLICY = EXTRACT + "/policy"
 COMMON = ["Application form", "Income summary"]
@@ -80,6 +81,7 @@ class PolicyTests(ApplicationFixture):
 
     def test_missing_item_withholds_target_and_replays_without_cancelling_later_transfer(self):
         self.prepare(names=BUSINESS[:-1])
+        self.choice["business_days"] = None
         chat = memory.conversation(self.session)
         chat.pending = memory.Transfer("alex", "linda")
         self.assertEqual(self.recover().status_code, 410)
@@ -92,6 +94,9 @@ class PolicyTests(ApplicationFixture):
         self.assertEqual([i["name"] for i in report["items"] if not i["received"]], ["Cash-flow summary"])
         self.assertIsNone(report["business_days"])
         self.assertEqual(len(report["clauses"]), 2)
+        self.assertIsNone(report["complete_date"])
+        self.assertIsNone(report["timing_edition"])
+        self.assertNotIn("Product Target", str(self.model.invoke.call_args))
         later = chat.pending = memory.Transfer("alex", "jack")
         for response in (self.check(), self.recover()):
             self.assertEqual(response.json(), dict(body, replayed=True, model_calls=0, transfer_cancelled=False))
@@ -123,6 +128,55 @@ class PolicyTests(ApplicationFixture):
         self.rules.assert_not_called()
         self.model.invoke.assert_not_called()
 
+    def test_home_target_changes_at_boundary_even_when_both_editions_exist(self):
+        for day, version, page, days in (("2026-11-30", "1.0", 1, 7), ("2026-12-01", "2.0", 2, 5)):
+            edition, clauses = retrieve(self.library, "SLA-009", day)
+            self.assertEqual((edition.version, clauses[0].page), (version, page))
+            self.assertIn(f"Home loan {days} business days", clauses[0].quote)
+        for day in ("2026-08-31", "2026-12-14"):
+            with self.assertRaises(NoCoverage):
+                retrieve(self.library, "SLA-009", day)
+
+    def test_no_dated_checklist_does_not_fall_forward_or_call_model(self):
+        self.prepare(received="30 November 2026")
+        result = self.check().json()
+        self.assertEqual(result["issue"], "no_checklist")
+        self.assertEqual(result["model_calls"], 0)
+        self.assertIsNone(result["checklist"])
+        self.model.invoke.assert_not_called()
+
+    def test_completion_uses_required_items_and_preserves_the_dated_rule_on_recovery(self):
+        self.prepare(extra=(fact("item:Valuation", "11 December 2026", "Valuation received 11 December 2026", 2),))
+        # Simulate a new edition after initial submission, before the last required receipt.
+        snapshot = self.rules.return_value
+        old = snapshot["active"].pop("SLA-009@2.0")
+        snapshot["archived"]["SLA-009@2.0"] = dict(old, status="archived", effective_until="2026-12-09")
+        snapshot["active"]["SLA-009@2.1"] = dict(old, version="2.1", effective_from="2026-12-09")
+        report = self.check().json()["checklist"]
+        self.assertEqual((report["application_date"], report["application_page"]), ("2026-12-07", 1))
+        self.assertEqual(report["complete_date"], "2026-12-09")
+        self.assertEqual(report["timing_edition"]["version"], "2.1")
+        self.assertEqual(report["clauses"][2]["version"], "2.1")
+        snapshot["active"].clear()
+        self.assertEqual(self.recover().json()["checklist"], report)
+        self.model.invoke.assert_called_once()
+        self.rules.assert_called_once()
+
+    def test_no_timing_fallback_on_gap(self):
+        self.prepare()
+        self.rules.return_value["active"]["SLA-009@2.0"]["effective_from"] = "2026-12-10"
+        self.assertEqual(self.check().json()["issue"], "no_timing")
+        self.model.invoke.assert_not_called()
+
+    def test_changed_selection_dates_or_edition_cannot_be_replayed(self):
+        self.prepare()
+        report = policy.Checklist.model_validate_json(json.dumps(self.check().json()["checklist"]))
+        for change in (dict(complete_date="2026-12-07"), dict(application_date="2026-11-30"),
+                       dict(timing_edition=report.timing_edition.model_copy(update={"version": "3.0"})),
+                       dict(timing_edition=report.timing_edition.model_copy(update={"effective_until": "2026-12-09"}))):
+            with self.subTest(field=next(iter(change))), self.assertRaises(ValueError):
+                policy.Checklist.model_validate(report.model_copy(update=change))
+
     def test_unknown_product_does_not_fall_back_to_business(self):
         self.prepare("Equipment loan")
         self.assertEqual(self.check().json()["issue"], "unsupported_product")
@@ -148,14 +202,33 @@ class PolicyTests(ApplicationFixture):
         self.assertEqual(body["issue"], "uncertain_receipt")
         self.assertIsNone(body["checklist"])
 
+    def test_plausible_changed_application_date_cannot_be_saved(self):
+        self.assert_rejected_report(lambda r: dict(application_date="2026-12-06"))
+
+    def test_matching_but_uncited_completion_date_cannot_be_saved(self):
+        def changed(report):
+            altered = report.items[-1].model_copy(update={"received": "2026-12-10"})
+            return dict(items=(*report.items[:-1], altered), complete_date=altered.received)
+        self.assert_rejected_report(changed)
+
+    def test_application_citation_cannot_move_to_different_page(self):
+        self.assert_rejected_report(lambda r: dict(application_page=2))
+
+    def test_plausible_but_altered_edition_cannot_be_saved(self):
+        self.assert_rejected_report(lambda r: dict(timing_edition=r.timing_edition.model_copy(
+            update={"effective_from": "2026-12-03"})))
+
     def test_unsupported_policy_result_cannot_be_saved_even_if_model_was_correct(self):
+        self.assert_rejected_report(lambda r: dict(business_days=5))
+
+    def assert_rejected_report(self, change):
         self.prepare()
         graph = self.api.app.state.policy_graph
         run = graph.run
 
         def inconsistent(*args):
             result = run(*args)
-            altered = result.checklist.model_copy(update={"business_days": 5})
+            altered = result.checklist.model_copy(update=change(result.checklist))
             return result.model_copy(update={"checklist": altered})
 
         with patch.object(graph, "run", side_effect=inconsistent):

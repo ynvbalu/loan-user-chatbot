@@ -1,6 +1,8 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.3.1 · Policy Specialist Agent**
+**W3.3.2 · Applicable policy retrieval by product and date**
+
+See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). Prioritize the third specialist and an integrated review brief before optional tools or additional frameworks.
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -177,6 +179,18 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.3.2 · Applicable policy retrieval by product and date
+
+**Review checks for PR #72.** Withhold unconfirmed application dates even if a model shortens the quote. Reject changes to the selected pages, receipt dates or edition metadata before saving or displaying a result. Recover a valid result without repeating the model request.
+
+Select the unique reviewed DOC-012 edition covering the cited application date and the exact product row. Use only the required items in that row and the common requirements to establish the last reported receipt. For a complete file, select SLA-009 on that date as specified by [section 5](../loan-user-agentic-python-service/knowledge_base/policies/processing-targets-v2.0.pdf). An edition starts on its effective date and ends just before its replacement date. Never substitute an adjacent edition. A receipt is a training proxy for a usable item.
+
+**Acceptance checks**
+
+- Show the cited application date, the relevant receipt date, product, editions and effective windows in the existing panel. A later unrelated receipt cannot move the date. Missing required receipts withhold timing.
+- Cover the date boundary, out-of-range applications, stale or overlapping editions, unsupported products and altered responses. Use only the training library. Keep application dates local and limit policy selection to one consented model call. Recovery must reuse the same verified revision.
+- Demonstrate a supported file and an uncovered date with real Mistral extraction. Keep deadlines, referrals and lending decisions outside this step.
 
 ## W3.3.1 · Policy Specialist Agent
 

@@ -2,6 +2,14 @@
 
 Status as of 2026-12-23. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D78 · Verify policy dates against independent sources
+
+**Adopted · 2026-12-23.** Protect the application date with the same source-line status check as document receipts. The [policy graph](../loan-user-agentic-python-service/src/review/policy.py) reads the training library once per request through LangGraph runtime context. Check the returned product, dates, pages, receipts, editions and clauses against the selected evidence and that snapshot before saving. The [browser](../loan-user-frontend/src/services/policy.ts) verifies edition metadata and section references against a public subset of the build-time manifest. Changes to reviewed policies require rebuilding the UI. A mismatched reply can only trigger read-only recovery.
+
+## D77 · Select editions using the dates they govern
+
+**Adopted · 2026-12-23.** Extend D75 with [dated retrieval](../loan-user-agentic-python-service/src/review/policy_retrieval.py). For this exercise the application date selects the checklist. The timing standard fixes the target on the date of the final required receipt. Retrieve a unique edition for each date. A local table check determines which receipts affect timing before the specialist request. Mistral independently selects the requirements, desk and supported target. A disagreement stops the check. This keeps application dates local during policy selection. New table layouts still require review.
+
 ## D76 · Keep policy results tied to their evidence and workflow
 
 **Adopted · 2026-12-23.** Check the source line for each receipt quote, including repeated matches on the cited page. Reject ambiguous statuses. Give the live policy workflow its own allowed transitions so sample retries and drafts cannot run there. Verify the ordered requirements, owner and conditional timing against the cited clauses before saving or showing a checklist. Keep a verified result in the open panel across an unchanged intake check or canceled edit. A saved edit requires a fresh check. The status check covers known wording on the same line and cannot authenticate an attachment.

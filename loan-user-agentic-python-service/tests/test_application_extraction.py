@@ -44,6 +44,16 @@ def parse(pages, *facts):
 
 
 class FieldTests(unittest.TestCase):
+    def test_application_date_needs_confirmed_receipt_context(self):
+        day = "7 December 2026"
+        quote = "Application received " + day
+        for line in ("Expected: " + quote, quote + " (unconfirmed)", "Application not received " + day):
+            with self.subTest(line=line):
+                field = parse((line,), fact("received", day, quote if quote in line else day))["received"]
+                self.assertEqual((field.status, field.invalid_pages), ("verify", (1,)))
+        valid = parse(("Valuation pending\n" + quote,), fact("received", day, quote))["received"]
+        self.assertEqual(valid.status, "supported")
+
     def test_shortened_receipt_quotes_must_preserve_document_status(self):
         key, day = "item:Cash-flow summary", "9 December 2026"
         for prefix, quote, suffix in (

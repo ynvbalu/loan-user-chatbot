@@ -132,7 +132,7 @@ def _proof(fact: Fact, pages: tuple[str, ...]) -> tuple[str, str] | None:
         # The value is on this page, but the quoted context cannot be reproduced.
         # Never show the proposed value or quote, or search a different page.
         return None
-    if fact.field.startswith("item:"):
+    if fact.field == "received" or fact.field.startswith("item:"):
         # A shortened quote can silently drop "Expected:" or "(not received)".
         # Preserve line boundaries so another entry's status does not bleed over.
         for occurrence in cited.re.finditer(page):

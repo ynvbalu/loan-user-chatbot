@@ -1,5 +1,23 @@
 # Implementation progress
 
+## 2026-12-23 · W3.3.2 review of PR #72
+
+**Findings and fixes.** A shortened quote could hide an expected application date. Internally consistent dates and pages could disagree with the intake. The browser accepted changed edition windows that still covered the date. [D78](DECISION_LOG.md#d78--verify-policy-dates-against-independent-sources) checks the source line, binds the checklist to the selected evidence and original training snapshot, and compares browser citations with the public manifest. The [original demo PDF](W3.3.2_POLICY_EVIDENCE.pdf) is unchanged.
+
+**Regression evidence.** The original code failed seven Python assertions and one simulated Chrome scenario. After the fixes all 79 focused application tests and five policy browser scenarios passed. The browser rejected twelve altered responses before a GET recovered the verified result. There was one policy POST.
+
+**Full rerun on macOS.** All 707 Python tests passed in each of eight configurations and the locked environment. All 262 simulated Chrome checks, the separate three-question live Mistral dashboard test and nine Java tests passed. Lint, application and Vite configuration type checks, production build, Poetry lock and wheel verification passed. Vite still warns about bundle size. Four financial previews, 330 policy chunks and 60 saved comparison rows verified offline. Windows, the live policy walkthrough and a fresh paid financial comparison were outside this rerun.
+
+## 2026-12-23 · W3.3.2 dated policy retrieval
+
+The [live demo evidence (PDF)](W3.3.2_POLICY_EVIDENCE.pdf) shows how a one-day change in the application date affected the same home-loan checklist.
+
+**Change.** [D77](DECISION_LOG.md#d77--select-editions-using-the-dates-they-govern) selects reviewed editions for the product, application date and last required receipt. The existing widget shows the source dates, pages and effective windows. See [Week 3 coverage](WEEK3_COVERAGE.md) for remaining work.
+
+**Live verification.** The [home loan comparison](W3.3.2_DEMO.md) used three successful Mistral requests in Chrome. Each extraction returned eleven cited fields. December 1 matched the five-day rule. November 30 required manual review without a policy call. The verified result survived an unchanged recheck. The native picker worked when extension upload was unavailable. The local narration and logs remain outside Git.
+
+**Regression checks on macOS.** All 42 focused backend tests and 702 Python tests in each of eight configurations plus locked dependencies passed. All 262 simulated Chrome tests, a separate live Mistral dashboard smoke test and nine Java tests passed. Lint, TypeScript and production build passed after replacing an unsupported array method. Vite warned about bundle size. Poetry lock and wheel verification, four financial previews, 330 policy chunks and 60 saved evaluation rows passed. No Windows run, new paid benchmark or full Week 3 scorecard was performed.
+
 ## 2026-12-23 · W3.3.1 review of PR #71
 
 **Findings and fixes.** [D76](DECISION_LOG.md#d76--keep-policy-results-tied-to-their-evidence-and-workflow) addresses three failures. A shortened quote could hide a pending or rejected receipt. The supervisor could accept a finding from the other policy workflow. A checklist could disagree with the cited row. The service checks the original receipt line, separates live and sample transitions and verifies the final checklist before saving it. The browser checks the rows again, preserves an unchanged result across rechecks or canceled edits and drops it after a saved change.

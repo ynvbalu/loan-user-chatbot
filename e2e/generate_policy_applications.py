@@ -1,4 +1,4 @@
-"""Generate two fictional, text-based business applications for W3.3.1."""
+"""Generate fictional business applications or a home loan pair for dated policy checks."""
 import argparse
 from pathlib import Path
 
@@ -8,9 +8,10 @@ from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen.canvas import Canvas
 
 
-def write_application(path: Path, complete: bool) -> None:
+def write_application(path: Path, complete: bool, *, home_date: str | None = None) -> None:
     pdf = Canvas(str(path), pagesize=letter, invariant=True)
-    pdf.setTitle("Business loan application | Training only")
+    product = "Home loan" if home_date else "Business loan"
+    pdf.setTitle(f"{product} application | Training only")
     pdf.setAuthor("Loan User Chatbot training")
     navy, teal, muted = "#15314B", "#00685D", "#496075"
 
@@ -26,11 +27,11 @@ def write_application(path: Path, complete: bool) -> None:
     band(38, 32, "#E4F4EE")
     text(56, 59, "FICTIONAL TRAINING ONLY", 10, teal, True)
     text(44, 116, "Loan application", 26, navy, True)
-    text(44, 145, "File reference BN-1207", 13, muted)
+    text(44, 145, "File reference HL-1201" if home_date else "File reference BN-1207", 13, muted)
     text(44, 194, "Application details", 16, teal, True)
-    terms = (("Product", "Business loan"), ("Requested amount", "USD 48,000"),
+    terms = (("Product", product), ("Requested amount", "USD 48,000"),
              ("Term", "36 months"), ("Annual rate", "6.5% fixed"),
-             ("Application received", "7 December 2026"))
+             ("Application received", home_date or "7 December 2026"))
     for i, (label, value) in enumerate(terms):
         top = 212 + i * 39
         if not i % 2:
@@ -40,7 +41,9 @@ def write_application(path: Path, complete: bool) -> None:
     text(44, 460, "Receipt log", 16, teal, True)
     entries = ["Application form received 7 December 2026", "Income summary received 7 December 2026",
                "Business profile received 7 December 2026"]
-    if complete:
+    if home_date:
+        entries[2:] = ["Property summary received 7 December 2026", "Valuation received 9 December 2026"]
+    elif complete:
         entries.append("Cash-flow summary received 9 December 2026")
     for i, entry in enumerate(entries):
         top = 478 + i * 39
@@ -54,7 +57,7 @@ def write_application(path: Path, complete: bool) -> None:
     pdf.save()
     page, = PdfReader(path).pages
     content = " ".join(page.extract_text().split())
-    if (not all(entry in content for entry in entries) or ("Cash-flow" in content) != complete
+    if (not all(entry in content for entry in entries) or ("Cash-flow" in content) != (complete and not home_date)
             or not all(f"{label} {value}" in content for label, value in terms)):
         raise RuntimeError("Missing or unexpected application text")
 
@@ -62,9 +65,13 @@ def write_application(path: Path, complete: bool) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="New directory outside the checkout")
-    output = parser.parse_args().directory
+    parser.add_argument("--home", action="store_true", help="Vary the application date across the December boundary")
+    args = parser.parse_args()
+    output = args.directory
     output.mkdir(parents=True, mode=0o700, exist_ok=False)
-    for suffix in ("Partial", "Complete"):
-        file = output / f"Training-Business-{suffix}.pdf"
-        write_application(file, suffix == "Complete")
+    dates = {"Dec01": "1 December 2026", "Nov30": "30 November 2026"}
+    for suffix in (dates if args.home else ("Partial", "Complete")):
+        kind = "Home" if args.home else "Business"
+        file = output / f"Training-{kind}-{suffix}.pdf"
+        write_application(file, suffix == "Complete" or args.home, home_date=dates.get(suffix))
         print(file.name)
