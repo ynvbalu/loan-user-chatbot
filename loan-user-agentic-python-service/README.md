@@ -124,7 +124,9 @@ With file review and Mistral enabled, [W3.4.1](../docs/W3.4.1_DEMO.md) follows a
 
 The [specialist](src/review/exceptions.py) makes at most one tool-free Mistral call per intake revision. It sends the required and reported item names and two training instructions. Dates, values, original quotes and file identifiers stay local for this call. The [validator](src/review/exception_models.py) checks the proposed action, missing items and supporting rule. Python counts weekdays after the last required receipt only for complete checklists. The result assumes no holds and the training calendar has no holidays. The browser checks the calendar and source references independently.
 
-Use a bodyless GET on the same URL with the three identifiers for recovery. It rechecks the saved evidence without a provider call or a transfer change. Repeated POSTs also recover the result. A timeout leaves the original reservation in place. Never retry it as a new paid request. Intake edits clear both saved results. A reset or process restart discards the session.
+The server reads the policy again after the model responds and before saving its result. A change blocks publication and leaves the attempt reserved. On a successful policy verification GET, `exception_status` is `null` for an unused attempt, `saved` for a completed review or `unavailable` for an attempt without a saved result. Only the verification endpoint reports this state.
+
+Use a bodyless GET on the exception URL with the three identifiers for recovery. It rechecks the saved evidence without a provider call or a transfer change. Repeated POSTs also recover the result. A timeout leaves the original reservation in place. Never retry it as a new paid request. Intake edits clear both saved results. A reset or process restart discards the session.
 
 | Outcome | Response |
 | --- | --- |

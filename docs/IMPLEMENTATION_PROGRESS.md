@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-23 · W3.4.1 review of PR #76
+
+**Findings and fixes.** Changing the four-day rule during the simulated model call reproduced a stale date. The API now rechecks sources before saving a result and retains the one-call limit if that check fails. The browser now hides findings when the review expires or verification becomes unavailable, restores keyboard focus to **Retry verification** and offers read-only recovery after **Verify again**. An attempt without a saved response directs the reviewer to a manual check.
+
+**Regression checks.** The new API tests and four browser cases exposed the original problems. Two existing policy conflict scenarios needed the unused review status in their simulated responses. All 16 exception tests, 121 application tests and 17 focused Chrome cases then passed. Three additional local checks covered concurrent duplicate requests and outages before and after dispatch. Across three products the frontend accepted 28 matching results and rejected 168 altered variants.
+
+**Full regression on macOS.** All 749 Python tests passed in each of eight configurations and the locked environment. Nine Java tests and 274 simulated Chrome scenarios passed. Lint, TypeScript, production build, Poetry checks, policy quote comparison, four financial previews and offline checks of 330 chunks and 60 saved experiment rows passed. The existing Vite bundle-size warning remains.
+
+**Scope.** The [live screenshots](W3.4.1_EXCEPTION_EVIDENCE.pdf) are from the original implementation. This review used simulated providers. The optional live specialist rerun was blocked before sending data. The paid dashboard smoke test, a new financial benchmark and Windows verification were outside this rerun.
+
 ## 2026-12-23 · W3.4.1 Exception and Review Specialist
 
 **Live frontend evidence.** The [Chrome screenshots](W3.4.1_EXCEPTION_EVIDENCE.pdf) show the two fictional business files through extraction, policy selection, local verification and exception review. The partial file had ten cited fields and three receipts. The complete file had eleven cited fields and four receipts. Both completed runs used three live Mistral calls each. One earlier capture stopped after extraction, bringing the capture session total to seven calls. The isolated checks below were separate.

@@ -167,6 +167,35 @@ class ExceptionTests(PolicyFixture):
         self.assertEqual(self.review().status_code, 412)
         self.model.invoke.assert_called_once()
 
+    def test_source_change_during_call_blocks_publication_and_retry(self):
+        self.ready()
+        section = self.rules.return_value["active"]["SLA-009@2.0"]["sections"][0]
+        original = section["text"]
+        reply = self.model.invoke.side_effect
+
+        def change_rule(*args, **kwargs):
+            section["text"] = original.replace("4 business days", "3 business days")
+            return reply(*args, **kwargs)
+
+        self.model.invoke.side_effect = change_rule
+        self.assertEqual(self.review().status_code, 412)
+        self.assertIsNone(memory.conversation(self.session).review_receipt(self.key).exception_result)
+        section["text"] = original
+        self.assertEqual(self.verify().json()["exception_status"], "unavailable")
+        self.assertEqual(self.read().status_code, 410)
+        self.assertEqual(self.review().status_code, 410)
+        self.model.invoke.assert_called_once()
+
+    def test_verification_distinguishes_saved_review_from_unused_consent(self):
+        self.ready()
+        self.assertIsNone(self.verify().json()["exception_status"])
+        self.assertEqual(self.review().status_code, 200)
+        verified = self.verify().json()
+        self.assertEqual(verified["exception_status"], "saved")
+        self.assertNotIn("draft", verified)
+        self.assertTrue(self.read().json()["replayed"])
+        self.model.invoke.assert_called_once()
+
     def test_tampered_counted_days_cannot_be_recovered(self):
         self.ready()
         self.review()

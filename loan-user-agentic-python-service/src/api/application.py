@@ -6,6 +6,8 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
+from functools import partial
 from hashlib import sha256
 from time import monotonic
 from typing import Literal
@@ -311,7 +313,8 @@ async def clarify_application(
 
 
 async def _exceptions(request: Request, session: UUID, limit: Deadline, chat: Conversation,
-                      receipt: ReviewReceipt, verified: PolicyResult, recover: bool) -> ExceptionResult:
+                      receipt: ReviewReceipt, verify: Callable[[], PolicyResult], recover: bool) -> ExceptionResult:
+    verified = await asyncio.to_thread(verify)
     if recover or receipt.exception_started:
         if not receipt.exception_result:
             raise HTTPException(410, "No completed exception review.", headers=NO_STORE)
@@ -325,7 +328,8 @@ async def _exceptions(request: Request, session: UUID, limit: Deadline, chat: Co
     result = await asyncio.to_thread(request.app.state.exception_graph.checked_run,
                                      verified, session, limit, pending is not None)
     result = ExceptionResult.model_validate(result)
-    result.check_against(verified)
+    # The session lock protects the receipt, but policy files can change during a model call.
+    result.check_against(await asyncio.to_thread(verify))
     if result.transfer_cancelled != (pending is not None):
         raise ValueError("Unexpected turn status")
     receipt.exception_result = result
@@ -375,10 +379,14 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                     if not previous.checklist:
                         raise HTTPException(422, "No supported policy finding.", headers=NO_STORE)
                     try:
-                        verified = await asyncio.to_thread(graph.verify_saved, previous, source, intake)
+                        verify = partial(graph.verify_saved, previous, source, intake)
                         if mode == "verify":
+                            verified = await asyncio.to_thread(verify)
+                            if receipt.exception_started:
+                                status = "saved" if receipt.exception_result else "unavailable"
+                                return verified.model_copy(update={"exception_status": status})
                             return verified
-                        return await _exceptions(request, session, limit, chat, receipt, verified,
+                        return await _exceptions(request, session, limit, chat, receipt, verify,
                                                  recover=mode == "recover_exceptions")
                     except ValueError:
                         raise HTTPException(412, "Cannot confirm the saved policy evidence.", headers=NO_STORE) from None

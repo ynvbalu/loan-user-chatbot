@@ -182,6 +182,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.4.1 · Exception and Review Specialist
 
+**PR #76 acceptance checks.** Change the applicable rule while the model is answering. Reject that draft before saving or displaying it and keep the one-call limit. Hide earlier findings if evidence expires or cannot be checked. Return keyboard focus to the retry action when appropriate. After successful re-verification, offer read-only recovery for a saved draft and manual review for an exhausted attempt.
+
 After **Verify policy**, let the reviewer explicitly request a third specialist in the same Application PDF panel. Recheck the current intake revision and policy sources before selection or recovery. Give Mistral only the document requirements, names of reported receipts and applicable training rules. Require one structured choice of next action, missing items and supporting rule. Validate the choice locally and show source pages. The model cannot set dates, assign a reviewer or make credit decisions.
 
 **Acceptance checks**

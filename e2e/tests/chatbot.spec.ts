@@ -974,13 +974,50 @@ if (reviewEnabled) {
       expect(methods).toEqual(['POST', 'GET', 'GET', 'GET', 'GET']);
     });
 
-    test('exception specialist hides earlier findings after a source mismatch', async ({ page }) => {
-      await page.route(applicationUrl + '/extract/policy/exceptions*', route => route.fulfill({ status: 412 }));
+    test('exception specialist offers read-only recovery after verifying again', async ({ page }) => {
+      const methods: string[] = [];
+      await page.route(applicationUrl + '/extract/policy/exceptions*', async route => {
+        methods.push(route.request().method());
+        await route.continue();
+      });
       const { policy, review } = await openExceptions(page);
-      await expect(policy.getByRole('button', { name: 'Retry verification' })).toBeVisible();
-      await expect(review).toHaveCount(0);
-      await expect(policy).not.toContainText('business days');
+      await expect(review).toContainText('First review · 2026-12-15');
+      await policy.getByRole('button', { name: 'Verify again' }).click();
+      const recover = review.getByRole('button', { name: 'Recover exception review' });
+      await expect(recover).toBeVisible();
+      await expect(review.getByRole('checkbox')).toHaveCount(0);
+      await recover.press('Enter');
+      await expect(review).toContainText('Recovered locally');
+      await expect(review).toContainText('First review · 2026-12-15');
+      expect(methods).toEqual(['POST', 'GET']);
     });
+
+    test('exception specialist stops after a timed-out attempt with no saved result', async ({ page }) => {
+      await page.route(applicationUrl + '/extract/policy/exceptions*', route => route.fulfill({ status: 504 }));
+      const { policy, review } = await openExceptions(page);
+      const retry = policy.getByRole('button', { name: 'Retry verification' });
+      await expect(retry).toBeFocused();
+      await page.route(applicationUrl + '/extract/policy/verify*', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...await response.json(), exception_status: 'unavailable' } });
+      });
+      await retry.press('Enter');
+      await expect(review).toContainText('Check the file manually');
+      await expect(review.getByRole('checkbox')).toHaveCount(0);
+      await expect(review.getByRole('button')).toHaveCount(0);
+    });
+
+    for (const status of [410, 412, 503]) {
+      test(`exception specialist hides earlier findings and restores focus after ${status}`, async ({ page }) => {
+        await page.route(applicationUrl + '/extract/policy/exceptions*', route => route.fulfill({ status }));
+        const { policy, review } = await openExceptions(page);
+        const retry = policy.getByRole('button', { name: 'Retry verification' });
+        await expect(retry).toBeVisible();
+        await expect(review).toHaveCount(0);
+        await expect(policy).not.toContainText('business days');
+        await expect(retry).toBeFocused();
+      });
+    }
 
     test('policy specialist compares only the home loan rows and verifies the archived source', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 740 });
@@ -1039,7 +1076,7 @@ if (reviewEnabled) {
           await route.fulfill({ json: {
             extraction_id: headers['x-review-request'], validation_id: headers['x-validation-request'],
             revision: 1, issue, checklist: null, model_calls: 0,
-            replayed: false, verified_against_sources: false, transfer_cancelled: false,
+            replayed: false, verified_against_sources: false, exception_status: null, transfer_cancelled: false,
             decisions: [{ step: 'policy', reason: 'intake_validated' }, { step: 'manual_review', reason: 'unverified' }],
             validation: { revision: 1, checks: [{ worker: 'policy', input_valid: false, output_valid: false, count: null }] },
           } });

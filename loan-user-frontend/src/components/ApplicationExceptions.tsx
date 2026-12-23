@@ -6,7 +6,8 @@ import type { PolicyResult } from '../services/policy';
 
 type Props = {
   policy: PolicyResult; sessionId: string; url: string; busy: boolean;
-  onBusy: (busy: boolean) => void; onCancelledTransfer: () => void; onInvalid: () => void;
+  onBusy: (busy: boolean) => void; onCancelledTransfer: () => void;
+  onSaved: () => void; onInvalid: (restoreFocus: boolean) => void;
 };
 
 function ReviewDraft({ draft }: { draft: NonNullable<ExceptionResult['draft']> }) {
@@ -45,10 +46,11 @@ function ReviewDraft({ draft }: { draft: NonNullable<ExceptionResult['draft']> }
 }
 
 export default function ApplicationExceptions({ policy, sessionId, url, busy, onBusy,
-  onCancelledTransfer, onInvalid }: Props) {
+  onCancelledTransfer, onSaved, onInvalid }: Props) {
   const [consent, setConsent] = useState(false);
   const [result, setResult] = useState<ExceptionResult>();
-  const [phase, setPhase] = useState<'idle' | 'running' | 'recover' | 'expired'>('idle');
+  const [phase, setPhase] = useState<'idle' | 'running' | 'recover' | 'saved' | 'unavailable'>(
+    policy.exception_status ?? 'idle');
   const active = useRef<AbortController | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(false);
@@ -63,8 +65,8 @@ export default function ApplicationExceptions({ policy, sessionId, url, busy, on
   }, [phase]);
 
   async function run() {
-    const recovering = phase === 'recover';
-    if (busy || active.current || (!recovering && !consent) || result || phase === 'expired') return;
+    const recovering = phase === 'recover' || phase === 'saved';
+    if (busy || active.current || (!recovering && !consent) || result || phase === 'unavailable') return;
     const controller = new AbortController();
     active.current = controller;
     const timer = window.setTimeout(() => controller.abort(), 65000);
@@ -79,13 +81,16 @@ export default function ApplicationExceptions({ policy, sessionId, url, busy, on
           ...(!recovering && { 'X-Share-Exception-Evidence': 'mistral' }) },
       });
       if (active.current !== controller) return;
-      if ([409, 412, 422].includes(response.status)) { onInvalid(); return; }
-      if (response.status === 410) { setPhase('expired'); return; }
+      if ([409, 410, 412, 422, 503, 504].includes(response.status)) {
+        onInvalid(restoreFocus.current);
+        return;
+      }
       const checked = response.ok && readExceptions(await response.json(), policy, recovering);
       if (!checked) throw new Error();
       if (active.current === controller) {
         setResult(checked);
         setPhase('idle');
+        if (policy.exception_status !== 'saved') onSaved();
         if (checked.transfer_cancelled) onCancelledTransfer();
       }
     } catch {
@@ -103,10 +108,11 @@ export default function ApplicationExceptions({ policy, sessionId, url, busy, on
       <Typography component="h4" variant="subtitle2">Exception and review specialist</Typography>
     </Stack>
     {phase === 'running' ? <LinearProgress aria-label="Reviewing exceptions" /> :
-      phase === 'recover' ? <>
-        <Alert severity="warning">Could not confirm the draft. Check for a saved review without another model call.</Alert>
+      phase === 'recover' || phase === 'saved' ? <>
+        {phase === 'saved' ? <Typography variant="body2">A review is saved for this revision. No new model call.</Typography> :
+          <Alert severity="warning">Could not confirm the draft. Check for a saved review without another model call.</Alert>}
         <Button disabled={busy} onClick={run}>Recover exception review</Button>
-      </> : phase === 'expired' ? <Alert severity="warning">
+      </> : phase === 'unavailable' ? <Alert severity="warning">
         No saved exception review. Check the file manually or validate a new PDF.
       </Alert> : result ? <>
         <Typography variant="caption">Revision {result.revision} · {result.replayed ? 'Recovered locally' :

@@ -7,7 +7,7 @@ type Draft = {
   day_zero: string | null; counted_days: string[];
 };
 
-export type ExceptionResult = Omit<PolicyResult, 'issue' | 'checklist' | 'verified_against_sources'> & {
+export type ExceptionResult = Omit<PolicyResult, 'issue' | 'checklist' | 'verified_against_sources' | 'exception_status'> & {
   draft: Draft | null;
 };
 

@@ -2,6 +2,10 @@
 
 Status as of 2026-12-23. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D85 · Recheck policy before saving an exception review
+
+**Adopted · 2026-12-23.** Read current sources before reserving the paid call and again before saving its result. The second local read adds latency but prevents a changed rule from producing a stale date. Keep the attempt reserved on failure. Report whether a review is saved or unavailable during local verification. Recovery still checks the evidence before showing a draft.
+
 ## D84 · Verify exception recommendations before displaying a draft
 
 **Adopted · 2026-12-23.** A separate [LangGraph specialist](../loan-user-agentic-python-service/src/review/exceptions.py) reconciles required and reported document names using two applicable training instructions. A person explicitly requests this call. Local code checks the recommendation, binds the citations to the saved intake revision and calculates a weekday baseline. No complete file means no date. An unsupported answer yields manual review. A changed source prevents both selection and recovery.

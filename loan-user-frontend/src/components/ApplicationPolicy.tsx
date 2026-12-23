@@ -221,6 +221,7 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
   const top = useRef<HTMLDivElement>(null);
   const verificationAction = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+  const hasResult = !!result;
 
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
   useEffect(() => {
@@ -230,8 +231,8 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
       if (document.activeElement !== document.body) return;
       verificationAction.current?.focus({ preventScroll: true });
     }
-    if (result || phase !== 'idle') top.current?.scrollIntoView({ block: 'start' });
-  }, [result, phase]);
+    if (hasResult || phase !== 'idle') top.current?.scrollIntoView({ block: 'start' });
+  }, [hasResult, phase, withheld]);
 
   async function run() {
     const recovering = phase === 'recover';
@@ -310,7 +311,11 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
         <Findings report={result.checklist} verified={result.verified_against_sources} />
         {result.verified_against_sources && <ApplicationExceptions policy={result} sessionId={sessionId}
           url={url} busy={busy} onBusy={onBusy} onCancelledTransfer={onCancelledTransfer}
-          onInvalid={() => onResult(result, true)} />}
+          onSaved={() => onResult({ ...result, exception_status: 'saved' })}
+          onInvalid={restore => {
+            restoreFocus.current = restore;
+            onResult(result, true);
+          }} />}
       </>}
     </> : phase === 'pending' ? <LinearProgress aria-label="Checking policy" />
       : phase === 'recover' ? <>
