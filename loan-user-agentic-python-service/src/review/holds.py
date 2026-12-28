@@ -33,7 +33,11 @@ class HoldRegister(Contract):
     @model_validator(mode="after")
     def consistent(self):
         by_id = {}
+        page = 0
         for row in self.entries:
+            if not page <= row.page <= page + 1:
+                raise ValueError("Missing or out-of-order register page")
+            page = row.page
             details = (row.day, row.status, row.duration, row.reason)
             if by_id.setdefault(row.reference.casefold(), details) != details:
                 raise ValueError("Conflicting entries for the same reference")

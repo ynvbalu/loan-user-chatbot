@@ -144,6 +144,8 @@ The service checks the file reference, register, policy and saved draft under th
 
 An identical retry of the most recent upload at its original version returns the saved result. On a stale revision or version (409), verify again and recover the exception review. An expired review (410) needs a new intake. Changed evidence (412) requires rechecking the sources. An invalid or mismatched register (422) leaves the saved result intact. Correcting the intake clears the register.
 
+The browser reads the saved exception review after a file rejection because the upload can fail before the policy check. Recovery, verification and replay reject saved registers with a different application reference or skipped or reversed page numbers. A fresh verification cannot lower the register version that the browser has already confirmed for that intake.
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

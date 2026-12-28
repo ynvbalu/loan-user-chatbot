@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #77 review.** Recheck the saved calendar after a rejected upload, protect corrected registers against stale verification replies and confirm recovered records still match the cited application and page sequence.
+
 **W3.4.2 · Documented holds and deadline recalculation.** Apply a complete, file-matched training hold register to a verified exception draft. Prove each excluded weekday with its page and references. Check duplicate entries, a half day, a weekend, replacement and recovery without another model call.
 
 **PR #76 review.** Recheck sources after the exception call, keep unavailable findings hidden and recover saved drafts without asking for paid consent again. Exercise a rule change during selection and keyboard recovery after a failed check.

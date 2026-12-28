@@ -2,6 +2,10 @@
 
 Status as of 2026-12-28. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D87 · Recheck a saved date after an upload fails
+
+**Adopted · 2026-12-28.** A register can fail PDF validation before the application checks the current policy. After a file rejection, the browser reads the saved review once and displays the date only after checking the response. The read sends no PDF, requests no model work and preserves pending transfers. The browser also rejects a verification older than the last confirmed register for the same intake. Recovery checks the saved register against the selected application reference and requires consecutive source pages.
+
 ## D86 · Recalculate from a complete register
 
 **Adopted · 2026-12-28.** Keep the [hold register](W3.4.2_DEMO.md) separate from model input. A file reference and page sequence connect it to the review. Each complete replacement gets its own version, so a late upload cannot overwrite a correction. Keep the evidence for each entry and exclude a qualifying weekday once, even when two pages report it. Recount from the original last receipt using its verified policy edition. This also handles holds on days reached by an extension.

@@ -123,6 +123,28 @@ class HoldTests(exceptions.ExceptionFixture):
         self.assertEqual(self.apply(register(FRIDAY)).status_code, 422)
         self.assertFalse(self.read().json()["draft"]["counted_days"])
 
+    def test_recovery_rechecks_register_against_intake_and_physical_page_order(self):
+        self.start()
+        pdf = register(FRIDAY)
+        self.assertEqual(self.apply(pdf).status_code, 200)
+        chat = memory.conversation(self.session)
+        receipt = chat.review_receipt(self.key)
+        current = receipt.hold_register
+        saved = receipt.exception_result
+        pending = chat.pending = memory.Transfer("alex", "linda")
+        for changed in (current.model_copy(update={"file_reference": "BN-912"}),
+                        current.model_copy(update={"entries": (current.entries[0].model_copy(update={"page": 2}),)})):
+            with self.subTest(reference=changed.file_reference):
+                # A consistent pair of cached objects must still agree with the original intake.
+                receipt.hold_register = changed
+                draft = saved.draft.model_copy(update={"hold_register": changed})
+                receipt.exception_result = saved.model_copy(update={"draft": draft})
+                self.assertEqual(self.read().status_code, 412)
+                self.assertEqual(self.apply(pdf).status_code, 412)
+                self.assertEqual(self.verify().status_code, 412)
+                self.assertIs(chat.pending, pending)
+        self.model.invoke.assert_called_once()
+
     def test_tampered_update_and_reset(self):
         self.start()
         self.apply(register(FRIDAY))

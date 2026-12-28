@@ -68,29 +68,38 @@ export default function ApplicationExceptions({ policy, sessionId, url, busy, on
     setRegisterError(false);
     onBusy(true);
     try {
-      const path = file ? '/exceptions/holds?revision=' + policy.revision + '&version=' + policy.hold_version :
-        '/exceptions?revision=' + policy.revision;
-      const response = await fetch(url + path, {
-        method: file ? 'PUT' : recovering ? 'GET' : 'POST', body: file,
+      const readUrl = url + '/exceptions?revision=' + policy.revision;
+      const path = file ? url + '/exceptions/holds?revision=' + policy.revision + '&version=' + policy.hold_version :
+        readUrl;
+      const options = {
         cache: 'no-store', signal: controller.signal, redirect: 'error',
         headers: { 'X-Review-Session': sessionId, 'X-Review-Request': policy.extraction_id,
-          'X-Validation-Request': policy.validation_id,
+          'X-Validation-Request': policy.validation_id },
+      } as const;
+      let response = await fetch(path, {
+        ...options,
+        method: file ? 'PUT' : recovering ? 'GET' : 'POST', body: file,
+        headers: { ...options.headers,
           ...(file ? { 'Content-Type': 'application/pdf', 'X-Training-Only': 'true' } :
             !recovering && { 'X-Share-Exception-Evidence': 'mistral' }) },
       });
       if (active.current !== controller) return;
-      if (file && [400, 413, 415, 422].includes(response.status)) {
-        setRegisterError(true);
-        setPhase('idle');
-        return;
+      const rejected = !!file && [400, 413, 415, 422].includes(response.status);
+      if (rejected) {
+        // Invalid PDFs can fail before the server rechecks policy or the saved draft.
+        // Read back the current review without resending the file or authorizing a model call.
+        response = await fetch(readUrl, options);
+        if (active.current !== controller) return;
       }
       if ([409, 410, 412, 422, 503, 504].includes(response.status)) {
         onInvalid(restoreFocus.current);
         return;
       }
-      const checked = response.ok && readExceptions(await response.json(), policy, recovering, fileReference, !!file);
+      const checked = response.ok && readExceptions(await response.json(), policy, recovering || rejected,
+        fileReference, !!file && !rejected);
       if (!checked) throw new Error();
       if (active.current === controller) {
+        setRegisterError(rejected);
         setResult(checked);
         setPhase('idle');
         onSaved(checked.draft?.register?.version ?? 0);
@@ -119,7 +128,7 @@ export default function ApplicationExceptions({ policy, sessionId, url, busy, on
         No saved exception review. Check the file manually or validate a new PDF.
       </Alert> : result ? <>
         {registerError && <Alert severity="warning">
-          Register rejected. Check the file reference, page numbers and entries. The previous calendar is unchanged.
+          Register rejected. Check the file reference, page numbers and entries. Showing the latest verified calendar.
         </Alert>}
         <Typography variant="caption">Revision {result.revision} · {result.replayed ? 'Recovered locally' :
           result.model_calls ? '1 Mistral call' : 'No model call'}</Typography>

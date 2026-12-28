@@ -986,6 +986,39 @@ if (reviewEnabled) {
       await expect(review).toContainText('First review · 2026-12-16');
     });
 
+    test('documented holds hide the old calendar if a rejected register cannot be rechecked', async ({ page }) => {
+      const { review, policy } = await openExceptions(page);
+      await expect(review).toContainText('First review · 2026-12-15');
+      const reads: string[] = [];
+      await page.route(applicationUrl + '/extract/policy/exceptions?*', async route => {
+        reads.push(route.request().method());
+        await route.fulfill({ status: 412 });
+      });
+      await uploadHolds(review, 'Full day', 'JW-010');
+      await expect(policy.getByRole('button', { name: 'Retry verification' })).toBeVisible();
+      await expect(policy).not.toContainText('First review');
+      expect(reads).toEqual(['GET']);
+    });
+
+    test('documented holds reject a verification older than the corrected register', async ({ page }) => {
+      const { review, policy } = await openExceptions(page);
+      await uploadHolds(review);
+      await expect(review).toContainText('Register v1');
+      await uploadHolds(review, 'Half day', 'JW-021', true);
+      await expect(review).toContainText('Register v2');
+      await page.route(applicationUrl + '/extract/policy/verify?*', async route => {
+        const response = await route.fetch();
+        const json = await response.json();
+        expect(json.hold_version).toBe(2);
+        await route.fulfill({ response, json: { ...json, hold_version: 1 } });
+      }, { times: 1 });
+      await policy.getByRole('button', { name: 'Verify again' }).click();
+      await policy.getByRole('button', { name: 'Retry verification' }).click({ timeout: 6000 });
+      await review.getByRole('button', { name: 'Recover exception review' }).click();
+      await expect(review).toContainText('Register v2');
+      await expect(review).toContainText('First review · 2026-12-15');
+    });
+
     test('documented holds withhold altered calendars and recover the saved review', async ({ page }) => {
       const { review } = await openExceptions(page);
       await page.route(applicationUrl + '/extract/policy/exceptions/holds*', async route => {

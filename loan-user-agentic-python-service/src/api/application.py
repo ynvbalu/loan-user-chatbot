@@ -340,7 +340,7 @@ async def _exceptions(request: Request, session: UUID, limit: Deadline, chat: Co
 
 
 async def _apply_holds(request: Request, chat: Conversation, receipt: ReviewReceipt,
-                       intake: Clarifications, source: ExtractionResult,
+                       reference: str,
                        verify: Callable[[], PolicyResult], version: int) -> ExceptionResult:
     saved = receipt.exception_result
     if not saved or not saved.draft or not saved.draft.day_zero:
@@ -353,8 +353,6 @@ async def _apply_holds(request: Request, chat: Conversation, receipt: ReviewRece
         if version != current and not replay:
             raise HTTPException(409, "Recover the latest register first.", headers=NO_STORE)
         if not replay:
-            index = next((a.evidence_index for a in intake.answers if a.key == "reference"), 0)
-            reference = next(f for f in source.fields if f.key == "reference").evidence[index].value
             try:
                 pages = await _parse_in_slot(_read_pages, content)
                 register = HoldRegister.read(pages, reference, current + 1)
@@ -429,13 +427,20 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                         raise HTTPException(422, "No supported policy finding.", headers=NO_STORE)
                     try:
                         verify = partial(graph.verify_saved, previous, source, intake)
+                        # Rebind recovered registers to the cited choice, even when both saved
+                        # objects agree with each other. Neither object establishes file identity.
+                        register = receipt.hold_register
+                        index = next((a.evidence_index for a in intake.answers if a.key == "reference"), 0)
+                        reference = next(f for f in source.fields if f.key == "reference").evidence[index].value
+                        if register is not None:
+                            if HoldRegister.model_validate(register).file_reference != reference:
+                                raise ValueError("Register belongs to another application")
                         if mode == "holds":
-                            return await _apply_holds(request, chat, receipt, intake, source, verify, version)
+                            return await _apply_holds(request, chat, receipt, reference, verify, version)
                         if mode == "verify":
                             verified = await asyncio.to_thread(verify)
                             if receipt.exception_started:
                                 status = "saved" if receipt.exception_result else "unavailable"
-                                register = receipt.hold_register
                                 return verified.model_copy(update={"exception_status": status,
                                                                    "hold_version": register.version if register else 0})
                             return verified

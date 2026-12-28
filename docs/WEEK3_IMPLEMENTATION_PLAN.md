@@ -182,6 +182,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.4.2 · Documented holds and deadline recalculation
 
+**PR #77 acceptance checks.** Reject a register while the policy changes. Hide the old date unless a read-only check can verify the saved calendar. After correcting a register, reject verification replies that predate the correction. Test saved evidence with another file reference or a gap in the page sequence. Recovery must make no new model calls and must preserve a later transfer proposal.
+
 After the exception specialist produces a complete draft, let a reviewer supply a separate, complete training register PDF. Bind every page to the cited application reference. Check the current revision, register version and applicable policy before replacing the calendar. Keep register text local. Show the baseline, counted dates, excluded dates, reasons and page references. Never accept a user-supplied deadline or silently combine different registers.
 
 - Reproduce C01 and C02. December 9 remains day zero. Exclude December 11 once even with two references. Move December 15 to 16. A replacement with a half day keeps December 15.

@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Documented holds
 
+For PR #77, change the reference or page sequence in both saved copies and check that recovery, replay and verification reject them. In Chrome, reject a foreign register and fail the subsequent read. The date must disappear. After a successful correction, return an older version on verification. Check that the browser withholds the draft, then recovers the corrected date on a fresh check.
+
 From the Python service directory run `python -m unittest discover -s tests -p 'test_application_holds.py' -v`. Check duplicate dates across pages, weekends, half days, unapproved entries, holds on extended dates, invalid input, stale replacements, recovery and reset. Run the Chrome suite below with review enabled and the simulated Mistral provider for the upload and replacement scenarios.
 
 Keep the [live walkthrough](W3.4.2_DEMO.md) separate. It uses fictional files and three paid model requests on the successful path. Applying, recovering and replacing the register must leave the request count unchanged.

@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-28 · W3.4.2 review of PR #77
+
+**Full regression.** All 759 Python tests passed in each of eight configurations and again in the locked environment. All nine Java tests, 279 simulated Chrome scenarios and 22 focused Chrome reruns passed. Lint, both TypeScript projects, the production build, Poetry lock validation and the wheel build passed. The existing Vite bundle-size warning remains. Policy quotes, four financial previews, 73 cached financial chunks and 60 saved experiment rows passed offline checks.
+
+**Findings and fixes.** A rejected register could bring back a date without a fresh policy check. A stale verification could also lower the version after a correction. Both failures reproduced in Chrome. The browser now checks the saved review by GET after a rejection and hides the date if verification fails or the version goes backwards. Two simulated recovery cases also returned HTTP 200 for inconsistent saved evidence. Rechecking the file reference and page order now rejects those records with HTTP 412.
+
+**Additional checks.** All ten hold tests passed. Four simultaneous identical submissions saved one version. Two competing updates produced one success and one conflict. A corrected file reference accepted only its matching register, and reopening the choice cleared the review. The browser accepted ten valid results and withheld 134 altered variants. An independent calendar check matched 1,200 generated registers and their baselines. The four regenerated example PDFs matched the live walkthrough inputs byte for byte.
+
+**Scope.** These checks used fictional records and simulated providers on macOS. The [live evidence](W3.4.2_HOLDS_EVIDENCE.pdf) comes from the earlier walkthrough. This review made no new paid calls. Windows and the separate optional live dashboard smoke test were not run.
+
 ## 2026-12-28 · W3.4.2 documented holds and deadline recalculation
 
 **Demo evidence.** The [three-page report](W3.4.2_HOLDS_EVIDENCE.pdf) follows one fictional business file through the live C01 and C02 checks. Five cropped screenshots show how to verify each date without exposing the rest of the desktop.

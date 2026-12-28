@@ -264,7 +264,8 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
       if (response.status === 410) { setPhase('expired'); return; }
       if ([409, 422].includes(response.status)) { setPhase('stale'); return; }
       const checked = response.ok && readPolicy(await response.json(), data, fields, recovering, verifying);
-      if (!checked) throw new Error();
+      // A verification for this same intake must never roll back a corrected register.
+      if (!checked || (result && checked.hold_version < result.hold_version)) throw new Error();
       if (active.current === controller) {
         onResult(checked);
         setPhase('idle');
