@@ -7,6 +7,7 @@ import type { Answers } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
 import { issues, readPolicy, type Checklist, type Edition, type PolicyResult } from '../services/policy';
 import ApplicationExceptions from './ApplicationExceptions';
+import { requestEvidence } from '../services/referral';
 
 type Props = {
   data: Answers; fields: ExtractedField[]; url: string; sessionId: string;
@@ -317,6 +318,7 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
         {result.verified_against_sources && <ApplicationExceptions policy={result} sessionId={sessionId}
           url={url} busy={busy} onBusy={onBusy} onCancelledTransfer={onCancelledTransfer}
           fileReference={reference ?? ''}
+          request={requestEvidence(fields, data)}
           onSaved={version => onResult({ ...result, exception_status: 'saved', hold_version: version })}
           onFlags={(version, urgent) => onResult({ ...result, flag_version: version, flag_urgent: urgent })}
           onInvalid={restore => {

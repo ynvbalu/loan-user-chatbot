@@ -29,7 +29,7 @@ def iso_day(value: str) -> str:
 
 
 class Edition(Contract):
-    document_id: Literal["DOC-012", "SLA-009", "RISK-008"]
+    document_id: Literal["DOC-012", "SLA-009", "RISK-008", "AUTH-007"]
     version: str = Field(pattern=r"^[0-9]+\.[0-9]+$")
     status: Literal["active", "archived"]
     effective_from: str

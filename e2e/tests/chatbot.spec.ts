@@ -814,10 +814,10 @@ if (reviewEnabled) {
   }
 
   // Tiny ASCII PDF with an optional second requested amount.
-  function disputedFile(extraText = '', conflict = true, receipts?: string[]) {
+  function disputedFile(extraText = '', conflict = true, receipts?: string[], amount = '48,000') {
     const product = receipts?.some(line => line.startsWith('Valuation ')) ? 'Home loan' : 'Business loan';
     return twoPageFile(['Facility: ' + (receipts ? product : 'Equipment loan') + extraText,
-      'Costs USD 75,000 and we seek USD 48,000'],
+      'Costs USD 75,000 and we seek USD ' + amount],
     ['Dossier JW-021', conflict ? 'Financing sought USD 49,000' : 'End of application', ...(receipts ?? [])]);
   }
 
@@ -907,9 +907,9 @@ if (reviewEnabled) {
     const terms = ' 36 months at 6.5% Received 7 December 2026';
     const partial = ['Application form', 'Income summary', 'Business profile'].map(n => n + ' received 7 December 2026');
 
-    async function openExceptions(page: Page, complete = true) {
+    async function openExceptions(page: Page, complete = true, amount = '48,000') {
       const receipts = complete ? [...partial, 'Cash-flow summary received 9 December 2026'] : partial;
-      const panel = await extractApplication(page, disputedFile(terms, false, receipts));
+      const panel = await extractApplication(page, disputedFile(terms, false, receipts, amount));
       const policy = panel.getByRole('region', { name: 'Policy specialist' });
       const review = policy.getByRole('region', { name: 'Exception and review specialist' });
       await policy.getByRole('checkbox').check();
@@ -950,6 +950,65 @@ if (reviewEnabled) {
       await submit.press('Enter');
       return flags;
     }
+
+    test('referral role uses the inclusive ceiling, tier minimum and current report on recovery', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 740 });
+      const { review, policy } = await openExceptions(page, true, '100,000');
+      const role = review.getByRole('region', { name: 'Referral role' });
+      await expect(review).toContainText('Role withheld');
+      await expect(role).toHaveCount(0);
+      const flags = await uploadFlags(review, ['Critical | No'], ['Open count | 0']);
+      await expect(role).toContainText('Suggested reviewer · Loan officer');
+      await uploadFlags(review, ['Critical | No', 'Open count | 1', 'F01 | Open'], ['F01 | Open'], true);
+      await expect(role).toContainText('Suggested reviewer · Senior loan officer');
+      await role.locator('summary').press('Enter');
+      await expect(role.getByText(/Amount · USD 100,000.00 · Application page 1/)).toBeVisible();
+      await expect(role.getByText('Amount requires · Loan officer')).toBeVisible();
+      await expect(role.getByText('§2 · Overrides · Page 3')).toBeVisible();
+      expect(await role.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await policy.getByRole('button', { name: 'Verify again' }).click();
+      await review.getByRole('button', { name: 'Recover exception review' }).click();
+      await expect(role).toHaveCount(0);
+      await flags.getByRole('button', { name: 'Recover flag review' }).click();
+      await expect(role).toContainText('Suggested reviewer · Senior loan officer');
+      await uploadFlags(review, ['Open count | 0'], ['Open count | 0'], true);
+      await expect(flags).toContainText('Role withheld');
+      await expect(role).toHaveCount(0);
+      await expect(review).toContainText('First review · 2026-12-15');
+    });
+
+    test('referral role changes from credit manager to committee on a critical report', async ({ page }) => {
+      const { review } = await openExceptions(page, true, '350,001');
+      const flags = await uploadFlags(review, ['Critical | No', 'Open count | 1'], ['F01 | Open']);
+      await expect(flags).toContainText('Suggested reviewer · Credit manager');
+      await expect(flags).toContainText('The amount requires a more senior reviewer');
+      await uploadFlags(review, ['Critical | Yes'], ['Open count | 0'], true);
+      await expect(flags).toContainText('Suggested reviewer · Credit committee');
+      await expect(flags).toContainText('Immediate human attention');
+    });
+
+    test('referral role withholds altered or missing evidence without losing a critical warning', async ({ page }) => {
+      const { review } = await openExceptions(page, true, '40,000');
+      const flags = await uploadFlags(review, ['Critical | Yes'], ['Open count | 0']);
+      await expect(flags).toContainText('Suggested reviewer · Credit committee');
+      for (const change of ['role', 'amount', 'tier', 'citation', 'missing']) {
+        await page.route(applicationUrl + '/extract/policy/exceptions/flags*', async route => {
+          const response = await route.fetch();
+          const json = await response.json();
+          if (change === 'role') json.referral.role = 'Loan officer';
+          if (change === 'amount') json.referral.amount = '40,000.01';
+          if (change === 'tier') json.referral.tier = 'Standard';
+          if (change === 'citation') json.referral.clauses[0].page++;
+          if (change === 'missing') delete json.referral;
+          await route.fulfill({ response, json });
+        }, { times: 1 });
+        await uploadFlags(review, ['Critical | Yes'], ['Open count | 0'], true);
+        await expect(flags).toContainText('Role withheld');
+        await expect(flags).not.toContainText('Suggested reviewer');
+        await expect(flags).toContainText('Immediate human attention');
+        await expect(review).toContainText('First review · 2026-12-15');
+      }
+    });
 
     test('flag review counts IDs once, preserves dated evidence and recovers alongside a hold', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 740 });

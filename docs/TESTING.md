@@ -2,6 +2,10 @@
 
 On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-checks) using Chrome, the service's Unix virtual environment and `mvn`. The same scenarios use native select type-ahead on Mac and arrow keys on Windows. Both paths check the selected values, submitted strategies, and new-chat reset. The commands below use Windows PowerShell.
 
+## Referral roles
+
+Run the [referral walkthrough](W3.4.4_DEMO.md) with fictional files. The Python suite covers each inclusive ceiling and a cent above, all tiers, corrected page selections, recovery, invalid amounts, non-USD requests and changes to the authority matrix. The browser suite exercises the four roles, missing evidence, replacement and recovery. Altering the response must never turn an unsupported suggestion into a displayed reviewer or hide the critical alert. Confirm that a flag check or recovery makes zero provider calls.
+
 ## Exception flag reconciliation
 
 For PR #78, remove the final page of a saved report while keeping the totals consistent. Check verification, recovery, identical retry and replacement. In Chrome, change the hold register during a flag submission and recover the corrected date. Reject a replacement after a known critical event. The warning should persist through recalculation and clear only after a verified correction in the same intake.

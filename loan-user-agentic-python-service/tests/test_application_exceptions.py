@@ -14,8 +14,8 @@ SHARE = "X-Share-Exception-Evidence"
 
 
 class ExceptionFixture(PolicyFixture):
-    def ready(self, complete=True):
-        self.prepare(names=BUSINESS if complete else BUSINESS[:-1])
+    def ready(self, complete=True, *, amount="USD 48,000"):
+        self.prepare(names=BUSINESS if complete else BUSINESS[:-1], amount=amount)
         if not complete:
             self.choice.update(business_days=None, rule_refs=DOCUMENT_REFS.copy())
         self.assertEqual(self.check().status_code, 200)

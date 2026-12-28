@@ -42,6 +42,8 @@ For a complete draft, choose **Add hold register** and attach a fictional regist
 
 In **Exception flags**, choose **Add flag report** to check a dated fictional report for the same file. The [flag walkthrough](docs/W3.4.3_DEMO.md) explains why two mentions of one flag count once, how a verified closure changes the count and when to request a correction. The check runs locally and leaves the receipt calendar intact. Any critical report needs a human check, even if the count is missing.
 
+Look for **Suggested reviewer** after reconciling a report. A USD 100,000 request at Standard tier goes to a loan officer for review. One open flag raises the minimum to senior loan officer. Open **Referral evidence** to compare the application page, flag report and review limits. The [referral walkthrough](docs/W3.4.4_DEMO.md) covers all four roles and a missing answer. The chatbot suggests a role only. It cannot assign the file or approve a loan.
+
 | Question | Where to look |
 | --- | --- |
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |

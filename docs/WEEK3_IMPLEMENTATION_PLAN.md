@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.4.3 · [Exception flag reconciliation](W3.4.3_DEMO.md)**
+**W3.4.4 · Referral role selection by amount and tier**
 
 See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). Prioritize documented exceptions and an integrated review brief before optional tools or additional frameworks.
 
@@ -179,6 +179,14 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.4.4 · Referral role selection by amount and tier
+
+Use the selected, page-cited application amount and currency, the current flag assessment and AUTH-007 sections 1–3 effective on the assessment date. Compare the full positive USD request with the inclusive ceilings. Apply the more senior of the amount and tier requirements. Show both inputs, the controlling condition and citations in the existing exception panel.
+
+- Check P01–P05, each ceiling and one cent above it. High requires committee review at any supported amount. Elevated starts at senior loan officer.
+- A missing or disputed tier, unsupported currency, unverified amount or unverified authority matrix must withhold the role. Preserve supported timing, flag evidence and critical attention.
+- Recompute locally on replacement and recovery. Validate the response against the current application and training documents. Do not send amounts to another model, name employees, make a credit decision, notify anyone or transfer a file.
 
 ## W3.4.3 · Exception flag reconciliation
 

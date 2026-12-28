@@ -1,4 +1,4 @@
-"""Reconcile fictional review records locally. Never score the borrower or select a role."""
+"""Reconcile fictional review records locally. No borrower scoring or assignment."""
 import re
 from collections import defaultdict
 from typing import Literal
@@ -13,6 +13,7 @@ from .application_fields import PageText
 from .pdf_check import MAX_PAGES
 from .policy_models import Clause, Edition, iso_day
 from .policy_retrieval import retrieve
+from .referral import Referral, ReferralIssue, Tier
 from .supervisor import Contract
 
 # Reviewed RISK-008 v1.0 edition metadata and exact clauses, including page numbers.
@@ -105,7 +106,7 @@ class Assessment(Contract):
     open_ids: tuple[str, ...]
     closed_ids: tuple[str, ...]
     disputed_ids: tuple[str, ...]
-    tier: Literal["Standard", "Elevated", "High"] | None
+    tier: Tier | None
 
 
 def reconcile(report: FlagReport) -> Assessment:
@@ -157,6 +158,7 @@ class FlagResult(Contract):
     hold_version: int
     version: int
     assessments: tuple[Assessment, ...] = Field(min_length=1, max_length=MAX_REPORTS, repr=False)
+    referral: Referral | ReferralIssue
     edition: Edition
     clauses: tuple[Clause, ...]
     model_calls: Literal[0] = 0

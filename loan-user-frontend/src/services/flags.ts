@@ -19,6 +19,7 @@ type Assessment = {
 export type FlagResult = {
   extraction_id: string; validation_id: string; revision: number; hold_version: number;
   version: number; assessments: Assessment[]; edition: Edition; clauses: Clause[];
+  referral: unknown;
   model_calls: number; transfer_cancelled: boolean; replayed: boolean;
 };
 
