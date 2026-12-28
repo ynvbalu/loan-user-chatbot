@@ -15,7 +15,7 @@ export type Draft = {
 };
 
 export type ExceptionResult = Omit<PolicyResult,
-  'issue' | 'checklist' | 'verified_against_sources' | 'exception_status' | 'hold_version'> & {
+  'issue' | 'checklist' | 'verified_against_sources' | 'exception_status' | 'hold_version' | 'flag_version' | 'flag_urgent'> & {
   draft: Draft | null;
 };
 
@@ -83,7 +83,7 @@ export function readExceptions(value: unknown, policy: PolicyResult, recovering:
   if (!end || check?.worker !== 'exceptions' || check.input_valid !== true ||
       check.output_valid !== !!draft) return;
   if (draft === null) {
-    if (!applying && !policy.hold_version && check.count === null &&
+    if (!applying && !policy.hold_version && !policy.flag_version && check.count === null &&
         end.step === 'manual_review' && end.reason === 'unverified') return data;
     return;
   }

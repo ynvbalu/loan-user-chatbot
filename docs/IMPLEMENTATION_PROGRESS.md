@@ -1,5 +1,33 @@
 # Implementation progress
 
+## 2026-12-28 · W3.4.3 review of PR #78
+
+**Full regression.** All 771 Python tests passed in each of eight configurations and the locked environment. Nine Java tests and 286 Chrome scenarios passed across the browser matrix (104, 66, 58 and 58). ESLint, both TypeScript projects, the production build, Poetry lock check and wheel build passed. The existing Vite bundle-size warning remains.
+
+**Calendar and alerts.** A concurrent hold correction left an obsolete date visible when a flag response contained a newer hold version. The chatbot now hides that date and offers verification. The Chrome regression recovered December 16 in place of December 15. Rejecting a replacement previously hid a known critical event. The warning now identifies the last confirmed report and survives recalculation until a verified correction resolves it.
+
+**Report integrity.** The service and browser accepted a report missing its final page when the remaining entries supported the same count. Both now check the original page total. The API also validates saved reports against the current application, date range and draft during verification. Failed checks leave pending transfer confirmation intact.
+
+**Independent checks.** Seven focused Chrome tests and twelve flag API tests passed. A separate check accepted 80 generated assessments and withheld 720 altered responses. Parallel retries, competing writes, the ten-report limit, file-reference changes, a 20-page report with 100 entries and critical status conflicts behaved as expected. All four financial previews, cached indexes, 60 saved experiment rows and the policy quote comparison passed offline.
+
+**Scope.** Tests ran on macOS with simulated providers. The [live demo PDF](W3.4.3_FLAGS_EVIDENCE.pdf) documents the original live session. No new paid requests, Windows runs or separate paid dashboard smoke tests were performed for this review.
+
+## 2026-12-28 · W3.4.3 exception flag reconciliation
+
+**Demo evidence.** The [four-page report](W3.4.3_FLAGS_EVIDENCE.pdf) shows seven views from the live Chrome run. The screenshots are cropped to the fictional review panels. The report covers distinct IDs, disputed and missing evidence, critical attention and recovery.
+
+**Change.** Added [Exception flags](W3.4.3_DEMO.md) to saved exception drafts. A local check groups IDs across pages, verifies earlier closures and compares the list with the declared count. It checks four RISK-008 sections. Missing or conflicting evidence blocks the tier. Any critical report calls for immediate human attention. The calendar remains independent of flag revisions.
+
+**Live walkthrough.** In Chrome, three successful Mistral requests handled extraction, policy selection and exception review for fictional business file BN-1207. Four receipts supported December 15. The two-page report counted F-101 once and excluded F-102, giving Elevated. A dispute, missing critical status and missing count each withheld the tier. An urgent warning appeared before the final report confirmed High at zero open flags. Verification and recovery restored report v5, four previous assessments and December 15. No flag step called Mistral. Narration and recordings stayed outside the checkout.
+
+**Checks and corrections.** A startup test caught an eager LangGraph import. Loading the policy library only within the enabled workflow restored disabled startup. The first walkthrough briefly collapsed the upload form during checks. The browser now keeps it visible and disabled through a delayed response. A rejected first report no longer offers recovery for a nonexistent record. The production build, lint, both TypeScript projects, Poetry lock check and wheel build passed with the existing bundle-size warning from Vite. All 769 Python tests passed in eight configurations and the locked environment. All nine Java tests passed.
+
+**Browser regression.** All 283 Chrome scenarios passed across four simulated configurations. The first 100 review-enabled Mistral scenarios were rerun with a new delayed-response test after the display fix. All 101 passed. The other configurations passed 66, 58 and 58 scenarios.
+
+**Additional checks.** Four concurrent identical uploads saved one version. Two competing replacements produced one success and one conflict. The ten-report cap allowed recovery and an identical retry. The browser accepted 80 generated assessments and rejected 560 altered responses. Seven regenerated application and flag examples and the four earlier hold examples matched byte for byte. The policy quotes, offline financial previews, cached indexes and 60 saved evaluation rows checked out.
+
+**Limits.** Verification ran on macOS. Windows and the separate paid dashboard smoke test were skipped. A human confirms the exercise report. The software does not authenticate signatures. History expires with the active intake session. Role selection, referral and the consolidated brief remain open.
+
 ## 2026-12-28 · W3.4.2 review of PR #77
 
 **Full regression.** All 759 Python tests passed in each of eight configurations and again in the locked environment. All nine Java tests, 279 simulated Chrome scenarios and 22 focused Chrome reruns passed. Lint, both TypeScript projects, the production build, Poetry lock validation and the wheel build passed. The existing Vite bundle-size warning remains. Policy quotes, four financial previews, 73 cached financial chunks and 60 saved experiment rows passed offline checks.

@@ -40,6 +40,8 @@ After **Verify policy**, scroll to **Exception and review specialist**. Confirm 
 
 For a complete draft, choose **Add hold register** and attach a fictional register for that file. **Recalculate date** shows the original date, the revised calendar and the source page for each record. In the [documented holds walkthrough](docs/W3.4.2_DEMO.md), two entries for the same Friday move the review by one working day. A corrected half-day record restores the original date. The register stays local.
 
+In **Exception flags**, choose **Add flag report** to check a dated fictional report for the same file. The [flag walkthrough](docs/W3.4.3_DEMO.md) explains why two mentions of one flag count once, how a verified closure changes the count and when to request a correction. The check runs locally and leaves the receipt calendar intact. Any critical report needs a human check, even if the count is missing.
+
 | Question | Where to look |
 | --- | --- |
 | What are we building, and how does it work? | [Project vision and architecture](docs/PROJECT_VISION.md) · [Technology choices](docs/TECHNOLOGY_STACK.md) |

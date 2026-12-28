@@ -1,5 +1,13 @@
 # Brainstorming and open questions
 
+## PR #78 · What should remain visible while correcting evidence?
+
+A rejected replacement says nothing about the last confirmed critical event. Keep a warning tied to its report version while the reviewer checks the evidence again. A hold change is different. It can move the date, so a mismatched calendar version should hide the old date and lead to fresh verification.
+
+## W3.4.3 · What makes a flag count?
+
+Two notes can describe one open issue. Counting mentions inflates the tier, while trusting a total alone can hide a missing entry. Compare the report total with distinct IDs, keep each page visible and require dated evidence for closures. If records disagree, ask the reviewer for a complete replacement. Combining old and new pages could silently reuse a critical status that no longer applies.
+
 ## PR #77 · Is the previous date still usable after a rejected upload?
 
 The rejected file leaves the saved calendar unchanged, but the policy may have changed or another tab may have supplied a correction. A local read adds one request on that error path and lets the reviewer see the current evidence. If verification fails, hide the date and offer recovery.

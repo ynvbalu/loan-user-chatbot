@@ -69,17 +69,21 @@ def write_register(path: Path, *, corrected: bool) -> None:
         ["H-102 | 2026-12-11 | Approved | Full day | Correction",
          "H-103 | 2026-12-12 | Approved | Full day | Document check"],
     ]
+    write_record(path, pages, "hold register", "BN-1207")
+
+
+def write_record(path: Path, pages: list[list[str]], kind: str, reference: str) -> None:
     pdf = Canvas(str(path), pagesize=letter, invariant=True)
-    pdf.setTitle("Fictional training hold register")
+    pdf.setTitle(f"Fictional training {kind}")
     pdf.setAuthor("Loan User Chatbot training")
     expected = []
     for page, entries in enumerate(pages, 1):
-        heading = f"Training hold register | BN-1207 | {page}/{len(pages)}"
+        heading = f"Training {kind} | {reference} | {page}/{len(pages)}"
         expected.append([heading, *entries])
         pdf.setFillColor(HexColor("#123848"))
         pdf.roundRect(36, 660, 540, 70, 8, fill=1, stroke=0)
         pdf.setFillColor(HexColor("#FFFFFF"))
-        pdf.setFont("Helvetica-Bold", 18)
+        pdf.setFont("Helvetica-Bold", 16 if kind == "flag report" else 18)
         pdf.drawString(54, 689, heading)
         for i, entry in enumerate(entries):
             y = 590 - 65 * i
@@ -91,7 +95,7 @@ def write_register(path: Path, *, corrected: bool) -> None:
         pdf.showPage()
     pdf.save()
     if [page.extract_text().splitlines() for page in PdfReader(path).pages] != expected:
-        raise RuntimeError("Missing or unexpected hold evidence")
+        raise RuntimeError("Missing or unexpected training evidence")
 
 
 if __name__ == "__main__":
@@ -100,6 +104,7 @@ if __name__ == "__main__":
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--home", action="store_true", help="Vary the application date across the December boundary")
     options.add_argument("--holds", action="store_true", help="Include business hold and correction registers")
+    options.add_argument("--flags", action="store_true", help="Include dated business flag reports")
     args = parser.parse_args()
     output = args.directory
     output.mkdir(parents=True, mode=0o700, exist_ok=False)
@@ -109,6 +114,20 @@ if __name__ == "__main__":
         file = output / f"Training-{kind}-{suffix}.pdf"
         write_application(file, suffix == "Complete" or args.home, home_date=dates.get(suffix))
         print(file.name)
+    if args.flags:
+        reports = {
+            "Duplicate": [["Critical | No", "Open count | 1", "F-101 | Open"],
+                          ["F-101 | Open", "F-102 | Closed | 2026-12-10"]],
+            "Conflict": [["Critical | No", "Open count | 1", "F-101 | Open"],
+                         ["F-101 | Closed | 2026-12-10"]],
+            "Missing": [["Open count | 0"]],
+            "Urgent": [["Critical | Yes"]],
+            "Critical": [["Critical | Yes", "Open count | 0"]],
+        }
+        for suffix, pages in reports.items():
+            file = output / f"Training-Flags-{suffix}.pdf"
+            write_record(file, pages, "flag report", "BN-1207 | 2026-12-13")
+            print(file.name)
     if args.holds:
         for suffix in ("Full", "Half"):
             file = output / f"Training-Holds-{suffix}.pdf"
