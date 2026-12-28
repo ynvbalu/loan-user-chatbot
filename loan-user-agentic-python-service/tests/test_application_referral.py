@@ -79,6 +79,35 @@ class ReferralTests(ExceptionFixture):
         self.assertTrue(result["assessments"][0]["urgent"])
         self.assertEqual(result["referral"], "usd_required")
 
+    def with_currency_choice(self, index):
+        self.prepare(amount="CAD 48,000", extra=(fact("amount", "USD 48,000", page=2),))
+        change = dict(revision=1, key="currency", action="select", evidence_index=index)
+        self.assertEqual(self.answer(change).status_code, 200)
+        self.assertEqual(self.check(2).status_code, 200)
+        self.choice = dict(action="check_documents", missing=[], supporting_rule="all_required")
+        self.assertEqual(self.review(2).status_code, 200)
+        return self.put(flags.ZERO, revision=2)["referral"]
+
+    def test_equal_amounts_use_the_confirmed_currency_page(self):
+        result = self.with_currency_choice(1)
+        self.assertEqual((result["amount_page"], result["currency_page"], result["role"]),
+                         (2, 2, "Loan officer"))
+
+    def test_equal_amounts_do_not_replace_a_cad_choice_with_usd(self):
+        self.assertEqual(self.with_currency_choice(0), "usd_required")
+
+    def test_malformed_matrix_preserves_critical_status_on_save_and_recovery(self):
+        draft = self.start()
+        matrix = self.rules.return_value["active"]["AUTH-007@1.0"]
+        matrix["sections"][0]["text"] = None
+        saved = self.put(CRITICAL)
+        matrix["sections"] = None
+        for result in (saved, self.get()):
+            self.assertEqual(result["referral"], "matrix_unverified")
+            self.assertTrue(result["assessments"][-1]["urgent"])
+            self.assertEqual(result["assessments"][-1]["tier"], "High")
+        self.assertEqual(self.read().json()["draft"], draft)
+
     def test_amount_selection_uses_current_application_page_and_resets_on_reopen(self):
         self.prepare(extra=(fact("amount", "USD 750,000.01", page=2),))
         self.assertEqual(self.check().status_code, 422)

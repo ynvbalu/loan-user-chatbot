@@ -44,7 +44,7 @@ function Findings({ result, request }: { result: FlagResult; request: RequestEvi
     </Box>
     <ReferralRole result={result} request={request} />
     <details>
-      <summary>Flag evidence · {report.rows.length} entries</summary>
+      <summary>Flag evidence · {report.rows.length} {report.rows.length === 1 ? 'entry' : 'entries'}</summary>
       {report.rows.map((row, i) => <Typography key={i} variant="body2" sx={{ py: 0.25 }}>
         {row.key} · {row.value}{row.closed && ' ' + row.closed} · Page {row.page}
       </Typography>)}

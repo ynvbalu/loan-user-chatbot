@@ -1,5 +1,17 @@
 # Implementation progress
 
+## 2026-12-28 · W3.4.4 review of PR #79
+
+**Currency selection.** With CAD 48,000 on the first page and USD 48,000 on the second, selecting USD still returned `usd_required`. The service and browser now match the confirmed currency to its amount citation. A separate Chrome regression confirmed both page references for USD 49,000 on page 2. Selecting CAD still withholds the role. A single flag entry now has a singular label.
+
+**Critical events.** A malformed AUTH-007 section caused the entire flag submission to fail. The service now withholds only the referral when it cannot read the matrix. Submission and recovery tests preserved the verified High tier, urgent warning and calendar.
+
+**Independent checks.** The browser and service agreed on 108 currency selections across page orders, amounts and tiers. The client accepted 33 valid boundary cases and withheld 363 incomplete results. The eight generated PDFs matched the original demo inputs byte for byte. The four financial previews, cached policy and financial data, 60 saved v8 rows and policy quotes passed offline.
+
+**Regression.** All 782 Python tests passed in each of eight configurations and the locked environment. Nine Java tests and 290 Chrome scenarios passed (108, 66, 58 and 58). ESLint, both TypeScript projects, production build, Poetry lock and wheel checks passed. Vite blocked the first browser launch during a concurrent build. The browser suites ran sequentially after the build finished. The existing bundle-size warning remains.
+
+**Scope.** Checks used simulated providers on macOS. The [live evidence](W3.4.4_REFERRAL_EVIDENCE.pdf) records the original Mistral session. This review made no new paid calls. Windows and the separate paid dashboard smoke test were not run.
+
 ## 2026-12-28 · W3.4.4 referral role selection by amount and tier
 
 **Demo evidence.** The [four-page report](W3.4.4_REFERRAL_EVIDENCE.pdf) includes seven cropped views of the fictional files, covering all five scenarios and recovery in Chrome.

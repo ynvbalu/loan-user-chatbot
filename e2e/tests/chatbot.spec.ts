@@ -910,6 +910,10 @@ if (reviewEnabled) {
     async function openExceptions(page: Page, complete = true, amount = '48,000') {
       const receipts = complete ? [...partial, 'Cash-flow summary received 9 December 2026'] : partial;
       const panel = await extractApplication(page, disputedFile(terms, false, receipts, amount));
+      return reviewExtracted(panel);
+    }
+
+    async function reviewExtracted(panel: Locator) {
       const policy = panel.getByRole('region', { name: 'Policy specialist' });
       const review = policy.getByRole('region', { name: 'Exception and review specialist' });
       await policy.getByRole('checkbox').check();
@@ -950,6 +954,20 @@ if (reviewEnabled) {
       await submit.press('Enter');
       return flags;
     }
+
+    test('referral follows the confirmed USD page when the same number appears in CAD', async ({ page }) => {
+      const file = twoPageFile(['Facility: Business loan' + terms, 'Costs USD 75,000 and we seek CAD 49,000'],
+        ['Dossier JW-021', 'Financing sought USD 49,000', ...partial, 'Cash-flow summary received 9 December 2026']);
+      const panel = await extractApplication(page, file);
+      await panel.getByRole('radio', { name: /USD · Page 2/ }).check();
+      await panel.getByRole('button', { name: 'Save answer' }).click();
+      const { review } = await reviewExtracted(panel);
+      const flags = await uploadFlags(review, ['Critical | No'], ['Open count | 0']);
+      const role = flags.getByRole('region', { name: 'Referral role' });
+      await expect(role).toContainText('Suggested reviewer · Loan officer');
+      await role.locator('summary').press('Enter');
+      await expect(role.getByText(/USD 49,000.00 · Application page 2 · Currency page 2/)).toBeVisible();
+    });
 
     test('referral role uses the inclusive ceiling, tier minimum and current report on recovery', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 740 });

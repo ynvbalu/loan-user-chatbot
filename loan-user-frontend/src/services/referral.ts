@@ -21,7 +21,18 @@ export function requestEvidence(fields: ExtractedField[], intake: Answers) {
     if (!field || index === null || field.invalid_pages.length || !intake.intake.cited.includes(key)) return;
     return field.evidence[index];
   }
-  return { amount: selected('amount'), currency: selected('currency') };
+  const amount = selected('amount');
+  const currency = selected('currency');
+  if (!amount || !currency || intake.answers.some(a => a.key === 'amount')) return { amount, currency };
+
+  // Currency facts from a qualified amount share its exact quote and page.
+  // Match those receipts without guessing the unit from surrounding text.
+  const amounts = fields.find(f => f.key === 'amount')!.evidence;
+  const units = fields.find(f => f.key === 'currency')!.evidence;
+  const paired = (p: typeof amount, unit: typeof currency) => p.page === unit.page && p.quote === unit.quote;
+  const chosen = amounts.find(p => paired(p, currency)) ??
+    amounts.find(p => units.some(u => u.value === currency.value && paired(p, u)));
+  return { amount: chosen ?? amount, currency };
 }
 export type RequestEvidence = ReturnType<typeof requestEvidence>;
 

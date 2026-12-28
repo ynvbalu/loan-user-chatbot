@@ -74,6 +74,14 @@ def referral_for(snapshot: dict, source: ExtractionResult, intake: Clarification
             return "amount_required"
         selected[key] = field.evidence[index]
     amount, currency = selected["amount"], selected["currency"]
+    # Equal numeric requests share one supported amount even if the units differ.
+    # Prefer the quote the reviewer chose, then another proof in the same unit.
+    # Never substitute a different amount for an explicit selection.
+    if "amount" not in choices:
+        matching = [p for p in fields["amount"].evidence if p.amount_currency == currency.value]
+        if matching:
+            amount = next((p for p in matching if (p.page, p.quote) == (currency.page, currency.quote)),
+                          matching[0])
     if currency.value != "USD" or amount.amount_currency not in (None, "USD"):
         return "usd_required"
     try:
@@ -84,7 +92,8 @@ def referral_for(snapshot: dict, source: ExtractionResult, intake: Clarification
 
     try:
         edition, clauses = retrieve(snapshot, "AUTH-007", assessed, sections=("1", "2", "3"))
-    except (ValueError, IngestionError, KeyError):
+    except (ValueError, IngestionError, KeyError, TypeError, AttributeError):
+        # A malformed matrix must not discard an independently verified critical flag.
         return "matrix_unverified"
     if digest([edition.model_dump(), *[c.model_dump() for c in clauses]]) != REVIEWED_MATRIX:
         return "matrix_unverified"

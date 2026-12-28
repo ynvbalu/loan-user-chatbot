@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Referral roles
 
+For the PR #79 regression, put CAD 49,000 on page 1 and USD 49,000 on page 2. Select USD and verify both page references point to page 2. Select CAD in a separate run and expect no suggestion. With a critical event, test an unreadable AUTH-007 section on submission and a missing section list on recovery. The warning and calendar must remain visible.
+
 Run the [referral walkthrough](W3.4.4_DEMO.md) with fictional files. The Python suite covers each inclusive ceiling and a cent above, all tiers, corrected page selections, recovery, invalid amounts, non-USD requests and changes to the authority matrix. The browser suite exercises the four roles, missing evidence, replacement and recovery. Altering the response must never turn an unsupported suggestion into a displayed reviewer or hide the critical alert. Confirm that a flag check or recovery makes zero provider calls.
 
 ## Exception flag reconciliation

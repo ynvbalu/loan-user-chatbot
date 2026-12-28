@@ -182,6 +182,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.4.4 · Referral role selection by amount and tier
 
+**PR #79 checks.** Exercise the same figure in CAD and USD on separate pages. Follow the confirmed currency and keep an explicit amount choice intact. With malformed AUTH-007 evidence, test submission and recovery of the critical flag independently of the role.
+
 Use the selected, page-cited application amount and currency, the current flag assessment and AUTH-007 sections 1–3 effective on the assessment date. Compare the full positive USD request with the inclusive ceilings. Apply the more senior of the amount and tier requirements. Show both inputs, the controlling condition and citations in the existing exception panel.
 
 - Check P01–P05, each ceiling and one cent above it. High requires committee review at any supported amount. Elevated starts at senior loan officer.

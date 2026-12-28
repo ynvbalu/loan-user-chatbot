@@ -158,6 +158,8 @@ Each report stores `page_count` from the parsed PDF. Both the service and browse
 
 ## Referral role
 
+If the same figure appears with two currencies, the reviewer confirms which currency applies. The service prefers the amount from that citation and keeps an explicit amount selection intact. A confirmed CAD amount stays outside the USD matrix even if the application also quotes USD.
+
 The flag PUT and GET responses include `referral`. The service uses the currently selected amount and currency evidence, the latest reconciled tier and AUTH-007 sections 1–3 on the report date. The result shows the two application pages, full USD amount, tier, minimum role from each input, suggested `role`, controlling `basis` (`amount`, `tier` or `both`), edition and quoted clauses. [Try all four roles](../docs/W3.4.4_DEMO.md).
 
 When a recommendation cannot be supported, the value is `tier_required`, `amount_required`, `usd_required` or `matrix_unverified`. Keep any critical warning visible. Replacements, identical retries and same-session recovery recompute the recommendation locally. There is no additional endpoint, model call or assignment.

@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## PR #79 · Which page supports the confirmed currency?
+
+Equal figures in CAD and USD can give one numeric amount and two currency choices. Always citing the first page would make page order determine whether a referral appears. Prefer the amount on the confirmed currency's page with the same quote. Keep an explicit amount selection when the figures differ.
+
 ## W3.4.4 · What if the amount and the tier point to different reviewers?
 
 An amount alone misses a small, critical request. A tier alone misses a large request with one open flag. Compute both requirements, show which one raises the review level and let the reviewer inspect both sources. The consolidated brief still needs to distinguish missing evidence from a supported recommendation.

@@ -94,7 +94,7 @@ def install(provider):
                 assert provider == "mistral" and "tools" not in body
                 product = next(p for p in ("Home loan", "Business loan", "Equipment loan")
                                if "Facility: " + p in pages[0]["text"])
-                requested = re.search(r"we seek (USD [0-9,.]+)", pages[0]["text"]).group(1)
+                requested = re.search(r"we seek ((?:USD|CAD) [0-9,.]+)", pages[0]["text"]).group(1)
                 examples = [
                     ("product", 1, product, "Facility: " + product),
                     ("asset_cost", 1, "USD 75,000", "Costs USD 75,000"),
