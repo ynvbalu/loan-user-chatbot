@@ -2,6 +2,12 @@
 
 On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-checks) using Chrome, the service's Unix virtual environment and `mvn`. The same scenarios use native select type-ahead on Mac and arrow keys on Windows. Both paths check the selected values, submitted strategies, and new-chat reset. The commands below use Windows PowerShell.
 
+## Exception flag reconciliation
+
+From the Python service directory run `python -m unittest discover -s tests -p 'test_application_flags.py' -v`. Check the count boundaries, explicit zero, repeated IDs, disputed or unproven closures, unknown fields, critical override, dated policy drift, version conflicts, replay, session reset and independent hold corrections.
+
+Run the Chrome tests matching `flag review` with review enabled and simulated Mistral. Verify row pages and quoted rules on a narrow screen, partial intake with critical attention, rejection of a different file, tampered results and recovery. Delay an upload response and verify that the disabled form remains visible while the check is running. The [live walkthrough](W3.4.3_DEMO.md) uses separate credentials and fictional files. Check the provider request count before and after flag updates.
+
 ## Documented holds
 
 For PR #77, change the reference or page sequence in both saved copies and check that recovery, replay and verification reject them. In Chrome, reject a foreign register and fail the subsequent read. The date must disappear. After a successful correction, return an older version on verification. Check that the browser withholds the draft, then recovers the corrected date on a fresh check.

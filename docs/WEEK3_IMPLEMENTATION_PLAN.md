@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.4.2 · Documented holds and deadline recalculation**
+**W3.4.3 · [Exception flag reconciliation](W3.4.3_DEMO.md)**
 
 See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). Prioritize documented exceptions and an integrated review brief before optional tools or additional frameworks.
 
@@ -179,6 +179,14 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.4.3 · Exception flag reconciliation
+
+Extend the Exception and Review Specialist in the existing Application PDF panel. Use a separate, dated training report and a reviewer confirmation. Recheck the selected file and the applicable RISK-008 version. Keep reconciliation local, bind results to the session and intake revision, and preserve the existing receipt and hold calendar.
+
+- Group repeated IDs, retain page references and accept closure only with proof before assessment. Withhold the tier for conflicting status, unverified closure, missing critical status or an unsupported count. Request the current signed report for X03.
+- Check the tier conditions in P01–P05. With complete evidence, show Standard for zero, Elevated for one and High for two or more distinct open flags. A known critical event demands immediate attention even with incomplete evidence. A confirmed critical exception overrides a complete count.
+- Verify replacements, replay, stale revisions, recovery, source changes and reset. Keep prior assessments in this session. No amount-based routing, assignment, notification or lending decision. Role selection and the consolidated brief remain separate.
 
 ## W3.4.2 · Documented holds and deadline recalculation
 

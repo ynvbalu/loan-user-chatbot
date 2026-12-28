@@ -16,6 +16,7 @@ from src.rag.strategy import SearchStrategy
 from src.review.application_fields import ExtractionResult
 from src.review.clarification import ClarificationState
 from src.review.exception_models import ExceptionResult
+from src.review.flags import FlagReport
 from src.review.holds import HoldRegister
 from src.review.policy_models import PolicyResult
 from src.review.models import ApplicationResult, ReviewResult
@@ -142,6 +143,8 @@ class ReviewReceipt:
     exception_result: ExceptionResult | None = field(default=None, repr=False)
     hold_register: HoldRegister | None = field(default=None, repr=False)
     hold_digest: str | None = field(default=None, repr=False)
+    flag_reports: tuple[FlagReport, ...] = field(default=(), repr=False)
+    flag_digest: str | None = field(default=None, repr=False)
 
 
 @dataclass

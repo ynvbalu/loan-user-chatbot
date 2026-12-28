@@ -4,11 +4,13 @@ import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import { readExceptions, type ExceptionResult } from '../services/exceptions';
 import type { PolicyResult } from '../services/policy';
 import { HoldUpload, ReviewCalendar } from './ReviewCalendar';
+import FlagReview from './FlagReview';
 
 type Props = {
   policy: PolicyResult; sessionId: string; url: string; busy: boolean;
   onBusy: (busy: boolean) => void; onCancelledTransfer: () => void;
   fileReference: string; onSaved: (version: number) => void; onInvalid: (restoreFocus: boolean) => void;
+  onFlags: (version: number) => void;
 };
 
 function ReviewDraft({ draft }: { draft: NonNullable<ExceptionResult['draft']> }) {
@@ -37,7 +39,7 @@ function ReviewDraft({ draft }: { draft: NonNullable<ExceptionResult['draft']> }
 }
 
 export default function ApplicationExceptions({ policy, sessionId, url, busy, onBusy,
-  onCancelledTransfer, onSaved, onInvalid, fileReference }: Props) {
+  onCancelledTransfer, onSaved, onFlags, onInvalid, fileReference }: Props) {
   const [consent, setConsent] = useState(false);
   const [registerError, setRegisterError] = useState(false);
   const [result, setResult] = useState<ExceptionResult>();
@@ -137,6 +139,9 @@ export default function ApplicationExceptions({ policy, sessionId, url, busy, on
           <Alert severity="warning">Manual review needed. Check the receipts and policy sources before proceeding.</Alert>}
         {result.draft?.day_zero && fileReference && <HoldUpload fileReference={fileReference}
           replacing={!!result.draft.register} busy={busy} onApply={run} />}
+        {result.draft && fileReference && <FlagReview policy={policy} sessionId={sessionId} url={url}
+          fileReference={fileReference} busy={busy} onBusy={onBusy} onCancelledTransfer={onCancelledTransfer}
+          onSaved={onFlags} onInvalid={onInvalid} />}
       </> : <>
         <Typography variant="body2">Check for missing receipts and prepare the next step for a reviewer.</Typography>
         <FormControlLabel control={<Checkbox size="small" checked={consent} disabled={busy}

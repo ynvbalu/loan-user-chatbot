@@ -2,6 +2,10 @@
 
 Status as of 2026-12-28. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D88 · Separate critical attention from a verified flag tier
+
+**Adopted · 2026-12-28.** Reconcile a [dated training report](W3.4.3_DEMO.md) locally against the reviewed RISK-008 clauses. Group matching IDs, preserve source pages and exclude only documented earlier closures. A critical entry requires immediate human attention. A tier also requires a consistent count, critical status and evidence for each item. Keep the supported calendar and superseded assessments available in the same session. A reviewer confirms the replacement record. This step cannot assign a role or notify anyone.
+
 ## D87 · Recheck a saved date after an upload fails
 
 **Adopted · 2026-12-28.** A register can fail PDF validation before the application checks the current policy. After a file rejection, the browser reads the saved review once and displays the date only after checking the response. The read sends no PDF, requests no model work and preserves pending transfers. The browser also rejects a verification older than the last confirmed register for the same intake. Recovery checks the saved register against the selected application reference and requires consecutive source pages.

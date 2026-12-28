@@ -24,6 +24,7 @@ from src.review import pdf_check
 from src.review.application_fields import ExtractionResult, PageText
 from src.review.clarification import Change, Clarifications, ClarificationState, CurrencyMismatch, StaleRevision
 from src.review.exception_models import ExceptionDraft, ExceptionResult
+from src.review.flags import MAX_REPORTS, FlagReport, FlagResult, UnverifiedFlagPolicy, assess_history
 from src.review.holds import HoldRegister
 from src.review.models import ApplicationResult, PdfCheck
 from src.review.policy_models import PolicyRequest, PolicyResult
@@ -286,6 +287,8 @@ async def _clarifications(session: UUID, extraction: UUID, validation: UUID,
             receipt.exception_result = None
             receipt.hold_register = None
             receipt.hold_digest = None
+            receipt.flag_reports = ()
+            receipt.flag_digest = None
             return result
     except StaleRevision:
         raise HTTPException(409, "Reload the latest answers.", headers=NO_STORE) from None
@@ -375,11 +378,67 @@ async def _apply_holds(request: Request, chat: Conversation, receipt: ReviewRece
     return result
 
 
+async def _flags(request: Request, chat: Conversation, receipt: ReviewReceipt, reference: str,
+                 verify: Callable[..., PolicyResult], version: int, *, recover: bool) -> FlagResult:
+    saved = receipt.exception_result
+    if not saved or not saved.draft:
+        raise HTTPException(422, "Review the receipt evidence first.", headers=NO_STORE)
+    reports = receipt.flag_reports
+    current = len(reports)
+    replay = recover
+    if recover:
+        if not reports:
+            raise HTTPException(404, "No saved flag report.", headers=NO_STORE)
+    else:
+        async with request.app.state.upload_slots:
+            content = await _read_pdf(request)
+            digest = sha256(content).hexdigest()
+            replay = version == current - 1 and digest == receipt.flag_digest
+            if not replay and version != current:
+                raise HTTPException(409, "Recover the latest flag report.", headers=NO_STORE)
+            if not replay:
+                if current >= MAX_REPORTS:
+                    raise HTTPException(422, "This training review has reached the report limit.", headers=NO_STORE)
+                try:
+                    pages = await _parse_in_slot(_read_pages, content)
+                    report = FlagReport.read(pages, reference)
+                except (ValueError, ContextLimitExceeded, subprocess.SubprocessError):
+                    raise HTTPException(422, "Check the training flag report and file reference.", headers=NO_STORE) from None
+
+    # Read the policy library once after parsing, then recheck both specialists against it.
+    from src.review.policy import Library
+
+    library = Library()
+    verified = await asyncio.to_thread(verify, library=library)
+    ExceptionResult.model_validate(saved).check_against(verified, receipt.hold_register)
+    checklist = verified.checklist
+    if not replay:
+        earliest = reports[-1].assessed if reports else checklist.application_date
+        if not earliest <= report.assessed <= checklist.as_of:
+            raise HTTPException(422, "Check the report assessment date.", headers=NO_STORE)
+        reports = (*reports, report)
+    try:
+        assessments, edition, clauses = assess_history(library.snapshot, reports, reference, checklist.application_date)
+    except UnverifiedFlagPolicy:
+        raise HTTPException(424, "Cannot confirm the flag policy.", headers=NO_STORE) from None
+    result = FlagResult(
+        extraction_id=verified.extraction_id, validation_id=verified.validation_id, revision=verified.revision,
+        hold_version=receipt.hold_register.version if receipt.hold_register else 0,
+        version=len(reports), assessments=assessments, edition=edition, clauses=clauses,
+        replayed=replay, transfer_cancelled=not replay and chat.pending is not None,
+    )
+    if not replay:
+        chat.take_turn()
+        receipt.flag_reports, receipt.flag_digest = reports, digest
+    return result
+
+
 async def _policy(request: Request, response: Response, session: UUID, extraction: UUID,
                   validation: UUID, revision: int, *,
-                  mode: Literal["select", "recover", "verify", "exceptions", "recover_exceptions", "holds"],
+                  mode: Literal["select", "recover", "verify", "exceptions", "recover_exceptions", "holds",
+                                "flags", "recover_flags"],
                   version: int = 0,
-                  ) -> PolicyResult | ExceptionResult:
+                  ) -> PolicyResult | ExceptionResult | FlagResult:
     _require_extraction(request, response)
     # FastAPI selects one scalar from repeated headers or query parameters.
     # Reject ambiguous bindings before reading a receipt or reserving a paid call.
@@ -389,14 +448,14 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
             or request.query_params.getlist("revision") != expected_query or revision < 1):
         raise HTTPException(422, "Specify each review identifier and revision once.", headers=NO_STORE)
     graph = request.app.state.policy_graph
-    if mode == "holds":
+    if mode in ("holds", "flags"):
         if (set(request.query_params) != {"revision", "version"} or version < 0
                 or request.query_params.getlist("version") != [str(version)]
                 or len(request.headers.getlist("x-training-only")) != 1
                 or len(request.headers.getlist("content-type")) != 1):
             raise HTTPException(422, "Confirm one training register and version.", headers=NO_STORE)
         _require_training_pdf(request, request.headers["x-training-only"])
-    if mode in ("exceptions", "recover_exceptions"):
+    if mode in ("exceptions", "recover_exceptions", "recover_flags"):
         if mode == "exceptions" and request.headers.getlist("x-share-exception-evidence") != ["mistral"]:
             raise HTTPException(422, "Confirm sharing the receipt names and rules with Mistral.", headers=NO_STORE)
         if set(request.query_params) != {"revision"} or request.headers.getlist("content-length") not in ([], ["0"]) or (
@@ -422,7 +481,7 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                 previous = receipt.policy_result
                 if not previous or receipt.policy_revision != revision:
                     raise HTTPException(410, "No completed policy check.", headers=NO_STORE)
-                if mode in ("verify", "exceptions", "recover_exceptions", "holds"):
+                if mode in ("verify", "exceptions", "recover_exceptions", "holds", "flags", "recover_flags"):
                     if not previous.checklist:
                         raise HTTPException(422, "No supported policy finding.", headers=NO_STORE)
                     try:
@@ -437,11 +496,15 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                                 raise ValueError("Register belongs to another application")
                         if mode == "holds":
                             return await _apply_holds(request, chat, receipt, reference, verify, version)
+                        if mode in ("flags", "recover_flags"):
+                            return await _flags(request, chat, receipt, reference, verify, version,
+                                                recover=mode == "recover_flags")
                         if mode == "verify":
                             verified = await asyncio.to_thread(verify)
                             if receipt.exception_started:
                                 status = "saved" if receipt.exception_result else "unavailable"
                                 return verified.model_copy(update={"exception_status": status,
+                                                                   "flag_version": len(receipt.flag_reports),
                                                                    "hold_version": register.version if register else 0})
                             return verified
                         return await _exceptions(request, session, limit, chat, receipt, verify,
@@ -522,3 +585,21 @@ async def replace_holds(
 ) -> ExceptionResult:
     return await _policy(request, response, x_review_session, x_review_request,
                          x_validation_request, revision, mode="holds", version=version)
+
+
+@router.put("/application/extract/policy/exceptions/flags")
+async def reconcile_flags(
+    request: Request, response: Response, revision: int, version: int, x_review_session: UUID = Header(),
+    x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> FlagResult:
+    return await _policy(request, response, x_review_session, x_review_request,
+                         x_validation_request, revision, mode="flags", version=version)
+
+
+@router.get("/application/extract/policy/exceptions/flags")
+async def recover_flags(
+    request: Request, response: Response, revision: int, x_review_session: UUID = Header(),
+    x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> FlagResult:
+    return await _policy(request, response, x_review_session, x_review_request,
+                         x_validation_request, revision, mode="recover_flags")

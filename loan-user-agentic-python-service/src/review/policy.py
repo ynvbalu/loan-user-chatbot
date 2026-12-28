@@ -230,7 +230,8 @@ class PolicyGraph:
         self.graph = graph.compile(name="application_policy")
 
     @staticmethod
-    def verify_saved(previous: PolicyResult, source: ExtractionResult, intake: Clarifications) -> PolicyResult:
+    def verify_saved(previous: PolicyResult, source: ExtractionResult, intake: Clarifications,
+                     *, library: Library | None = None) -> PolicyResult:
         """Read fresh policy bytes. Never dispatch a specialist or replace the saved selection."""
         saved = PolicyResult.model_validate(previous)
         if (saved.replayed or not saved.checklist or saved.revision != intake.revision
@@ -238,7 +239,7 @@ class PolicyGraph:
             raise ValueError("No matching policy result")
         evidence = _selected_evidence(source, intake)
         try:
-            _check_sources(saved.checklist, evidence, Library().snapshot)
+            _check_sources(saved.checklist, evidence, (library or Library()).snapshot)
         except (OverlappingEditions, DuplicateSection) as exc:
             raise ValueError("Cannot confirm the applicable policy") from exc
         return saved.model_copy(update={"verified_against_sources": True, "replayed": True,

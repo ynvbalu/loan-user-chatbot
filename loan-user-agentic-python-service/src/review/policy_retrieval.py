@@ -16,7 +16,8 @@ class UnsupportedProduct(ValueError):
     """No exact row in the selected checklist."""
 
 
-def retrieve(snapshot: dict, document_id: str, day: str) -> tuple[Edition, tuple[Clause, ...]]:
+def retrieve(snapshot: dict, document_id: str, day: str, *,
+             sections: tuple[str, ...] = ("1", "2")) -> tuple[Edition, tuple[Clause, ...]]:
     as_of = iso_day(snapshot["as_of"])
     if iso_day(day) > as_of:
         raise NoCoverage
@@ -41,7 +42,7 @@ def retrieve(snapshot: dict, document_id: str, day: str) -> tuple[Edition, tuple
         raise ValueError("Invalid training source")
 
     clauses = []
-    for section in ("1", "2"):
+    for section in sections:
         parts = [s for s in doc["sections"] if s["section"] == section]
         if len(parts) > 1:
             raise ConflictingRules("Duplicate policy section")

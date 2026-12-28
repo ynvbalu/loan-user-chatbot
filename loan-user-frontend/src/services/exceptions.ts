@@ -15,7 +15,7 @@ export type Draft = {
 };
 
 export type ExceptionResult = Omit<PolicyResult,
-  'issue' | 'checklist' | 'verified_against_sources' | 'exception_status' | 'hold_version'> & {
+  'issue' | 'checklist' | 'verified_against_sources' | 'exception_status' | 'hold_version' | 'flag_version'> & {
   draft: Draft | null;
 };
 

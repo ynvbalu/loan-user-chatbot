@@ -7,7 +7,7 @@ const policyLibrary = {
   as_of: training.as_of,
   editions: training.documents
     .filter(d => d.classification === 'public-training' && d.basis === 'fictional' &&
-      ['DOC-012', 'SLA-009'].includes(d.document_id))
+      ['DOC-012', 'SLA-009', 'RISK-008'].includes(d.document_id))
     .map(d => ({
       document_id: d.document_id, version: d.version, status: d.status,
       effective_from: d.effective_from, effective_until: d.effective_until ?? null,

@@ -1,4 +1,4 @@
-"""Export only the reviewed, public checklist and timing clauses for the browser."""
+"""Export the reviewed public checklist, timing and exception clauses for the browser."""
 import json
 
 from src.rag.ingestion import ingest
@@ -9,8 +9,9 @@ def reviewed_quotes(library: dict) -> dict[str, dict[str, str]]:
     references = {}
     for status in ("active", "archived"):
         for key, doc in library[status].items():
-            if doc["document_id"] in ("DOC-012", "SLA-009"):
-                _, clauses = retrieve(library, doc["document_id"], doc["effective_from"])
+            if doc["document_id"] in ("DOC-012", "SLA-009", "RISK-008"):
+                sections = ("1", "2", "5", "6") if doc["document_id"] == "RISK-008" else ("1", "2")
+                _, clauses = retrieve(library, doc["document_id"], doc["effective_from"], sections=sections)
                 references[key] = {c.section: c.quote for c in clauses}
     return references
 
