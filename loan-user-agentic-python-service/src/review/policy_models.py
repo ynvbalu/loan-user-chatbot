@@ -261,6 +261,7 @@ class PolicyResult(PolicyRequest):
     exception_status: Literal["saved", "unavailable"] | None = None
     hold_version: int = Field(default=0, ge=0)
     flag_version: int = Field(default=0, ge=0)
+    flag_urgent: bool = False
 
     @model_validator(mode="after")
     def consistent(self):
@@ -270,6 +271,7 @@ class PolicyResult(PolicyRequest):
                 or self.replayed and (self.model_calls or self.transfer_cancelled)
                 or self.exception_status is not None and not self.verified_against_sources
                 or (self.hold_version or self.flag_version) and self.exception_status != "saved"
+                or self.flag_urgent and not self.flag_version
                 or self.verified_against_sources and (not self.replayed or not self.checklist)):
             raise ValueError("Unexpected policy receipt")
         end = Decision(step="manual_review", reason="unverified")

@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #78 review.** Check that a flag update cannot leave a stale calendar visible. Keep a known critical warning visible across rejected replacements and calendar changes. Verify the complete page range when recovering a report.
+
 **W3.4.3 · Exception flag reconciliation.** Reconcile a dated training flag report with the current file. Cite each distinct item and the applicable RISK-008 rule. Check duplicates, proven closures, contradictory or absent evidence, critical attention and same-session corrections without changing the supported review date.
 
 **PR #77 review.** Recheck the saved calendar after a rejected upload, protect corrected registers against stale verification replies and confirm recovered records still match the cited application and page sequence.

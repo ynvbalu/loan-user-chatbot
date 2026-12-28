@@ -8,9 +8,15 @@ const unconfirmed = 'Could not confirm this assessment. Check for a saved report
 
 type Props = {
   policy: PolicyResult; sessionId: string; url: string; busy: boolean; fileReference: string;
-  onBusy: (value: boolean) => void; onSaved: (version: number) => void;
+  onBusy: (value: boolean) => void; onSaved: (version: number, urgent: boolean) => void;
   onCancelledTransfer: () => void; onInvalid: (restoreFocus: boolean) => void;
 };
+
+export function SavedCriticalWarning({ version }: { version: number }) {
+  return <Alert severity="error"><strong>Immediate human attention</strong>
+    <div>Report v{version} flagged a critical exception. Contact a reviewer now and confirm the latest record.</div>
+  </Alert>;
+}
 
 function Findings({ result }: { result: FlagResult }) {
   const current = result.assessments[result.version - 1];
@@ -104,12 +110,17 @@ export default function FlagReview({ policy, sessionId, url, busy, onBusy, onSav
       if (pdf && [400, 413, 415, 422].includes(response.status)) {
         return setError('Report rejected. Check the file reference, dates, page order and entries.');
       }
-      const checked = response.ok && readFlags(await response.json(), policy, fileReference, !pdf);
+      const data = response.ok && await response.json();
+      if (active.current !== controller) return;
+      // A concurrent hold edit invalidates the date. Rechecking just the flags
+      // would keep comparing them with the same stale calendar.
+      if (data && data.hold_version !== policy.hold_version) return onInvalid(restore);
+      const checked = readFlags(data, policy, fileReference, !pdf);
       if (!checked) throw new Error();
       if (active.current !== controller) return;
       setError('');
       setResult(checked);
-      onSaved(checked.version);
+      onSaved(checked.version, checked.assessments[checked.version - 1].urgent);
       if (checked.transfer_cancelled) onCancelledTransfer();
     } catch {
       if (active.current === controller) {
@@ -134,6 +145,7 @@ export default function FlagReview({ policy, sessionId, url, busy, onBusy, onSav
       <OutlinedFlagIcon color="primary" fontSize="small" />
       <Typography variant="subtitle2" component="h5">Exception flags · {fileReference}</Typography>
     </Stack>
+    {policy.flag_urgent && (!result || editing) && <SavedCriticalWarning version={policy.flag_version} />}
     {/* Keep the disabled form in place. A short request must not collapse the scroll area. */}
     {running && <LinearProgress aria-label="Checking flags" sx={{ position: 'absolute', inset: '0 0 auto' }} />}
     {editing ? <>

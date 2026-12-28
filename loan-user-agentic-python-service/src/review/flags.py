@@ -54,7 +54,12 @@ class FlagRow(Contract):
 class FlagReport(Contract):
     file_reference: str = Field(pattern=r"^[A-Za-z0-9_-]{2,40}$")
     assessed: str
+    page_count: int = Field(ge=1, le=MAX_PAGES)
     rows: tuple[FlagRow, ...] = Field(min_length=1, max_length=100, repr=False)
+
+    @property
+    def urgent(self) -> bool:
+        return any(row.key == "Critical" and row.value == "Yes" for row in self.rows)
 
     @model_validator(mode="after")
     def valid(self):
@@ -64,6 +69,8 @@ class FlagReport(Contract):
             if not page <= row.page <= page + 1:
                 raise ValueError("Missing or out-of-order flag page")
             page = row.page
+        if page != self.page_count:
+            raise ValueError("Incomplete flag report")
         return self
 
     @classmethod
@@ -88,7 +95,7 @@ class FlagReport(Contract):
                         raise ValueError("Invalid flag identifier")
                     key = key.upper()
                 rows.append(FlagRow(page=page, key=key, value=value, closed=dates[0] if dates else None))
-        return cls(file_reference=reference, assessed=assessed, rows=tuple(rows))
+        return cls(file_reference=reference, assessed=assessed, page_count=len(pages.texts), rows=tuple(rows))
 
 
 class Assessment(Contract):
@@ -105,7 +112,7 @@ def reconcile(report: FlagReport) -> Assessment:
     critical = {row.value for row in report.rows if row.key == "Critical"}
     counts = {row.value for row in report.rows if row.key == "Open count"}
     problems = []
-    urgent = "Yes" in critical
+    urgent = report.urgent
     if not critical or "Unknown" in critical:
         problems.append("critical_missing")
     if {"Yes", "No"} <= critical:
@@ -157,17 +164,23 @@ class FlagResult(Contract):
     transfer_cancelled: bool
 
 
-def assess_history(snapshot: dict, reports: tuple[FlagReport, ...], reference: str, start: str):
+def validated_reports(reports: tuple[FlagReport, ...], reference: str, start: str, cutoff: str):
+    """Recheck the source records independently of the policy used to assign a tier."""
     if not reports or len(reports) > MAX_REPORTS:
         raise ValueError("Invalid assessment history")
-    assessments = []
-    for entry in reports:
-        report = FlagReport.model_validate(entry)
-        if report.file_reference != reference or report.assessed < start:
+    checked = tuple(FlagReport.model_validate(entry) for entry in reports)
+    for report in checked:
+        if report.file_reference != reference or not start <= report.assessed <= cutoff:
             raise ValueError("Mismatched flag evidence")
         start = report.assessed
+    return checked
+
+
+def assess_history(snapshot: dict, reports: tuple[FlagReport, ...], reference: str, start: str):
+    assessments = []
+    for report in validated_reports(reports, reference, start, snapshot["as_of"]):
         try:
-            edition, clauses = retrieve(snapshot, "RISK-008", start, sections=("1", "2", "5", "6"))
+            edition, clauses = retrieve(snapshot, "RISK-008", report.assessed, sections=("1", "2", "5", "6"))
         except (ValueError, IngestionError, KeyError) as exc:
             raise UnverifiedFlagPolicy from exc
         if digest([edition.model_dump(), *[c.model_dump() for c in clauses]]) != REVIEWED_RULES:

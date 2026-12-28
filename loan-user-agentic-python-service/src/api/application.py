@@ -24,7 +24,8 @@ from src.review import pdf_check
 from src.review.application_fields import ExtractionResult, PageText
 from src.review.clarification import Change, Clarifications, ClarificationState, CurrencyMismatch, StaleRevision
 from src.review.exception_models import ExceptionDraft, ExceptionResult
-from src.review.flags import MAX_REPORTS, FlagReport, FlagResult, UnverifiedFlagPolicy, assess_history
+from src.review.flags import (MAX_REPORTS, FlagReport, FlagResult, UnverifiedFlagPolicy, assess_history,
+                              validated_reports)
 from src.review.holds import HoldRegister
 from src.review.models import ApplicationResult, PdfCheck
 from src.review.policy_models import PolicyRequest, PolicyResult
@@ -503,8 +504,16 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                             verified = await asyncio.to_thread(verify)
                             if receipt.exception_started:
                                 status = "saved" if receipt.exception_result else "unavailable"
+                                reports = receipt.flag_reports
+                                if reports:
+                                    if not receipt.exception_result or not receipt.exception_result.draft:
+                                        raise ValueError("Missing exception draft")
+                                    ExceptionResult.model_validate(receipt.exception_result).check_against(verified, register)
+                                    reports = validated_reports(reports, reference, verified.checklist.application_date,
+                                                                verified.checklist.as_of)
                                 return verified.model_copy(update={"exception_status": status,
-                                                                   "flag_version": len(receipt.flag_reports),
+                                                                   "flag_version": len(reports),
+                                                                   "flag_urgent": bool(reports and reports[-1].urgent),
                                                                    "hold_version": register.version if register else 0})
                             return verified
                         return await _exceptions(request, session, limit, chat, receipt, verify,

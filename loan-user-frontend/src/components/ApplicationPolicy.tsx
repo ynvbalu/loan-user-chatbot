@@ -266,7 +266,8 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
       const checked = response.ok && readPolicy(await response.json(), data, fields, recovering, verifying);
       // A verification for this same intake must never roll back a corrected register.
       if (!checked || (result && (checked.hold_version < result.hold_version ||
-          checked.flag_version < result.flag_version))) throw new Error();
+          checked.flag_version < result.flag_version ||
+          (checked.flag_version === result.flag_version && checked.flag_urgent !== result.flag_urgent)))) throw new Error();
       if (active.current === controller) {
         onResult(checked);
         setPhase('idle');
@@ -317,7 +318,7 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
           url={url} busy={busy} onBusy={onBusy} onCancelledTransfer={onCancelledTransfer}
           fileReference={reference ?? ''}
           onSaved={version => onResult({ ...result, exception_status: 'saved', hold_version: version })}
-          onFlags={version => onResult({ ...result, flag_version: version })}
+          onFlags={(version, urgent) => onResult({ ...result, flag_version: version, flag_urgent: urgent })}
           onInvalid={restore => {
             restoreFocus.current = restore;
             onResult(result, true);

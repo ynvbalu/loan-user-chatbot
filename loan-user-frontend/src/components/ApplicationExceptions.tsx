@@ -4,13 +4,13 @@ import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import { readExceptions, type ExceptionResult } from '../services/exceptions';
 import type { PolicyResult } from '../services/policy';
 import { HoldUpload, ReviewCalendar } from './ReviewCalendar';
-import FlagReview from './FlagReview';
+import FlagReview, { SavedCriticalWarning } from './FlagReview';
 
 type Props = {
   policy: PolicyResult; sessionId: string; url: string; busy: boolean;
   onBusy: (busy: boolean) => void; onCancelledTransfer: () => void;
   fileReference: string; onSaved: (version: number) => void; onInvalid: (restoreFocus: boolean) => void;
-  onFlags: (version: number) => void;
+  onFlags: (version: number, urgent: boolean) => void;
 };
 
 function ReviewDraft({ draft }: { draft: NonNullable<ExceptionResult['draft']> }) {
@@ -121,6 +121,7 @@ export default function ApplicationExceptions({ policy, sessionId, url, busy, on
       <AssignmentOutlinedIcon fontSize="small" color="primary" />
       <Typography component="h4" variant="subtitle2">Exception and review specialist</Typography>
     </Stack>
+    {policy.flag_urgent && phase !== 'idle' && <SavedCriticalWarning version={policy.flag_version} />}
     {phase === 'running' ? <LinearProgress aria-label="Reviewing exceptions" /> :
       phase === 'recover' || phase === 'saved' ? <>
         {phase === 'saved' ? <Typography variant="body2">A review is saved for this revision. No new model call.</Typography> :

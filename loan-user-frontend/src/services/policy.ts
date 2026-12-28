@@ -40,6 +40,7 @@ export type PolicyResult = {
   exception_status: 'saved' | 'unavailable' | null;
   hold_version: number;
   flag_version: number;
+  flag_urgent: boolean;
   extraction_id: string; validation_id: string; revision: number;
   replayed: boolean; transfer_cancelled: boolean; model_calls: number;
   checklist: Checklist | null; issue: keyof typeof issues | null;
@@ -48,7 +49,7 @@ export type PolicyResult = {
 };
 
 export function isDay(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false;
   const date = new Date(value + 'T00:00:00Z');
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
@@ -151,6 +152,7 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
       data.verified_against_sources !== verifying || (verifying && !data.checklist) ||
       !Number.isSafeInteger(data.hold_version) || data.hold_version < 0 ||
       !Number.isSafeInteger(data.flag_version) || data.flag_version < 0 || data.flag_version > 10 ||
+      typeof data.flag_urgent !== 'boolean' || (data.flag_urgent && !data.flag_version) ||
       ((data.hold_version > 0 || data.flag_version > 0) && data.exception_status !== 'saved') ||
       (data.exception_status !== null && (!verifying ||
         (data.exception_status !== 'saved' && data.exception_status !== 'unavailable'))) ||

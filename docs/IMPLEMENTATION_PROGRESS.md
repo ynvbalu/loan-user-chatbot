@@ -1,5 +1,17 @@
 # Implementation progress
 
+## 2026-12-28 · W3.4.3 review of PR #78
+
+**Full regression.** All 771 Python tests passed in each of eight configurations and the locked environment. Nine Java tests and 286 Chrome scenarios passed across the browser matrix (104, 66, 58 and 58). ESLint, both TypeScript projects, the production build, Poetry lock check and wheel build passed. The existing Vite bundle-size warning remains.
+
+**Calendar and alerts.** A concurrent hold correction left an obsolete date visible when a flag response contained a newer hold version. The chatbot now hides that date and offers verification. The Chrome regression recovered December 16 in place of December 15. Rejecting a replacement previously hid a known critical event. The warning now identifies the last confirmed report and survives recalculation until a verified correction resolves it.
+
+**Report integrity.** The service and browser accepted a report missing its final page when the remaining entries supported the same count. Both now check the original page total. The API also validates saved reports against the current application, date range and draft during verification. Failed checks leave pending transfer confirmation intact.
+
+**Independent checks.** Seven focused Chrome tests and twelve flag API tests passed. A separate check accepted 80 generated assessments and withheld 720 altered responses. Parallel retries, competing writes, the ten-report limit, file-reference changes, a 20-page report with 100 entries and critical status conflicts behaved as expected. All four financial previews, cached indexes, 60 saved experiment rows and the policy quote comparison passed offline.
+
+**Scope.** Tests ran on macOS with simulated providers. The [live demo PDF](W3.4.3_FLAGS_EVIDENCE.pdf) documents the original live session. No new paid requests, Windows runs or separate paid dashboard smoke tests were performed for this review.
+
 ## 2026-12-28 · W3.4.3 exception flag reconciliation
 
 **Demo evidence.** The [four-page report](W3.4.3_FLAGS_EVIDENCE.pdf) shows seven views from the live Chrome run. The screenshots are cropped to the fictional review panels. The report covers distinct IDs, disputed and missing evidence, critical attention and recovery.

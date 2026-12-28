@@ -12,7 +12,7 @@ export const issues = {
 };
 type Row = { page: number; key: string; value: string; closed: string | null };
 type Assessment = {
-  report: { file_reference: string; assessed: string; rows: Row[] };
+  report: { file_reference: string; assessed: string; page_count: number; rows: Row[] };
   urgent: boolean; tier: 'High' | 'Standard' | 'Elevated' | null; problems: (keyof typeof issues)[];
   open_ids: string[]; closed_ids: string[]; disputed_ids: string[];
 };
@@ -53,6 +53,7 @@ function consistent(a: Assessment) {
       groups.set(row.key, statuses);
     }
   }
+  if (page !== a.report.page_count) return false;
   const problems = new Set<keyof typeof issues>();
   const urgent = critical.has('Yes');
   if (!critical.size || critical.has('Unknown')) problems.add('critical_missing');
@@ -91,6 +92,9 @@ export function readFlags(value: unknown, policy: PolicyResult, file: string, re
       data.model_calls !== 0 || (data.replayed && data.transfer_cancelled) ||
       (recovering ? !data.replayed || data.version < policy.flag_version : data.version !== policy.flag_version + 1) ||
       !Array.isArray(data.clauses) || data.clauses.length !== 4) return;
+  // Replacements append to this intake's history. A previously confirmed alert
+  // must still agree with that report even when a newer report resolves it.
+  if (policy.flag_version && data.assessments[policy.flag_version - 1]?.urgent !== policy.flag_urgent) return;
   let earliest = policy.checklist.application_date;
   const sections = ['1', '2', '5', '6'] as const;
   for (const assessment of data.assessments) {

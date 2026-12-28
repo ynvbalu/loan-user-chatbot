@@ -182,6 +182,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.4.3 · Exception flag reconciliation
 
+**PR #78 acceptance checks.** Simulate a concurrent hold change and require fresh verification before showing the date or tier. Keep a prior critical warning visible while a replacement is unconfirmed. A missing final page must block recovery even when the remaining rows still balance.
+
 Extend the Exception and Review Specialist in the existing Application PDF panel. Use a separate, dated training report and a reviewer confirmation. Recheck the selected file and the applicable RISK-008 version. Keep reconciliation local, bind results to the session and intake revision, and preserve the existing receipt and hold calendar.
 
 - Group repeated IDs, retain page references and accept closure only with proof before assessment. Withhold the tier for conflicting status, unverified closure, missing critical status or an unsupported count. Request the current signed report for X03.

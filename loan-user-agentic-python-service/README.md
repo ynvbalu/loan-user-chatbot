@@ -154,6 +154,8 @@ The response contains the current hold version, the ordered `assessments`, their
 
 Recover using `GET` on the same path with only `revision` in the query and the same three review headers. An identical retry at the immediately preceding version replays the saved result. Missing reports (404), stale writes (409), expired sessions (410), unverified drafts (412), rejected PDFs (422) and unverified flag rules (424) require different recovery actions. Recheck the policy and recover a stale review, correct a rejected file or ask a reviewer to verify unavailable sources. Intake changes reset both the register and flags.
 
+Each report stores `page_count` from the parsed PDF. Both the service and browser check that row pages start at one, stay in sequence and reach that final page. Verification returns `flag_urgent` for the latest validated report alongside `flag_version`. A positive entry triggers the warning even when the report cannot support a tier. If a concurrent hold correction changes `hold_version`, verify again before displaying a date or tier.
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

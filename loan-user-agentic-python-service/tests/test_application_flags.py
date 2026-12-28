@@ -150,6 +150,34 @@ class FlagTests(exceptions.ExceptionFixture):
         self.api.delete(self.reset)
         self.assertEqual(self.get().status_code, 410)
 
+    def test_truncated_saved_report_cannot_be_verified_replayed_or_replaced(self):
+        self.start()
+        pdf = report(ZERO, "F1 | Closed | 2026-12-10")
+        self.assertEqual(self.put(pdf).status_code, 200)
+        chat = memory.conversation(self.session)
+        receipt = chat.review_receipt(self.key)
+        saved, = receipt.flag_reports
+        receipt.flag_reports = (saved.model_copy(update={"rows": saved.rows[:-1]}),)
+        pending = chat.pending = memory.Transfer("alex", "linda")
+        self.assertEqual(self.get().status_code, 412)
+        self.assertEqual(self.verify().status_code, 412)
+        self.assertEqual(self.put(pdf).status_code, 412)
+        self.assertEqual(self.put(report(ONE), 1).status_code, 412)
+        self.assertIs(chat.pending, pending)
+        self.assertEqual(len(receipt.flag_reports), 1)
+        self.model.invoke.assert_called_once()
+
+    def test_verification_keeps_critical_evidence_separate_from_the_tier(self):
+        self.start()
+        self.assertFalse(self.verify().json()["flag_urgent"])
+        self.put(report("Critical | Yes"))
+        self.assertTrue(self.verify().json()["flag_urgent"])
+        self.assertEqual(self.put(report(ZERO, reference="OTHER"), 1).status_code, 422)
+        self.assertTrue(self.verify().json()["flag_urgent"])
+        self.put(report(ZERO), 1)
+        self.assertFalse(self.verify().json()["flag_urgent"])
+        self.model.invoke.assert_called_once()
+
     def test_hold_and_flag_revisions_are_independent(self):
         self.start()
         self.put(report(ONE))

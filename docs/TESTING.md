@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Exception flag reconciliation
 
+For PR #78, remove the final page of a saved report while keeping the totals consistent. Check verification, recovery, identical retry and replacement. In Chrome, change the hold register during a flag submission and recover the corrected date. Reject a replacement after a known critical event. The warning should persist through recalculation and clear only after a verified correction in the same intake.
+
 From the Python service directory run `python -m unittest discover -s tests -p 'test_application_flags.py' -v`. Check the count boundaries, explicit zero, repeated IDs, disputed or unproven closures, unknown fields, critical override, dated policy drift, version conflicts, replay, session reset and independent hold corrections.
 
 Run the Chrome tests matching `flag review` with review enabled and simulated Mistral. Verify row pages and quoted rules on a narrow screen, partial intake with critical attention, rejection of a different file, tampered results and recovery. Delay an upload response and verify that the disabled form remains visible while the check is running. The [live walkthrough](W3.4.3_DEMO.md) uses separate credentials and fictional files. Check the provider request count before and after flag updates.

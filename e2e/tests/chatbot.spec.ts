@@ -1021,6 +1021,62 @@ if (reviewEnabled) {
       await expect(review).toContainText('First review · 2026-12-15');
     });
 
+    test('flag review hides a stale date when another reviewer updates the hold calendar', async ({ page }) => {
+      const { review, policy } = await openExceptions(page);
+      await expect(review).toContainText('First review · 2026-12-15');
+      await page.route(applicationUrl + '/extract/policy/exceptions/flags*', async route => {
+        const register = twoPageFile(['Training hold register | JW-021 | 1/2',
+          'A | 2026-12-11 | Approved | Full day | Correction'], ['Training hold register | JW-021 | 2/2',
+          'B | 2026-12-12 | Approved | Full day | Audit']);
+        const response = await route.fetch({ url: route.request().url().replace('/flags?', '/holds?'),
+          postData: register.buffer });
+        expect(response.status()).toBe(200);
+        await route.continue();
+      }, { times: 1 });
+      await uploadFlags(review, ['Critical | Yes'], ['Open count | 0']);
+      const retry = policy.getByRole('button', { name: 'Retry verification' });
+      await expect(retry).toBeVisible({ timeout: 4000 });
+      await expect(policy).not.toContainText('First review');
+      await retry.click();
+      await review.getByRole('button', { name: 'Recover exception review' }).click();
+      await expect(review).toContainText('First review · 2026-12-16');
+      await expect(review).toContainText('Immediate human attention');
+      await review.getByRole('button', { name: 'Recover flag review' }).click();
+      await expect(review).toContainText('High · 0 distinct open flags');
+    });
+
+    test('flag review retains a critical warning after rejection and recalculation until corrected', async ({ page }) => {
+      const { review } = await openExceptions(page);
+      const flags = await uploadFlags(review, ['Critical | Yes'], ['Open count | 0']);
+      await expect(flags).toContainText('High · 0 distinct open flags');
+      await uploadFlags(review, ['Critical | No'], ['Open count | 0'], true, 'WRONG');
+      await expect(flags).toContainText('Report rejected');
+      await expect(flags).toContainText('Immediate human attention', { timeout: 3000 });
+      await expect(flags).not.toContainText('High ·');
+      await uploadHolds(review);
+      await expect(review).toContainText('First review · 2026-12-16');
+      await expect(flags).toContainText('Immediate human attention');
+      await uploadFlags(review, ['Critical | No'], ['Open count | 0'], true);
+      await expect(flags).toContainText('Standard · 0 distinct open flags');
+      await expect(flags).not.toContainText('Immediate human attention');
+    });
+
+    test('flag review rejects an incomplete page range even if the count matches', async ({ page }) => {
+      const { review } = await openExceptions(page);
+      await page.route(applicationUrl + '/extract/policy/exceptions/flags*', async route => {
+        const response = await route.fetch();
+        const json = await response.json();
+        json.assessments[0].report.rows.pop();
+        await route.fulfill({ response, json });
+      }, { times: 1 });
+      const flags = await uploadFlags(review, ['Critical | No', 'Open count | 0'], ['Open count | 0']);
+      await expect(flags).toContainText('Could not confirm this assessment', { timeout: 3000 });
+      await expect(flags).not.toContainText('Standard ·');
+      await flags.getByRole('button', { name: 'Recover flag review' }).click();
+      await flags.locator('summary').filter({ hasText: 'Flag evidence' }).click();
+      await expect(flags.getByText('Open count · 0 · Page 2')).toBeVisible();
+    });
+
     test('flag review keeps the upload form steady while checking a report', async ({ page }) => {
       const { review } = await openExceptions(page);
       const flags = review.getByRole('region', { name: 'Exception flags' });
@@ -1286,6 +1342,7 @@ if (reviewEnabled) {
             extraction_id: headers['x-review-request'], validation_id: headers['x-validation-request'],
             revision: 1, issue, checklist: null, model_calls: 0,
             replayed: false, verified_against_sources: false, exception_status: null, hold_version: 0, flag_version: 0,
+            flag_urgent: false,
             transfer_cancelled: false,
             decisions: [{ step: 'policy', reason: 'intake_validated' }, { step: 'manual_review', reason: 'unverified' }],
             validation: { revision: 1, checks: [{ worker: 'policy', input_valid: false, output_valid: false, count: null }] },
