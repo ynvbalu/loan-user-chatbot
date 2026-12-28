@@ -164,6 +164,12 @@ The flag PUT and GET responses include `referral`. The service uses the currentl
 
 When a recommendation cannot be supported, the value is `tier_required`, `amount_required`, `usd_required` or `matrix_unverified`. Keep any critical warning visible. Replacements, identical retries and same-session recovery recompute the recommendation locally. There is no additional endpoint, model call or assignment.
 
+## Consolidated review brief
+
+Use `GET /api/v1/review/application/extract/policy/brief?revision=1&hold_version=0&flag_version=0` with the current values and the same three review headers. Send no body. The service holds the session lock while checking the selected intake and reading one policy snapshot. The result includes seven cited application facts, the checked policy and exception results, optional flags, a prioritized next action and zero new model calls. An unsupported policy can produce a manual handoff with no checklist, date or role.
+
+Expect 409 after a revision or register change, 410 for an absent session or receipt, 412 for evidence that no longer verifies and 422 for incomplete intake or missing review steps. Recheck the current evidence before reopening. This read does not consume a pending transfer or save a human decision. See the [worked example](../docs/W3.4.5_DEMO.md).
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

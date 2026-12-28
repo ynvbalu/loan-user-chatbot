@@ -2,6 +2,10 @@
 
 On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-checks) using Chrome, the service's Unix virtual environment and `mvn`. The same scenarios use native select type-ahead on Mac and arrow keys on Windows. Both paths check the selected values, submitted strategies, and new-chat reset. The commands below use Windows PowerShell.
 
+## Consolidated review brief
+
+Follow the [worked walkthrough](W3.4.5_DEMO.md). Verify December 15, then December 16 with a duplicated full-day hold, then December 15 with a half-day correction. Check that the referral survives the correction. Keep a critical event visible even if the count or a receipt is missing. Try a policy gap, an altered page, a stale register and a new chat. Open the brief by keyboard at 375 pixels, expand a clause and close it. One opening should perform one read. Expanding evidence should make no requests.
+
 ## Referral roles
 
 For the PR #79 regression, put CAD 49,000 on page 1 and USD 49,000 on page 2. Select USD and verify both page references point to page 2. Select CAD in a separate run and expect no suggestion. With a critical event, test an unreadable AUTH-007 section on submission and a missing section list on recovery. The warning and calendar must remain visible.

@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**W3.4.5 · Consolidated review brief.** Open one cited draft from the existing application review. Recheck the current revision, receipts, calendar and optional referral together. Show the next human action, including missing evidence and urgent cases. Test stale changes and recovery without new model calls.
+
 **PR #79 review.** Verify that the amount page follows the confirmed currency when two pages show equal amounts in different currencies. Check that an unreadable authority table withholds only the role and preserves any urgent warning.
 
 **W3.4.4 · Referral role selection by amount and tier.** Show the minimum review role for the verified USD request and current exception tier. Prove inclusive ceilings, overrides, missing evidence and same-session recovery. Keep the referral advisory and the calendar independent.

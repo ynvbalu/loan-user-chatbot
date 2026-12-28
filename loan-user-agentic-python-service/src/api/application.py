@@ -22,14 +22,13 @@ from src.core.memory import Conversation, ReviewReceipt, conversation, retained_
 from src.core.turn_deadline import Deadline
 from src.review import pdf_check
 from src.review.application_fields import ExtractionResult, PageText
+from src.review.brief import ReviewBrief, assemble_brief, checked_flags
 from src.review.clarification import Change, Clarifications, ClarificationState, CurrencyMismatch, StaleRevision
 from src.review.exception_models import ExceptionDraft, ExceptionResult
-from src.review.flags import (MAX_REPORTS, FlagReport, FlagResult, UnverifiedFlagPolicy, assess_history,
-                              validated_reports)
+from src.review.flags import MAX_REPORTS, FlagReport, FlagResult, UnverifiedFlagPolicy, validated_reports
 from src.review.holds import HoldRegister
 from src.review.models import ApplicationResult, PdfCheck
 from src.review.policy_models import PolicyRequest, PolicyResult
-from src.review.referral import referral_for
 
 router = APIRouter(prefix="/review", tags=["review"])
 NO_STORE = {"Cache-Control": "no-store"}
@@ -421,16 +420,11 @@ async def _flags(request: Request, chat: Conversation, receipt: ReviewReceipt, r
             raise HTTPException(422, "Check the report assessment date.", headers=NO_STORE)
         reports = (*reports, report)
     try:
-        assessments, edition, clauses = assess_history(library.snapshot, reports, reference, checklist.application_date)
+        result = checked_flags(library.snapshot, reports, reference, verified, source, intake,
+                               receipt.hold_register.version if receipt.hold_register else 0,
+                               replayed=replay, cancelled=not replay and chat.pending is not None)
     except UnverifiedFlagPolicy:
         raise HTTPException(424, "Cannot confirm the flag policy.", headers=NO_STORE) from None
-    result = FlagResult(
-        extraction_id=verified.extraction_id, validation_id=verified.validation_id, revision=verified.revision,
-        hold_version=receipt.hold_register.version if receipt.hold_register else 0,
-        version=len(reports), assessments=assessments, edition=edition, clauses=clauses,
-        referral=referral_for(library.snapshot, source, intake, reports[-1].assessed, assessments[-1].tier),
-        replayed=replay, transfer_cancelled=not replay and chat.pending is not None,
-    )
     if not replay:
         chat.take_turn()
         receipt.flag_reports, receipt.flag_digest = reports, digest
@@ -440,9 +434,9 @@ async def _flags(request: Request, chat: Conversation, receipt: ReviewReceipt, r
 async def _policy(request: Request, response: Response, session: UUID, extraction: UUID,
                   validation: UUID, revision: int, *,
                   mode: Literal["select", "recover", "verify", "exceptions", "recover_exceptions", "holds",
-                                "flags", "recover_flags"],
+                                "flags", "recover_flags", "brief"],
                   version: int = 0,
-                  ) -> PolicyResult | ExceptionResult | FlagResult:
+                  ) -> PolicyResult | ExceptionResult | FlagResult | ReviewBrief:
     _require_extraction(request, response)
     # FastAPI selects one scalar from repeated headers or query parameters.
     # Reject ambiguous bindings before reading a receipt or reserving a paid call.
@@ -459,10 +453,11 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                 or len(request.headers.getlist("content-type")) != 1):
             raise HTTPException(422, "Confirm one training register and version.", headers=NO_STORE)
         _require_training_pdf(request, request.headers["x-training-only"])
-    if mode in ("exceptions", "recover_exceptions", "recover_flags"):
+    if mode in ("exceptions", "recover_exceptions", "recover_flags", "brief"):
         if mode == "exceptions" and request.headers.getlist("x-share-exception-evidence") != ["mistral"]:
             raise HTTPException(422, "Confirm sharing the receipt names and rules with Mistral.", headers=NO_STORE)
-        if set(request.query_params) != {"revision"} or request.headers.getlist("content-length") not in ([], ["0"]) or (
+        expected = {"revision", "hold_version", "flag_version"} if mode == "brief" else {"revision"}
+        if set(request.query_params) != expected or request.headers.getlist("content-length") not in ([], ["0"]) or (
                 "transfer-encoding" in request.headers):
             raise HTTPException(422, "Use only the saved revision.", headers=NO_STORE)
     if mode == "select" and request.headers.getlist("x-share-policy-product") != ["mistral"]:
@@ -485,6 +480,24 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                 previous = receipt.policy_result
                 if not previous or receipt.policy_revision != revision:
                     raise HTTPException(410, "No completed policy check.", headers=NO_STORE)
+                if mode == "brief":
+                    from src.review.policy import Library
+
+                    register = receipt.hold_register
+                    versions = {"hold_version": register.version if register else 0,
+                                "flag_version": len(receipt.flag_reports)}
+                    if any(request.query_params.getlist(k) != [str(v)] for k, v in versions.items()):
+                        raise HTTPException(409, "Recheck the latest evidence.", headers=NO_STORE)
+                    if previous.checklist and not receipt.exception_result:
+                        raise HTTPException(422, "Review the receipt evidence first.", headers=NO_STORE)
+                    try:
+                        library = Library()
+                        checked = (await asyncio.to_thread(graph.verify_saved, previous, source, intake, library=library)
+                                   if previous.checklist else PolicyResult.model_validate(previous))
+                        return assemble_brief(source, intake, checked, receipt.exception_result, register,
+                                              receipt.flag_reports, library.snapshot if checked.checklist else None)
+                    except ValueError:
+                        raise HTTPException(412, "Cannot confirm the review evidence.", headers=NO_STORE) from None
                 if mode in ("verify", "exceptions", "recover_exceptions", "holds", "flags", "recover_flags"):
                     if not previous.checklist:
                         raise HTTPException(422, "No supported policy finding.", headers=NO_STORE)
@@ -570,6 +583,15 @@ async def verify_policy(
 ) -> PolicyResult:
     return await _policy(request, response, x_review_session, x_review_request,
                          x_validation_request, revision, mode="verify")
+
+
+@router.get("/application/extract/policy/brief")
+async def review_brief(
+    request: Request, response: Response, revision: int, hold_version: int, flag_version: int,
+    x_review_session: UUID = Header(), x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> ReviewBrief:
+    return await _policy(request, response, x_review_session, x_review_request,
+                         x_validation_request, revision, mode="brief")
 
 
 @router.post("/application/extract/policy/exceptions")

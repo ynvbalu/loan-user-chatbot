@@ -955,6 +955,100 @@ if (reviewEnabled) {
       return flags;
     }
 
+    async function openBrief(page: Page, policy: Locator) {
+      await policy.getByRole('button', { name: 'View review brief' }).press('Enter');
+      const brief = page.getByRole('dialog', { name: /Review brief · JW-021/ });
+      await expect(brief).toBeVisible();
+      return brief;
+    }
+
+    test('review brief combines receipts, hold and referral and refreshes after correction', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 740 });
+      const { policy, review } = await openExceptions(page);
+      await uploadHolds(review);
+      await expect(review).toContainText('First review · 2026-12-16');
+      const flags = await uploadFlags(review, ['Critical | No', 'Open count | 1', 'F01 | Open'], ['F01 | Open']);
+      await expect(flags).toContainText('Senior loan officer');
+      const seen: string[] = [];
+      page.on('request', r => { if (r.url().includes('/application/')) seen.push(r.method()); });
+      const brief = await openBrief(page, policy);
+      for (const text of ['2026-12-16', 'Moved from 2026-12-15', 'Enterprise desk', '4 of 4',
+        '2026-12-11', 'Senior loan officer', 'Elevated', 'USD 48,000.00']) await expect(brief).toContainText(text);
+      await brief.getByText('Sources and calculations').press('Enter');
+      await expect(brief.getByText('Cash-flow summary', { exact: true })).toBeVisible();
+      for (const text of ['DOC-012', 'SLA-009', 'RISK-008', 'AUTH-007', 'Hold register v1', 'Flag report v1']) {
+        await expect(brief).toContainText(text);
+      }
+      await brief.locator('summary').filter({ hasText: 'AUTH-007' }).first().press('Enter');
+      await expect(brief.getByText(/Use the full application amount/)).toBeVisible();
+      expect(await brief.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(seen).toEqual(['GET']);
+      await brief.getByRole('button', { name: 'Close brief' }).press('Enter');
+      await expect(brief).toHaveCount(0);
+      await uploadHolds(review, 'Half day', 'JW-021', true);
+      await expect(review).toContainText('First review · 2026-12-15');
+      const corrected = await openBrief(page, policy);
+      await expect(corrected).toContainText('First review · 2026-12-15');
+      await expect(corrected).toContainText('Senior loan officer');
+      await expect(corrected).not.toContainText('2026-12-16');
+      await page.keyboard.press('Escape');
+      await expect(corrected).toHaveCount(0);
+      await page.getByRole('button', { name: 'New Chat' }).click();
+      await expect(page.getByRole('button', { name: 'View review brief' })).toHaveCount(0);
+    });
+
+    test('review brief prioritizes critical attention while retaining missing receipts', async ({ page }) => {
+      const { policy, review } = await openExceptions(page, false);
+      const brief = await openBrief(page, policy);
+      await expect(brief).toContainText('Review date withheld');
+      await expect(brief).toContainText('Missing · Cash-flow summary');
+      await expect(brief).toContainText('No flag report');
+      await brief.getByRole('button', { name: 'Close brief' }).click();
+      const flags = await uploadFlags(review, ['Critical | Yes'], ['Critical | Yes']);
+      await expect(flags).toContainText('Immediate human attention');
+      const urgent = await openBrief(page, policy);
+      await expect(urgent).toContainText('Contact a human reviewer immediately');
+      await expect(urgent).toContainText('Missing · Cash-flow summary');
+      await expect(urgent).toContainText('Supply the reported open count');
+      await expect(urgent).not.toContainText('Credit committee');
+    });
+
+    test('review brief shows a manual handoff when no policy covers the file', async ({ page }) => {
+      const panel = await extractApplication(page, disputedFile(
+        terms.replace('7 December 2026', '30 November 2026'), false, partial));
+      const policy = panel.getByRole('region', { name: 'Policy specialist' });
+      await policy.getByRole('checkbox').check();
+      await policy.getByRole('button', { name: 'Run policy check' }).click();
+      const brief = await openBrief(page, policy);
+      await expect(brief).toContainText('No checklist covers the application date');
+      await expect(brief).toContainText('Review date withheld');
+      await expect(brief).not.toContainText('Enterprise desk');
+    });
+
+    test('review brief rejects altered evidence and a stale register', async ({ page }) => {
+      const { policy } = await openExceptions(page);
+      const view = policy.getByRole('button', { name: 'View review brief' });
+      const endpoint = applicationUrl + '/extract/policy/brief*';
+      for (const key of ['page', 'date', 'action', 'version']) {
+        await page.route(endpoint, async route => {
+          const response = await route.fetch();
+          const json = await response.json();
+          if (key === 'page') json.facts.amount.page++;
+          if (key === 'date') json.review.draft.counted_days[3] = '2026-12-18';
+          if (key === 'action') json.action = 'urgent';
+          if (key === 'version') json.policy.flag_version++;
+          await route.fulfill({ response, json });
+        }, { times: 1 });
+        await view.click();
+        await expect(policy).toContainText('Could not verify the brief');
+        await expect(page.getByRole('dialog', { name: /Review brief/ })).toHaveCount(0);
+      }
+      await page.route(endpoint, route => route.fulfill({ status: 409 }), { times: 1 });
+      await view.click();
+      await expect(policy.getByRole('button', { name: 'Retry verification' })).toBeVisible();
+      await expect(policy).not.toContainText('First review ·');
+    });
+
     test('referral follows the confirmed USD page when the same number appears in CAD', async ({ page }) => {
       const file = twoPageFile(['Facility: Business loan' + terms, 'Costs USD 75,000 and we seek CAD 49,000'],
         ['Dossier JW-021', 'Financing sought USD 49,000', ...partial, 'Cash-flow summary received 9 December 2026']);

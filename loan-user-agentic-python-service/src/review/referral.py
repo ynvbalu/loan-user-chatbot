@@ -5,7 +5,7 @@ from typing import Literal, NamedTuple
 from src.rag.manifest import IngestionError
 from src.rag.revisions import digest
 
-from .application_fields import ExtractionResult, normalize_value
+from .application_fields import Evidence, ExtractionResult, normalize_value
 from .clarification import Clarifications
 from .policy_models import Clause, Edition
 from .policy_retrieval import retrieve
@@ -57,13 +57,10 @@ def select_role(amount: Decimal, tier: Tier, table: Clause) -> Selection:
     return Selection(ROLES[by_amount], ROLES[by_tier], ROLES[max(by_amount, by_tier)], basis)
 
 
-def referral_for(snapshot: dict, source: ExtractionResult, intake: Clarifications,
-                 assessed: str, tier: Tier | None) -> Referral | ReferralIssue:
-    if tier is None:
-        return "tier_required"
+def request_evidence(source: ExtractionResult, intake: Clarifications) -> tuple[Evidence, Evidence] | None:
     if (intake.intake.status != "ready_for_policy" or intake.extraction_id != source.request_id
             or intake.validation_id != source.validation_id):
-        return "amount_required"
+        return None
     choices = {a.key: a.evidence_index for a in intake.answers}
     fields = {f.key: f for f in source.fields}
     selected = {}
@@ -71,7 +68,7 @@ def referral_for(snapshot: dict, source: ExtractionResult, intake: Clarification
         field, index = fields.get(key), choices.get(key, 0)
         if (key not in intake.intake.cited or not field or field.invalid_pages or index is None
                 or not 0 <= index < len(field.evidence)):
-            return "amount_required"
+            return None
         selected[key] = field.evidence[index]
     amount, currency = selected["amount"], selected["currency"]
     # Equal numeric requests share one supported amount even if the units differ.
@@ -82,13 +79,24 @@ def referral_for(snapshot: dict, source: ExtractionResult, intake: Clarification
         if matching:
             amount = next((p for p in matching if (p.page, p.quote) == (currency.page, currency.quote)),
                           matching[0])
-    if currency.value != "USD" or amount.amount_currency not in (None, "USD"):
-        return "usd_required"
     try:
         if normalize_value("amount", amount.value) != {"amount": amount.value}:
-            return "amount_required"
+            return None
     except ValueError:
+        return None
+    return amount, currency
+
+
+def referral_for(snapshot: dict, source: ExtractionResult, intake: Clarifications,
+                 assessed: str, tier: Tier | None) -> Referral | ReferralIssue:
+    if tier is None:
+        return "tier_required"
+    selected = request_evidence(source, intake)
+    if not selected:
         return "amount_required"
+    amount, currency = selected
+    if currency.value != "USD" or amount.amount_currency not in (None, "USD"):
+        return "usd_required"
 
     try:
         edition, clauses = retrieve(snapshot, "AUTH-007", assessed, sections=("1", "2", "3"))
