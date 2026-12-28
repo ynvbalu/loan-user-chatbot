@@ -8,7 +8,8 @@ from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen.canvas import Canvas
 
 
-def write_application(path: Path, complete: bool, *, home_date: str | None = None) -> None:
+def write_application(path: Path, complete: bool, *, home_date: str | None = None,
+                      reference: str = "BN-1207", amount: str = "48,000") -> None:
     pdf = Canvas(str(path), pagesize=letter, invariant=True)
     product = "Home loan" if home_date else "Business loan"
     pdf.setTitle(f"{product} application | Training only")
@@ -27,9 +28,9 @@ def write_application(path: Path, complete: bool, *, home_date: str | None = Non
     band(38, 32, "#E4F4EE")
     text(56, 59, "FICTIONAL TRAINING ONLY", 10, teal, True)
     text(44, 116, "Loan application", 26, navy, True)
-    text(44, 145, "File reference HL-1201" if home_date else "File reference BN-1207", 13, muted)
+    text(44, 145, "File reference HL-1201" if home_date else "File reference " + reference, 13, muted)
     text(44, 194, "Application details", 16, teal, True)
-    terms = (("Product", product), ("Requested amount", "USD 48,000"),
+    terms = (("Product", product), ("Requested amount", "USD " + amount),
              ("Term", "36 months"), ("Annual rate", "6.5% fixed"),
              ("Application received", home_date or "7 December 2026"))
     for i, (label, value) in enumerate(terms):
@@ -98,6 +99,25 @@ def write_record(path: Path, pages: list[list[str]], kind: str, reference: str) 
         raise RuntimeError("Missing or unexpected training evidence")
 
 
+def write_referrals(output: Path) -> None:
+    """Generate the three applications and five flag reports used for P01-P05."""
+    elevated = [["Critical | No", "Open count | 1", "F-101 | Open"], ["F-101 | Open"]]
+    cases = [
+        ("BN-100", "100,000", {"Missing": [["Open count | 0"]],
+                               "Standard": [["Critical | No", "Open count | 0"]], "Elevated": elevated}),
+        ("BN-350", "350,001", {"Elevated": elevated}),
+        ("BN-040", "40,000", {"Critical": [["Critical | Yes", "Open count | 0"]]}),
+    ]
+    for reference, amount, reports in cases:
+        file = output / f"Training-{reference}-Application.pdf"
+        write_application(file, True, reference=reference, amount=amount)
+        print(file.name)
+        for suffix, entries in reports.items():
+            file = output / f"Training-{reference}-{suffix}.pdf"
+            write_record(file, entries, "flag report", reference + " | 2026-12-13")
+            print(file.name)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="New directory outside the checkout")
@@ -105,9 +125,13 @@ if __name__ == "__main__":
     options.add_argument("--home", action="store_true", help="Vary the application date across the December boundary")
     options.add_argument("--holds", action="store_true", help="Include business hold and correction registers")
     options.add_argument("--flags", action="store_true", help="Include dated business flag reports")
+    options.add_argument("--referrals", action="store_true", help="Generate P01-P05 applications and flag reports")
     args = parser.parse_args()
     output = args.directory
     output.mkdir(parents=True, mode=0o700, exist_ok=False)
+    if args.referrals:
+        write_referrals(output)
+        raise SystemExit(0)
     dates = {"Dec01": "1 December 2026", "Nov30": "30 November 2026"}
     for suffix in (dates if args.home else ("Partial", "Complete")):
         kind = "Home" if args.home else "Business"

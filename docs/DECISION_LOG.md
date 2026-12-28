@@ -2,6 +2,14 @@
 
 Status as of 2026-12-28. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D91 · Keep the amount tied to the confirmed currency
+
+**Adopted · 2026-12-28.** When several citations support one number, prefer the matching currency citation and check the page again in the browser. The service keeps the original unit private to the extraction. A confirmed non-USD choice still requires manual review. If the authority table is unreadable, preserve the separately verified flag assessment and withhold the role on both submission and recovery.
+
+## D90 · Compare two minimum review roles
+
+**Adopted · 2026-12-28.** Use the full cited USD amount and the latest reconciled tier. Select the more senior role under the reviewed AUTH-007 edition for the report date. Comparing exact amounts locally keeps boundary cases reproducible and avoids sending the file out again. A new matrix requires review of its limits, wording and client checks. Withhold an unsupported role independently of the calendar and critical alert. No employee selection, assignment or credit decision follows.
+
 ## D89 · Preserve critical warnings during recovery
 
 **Adopted · 2026-12-28.** Return whether the latest validated report contains a positive critical entry when verifying a saved intake. Keep that warning separate from a tier, which requires the full policy and flag check. A reviewer can see the warning after recalculating holds or rejecting a replacement. Recheck the original page count to detect a missing final page, even when the remaining totals still agree.

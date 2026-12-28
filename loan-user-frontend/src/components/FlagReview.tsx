@@ -3,6 +3,8 @@ import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, 
 import OutlinedFlagIcon from '@mui/icons-material/OutlinedFlag';
 import { issues, readFlags, type FlagResult } from '../services/flags';
 import type { PolicyResult } from '../services/policy';
+import type { RequestEvidence } from '../services/referral';
+import ReferralRole from './ReferralRole';
 
 const unconfirmed = 'Could not confirm this assessment. Check for a saved report.';
 
@@ -10,6 +12,7 @@ type Props = {
   policy: PolicyResult; sessionId: string; url: string; busy: boolean; fileReference: string;
   onBusy: (value: boolean) => void; onSaved: (version: number, urgent: boolean) => void;
   onCancelledTransfer: () => void; onInvalid: (restoreFocus: boolean) => void;
+  request: RequestEvidence;
 };
 
 export function SavedCriticalWarning({ version }: { version: number }) {
@@ -18,7 +21,7 @@ export function SavedCriticalWarning({ version }: { version: number }) {
   </Alert>;
 }
 
-function Findings({ result }: { result: FlagResult }) {
+function Findings({ result, request }: { result: FlagResult; request: RequestEvidence }) {
   const current = result.assessments[result.version - 1];
   const { report, tier, open_ids: open, closed_ids: closed, disputed_ids: disputed } = current;
   return <Stack spacing={0.75} sx={{ '& summary': { cursor: 'pointer', color: 'primary.main', typography: 'body2' } }}>
@@ -39,8 +42,9 @@ function Findings({ result }: { result: FlagResult }) {
       {current.problems.map(issue => <Typography variant="body2" key={issue}>{issues[issue]}</Typography>)}
       {!tier && <Typography variant="body2" sx={{ fontWeight: 600 }}>Request the latest signed training report.</Typography>}
     </Box>
+    <ReferralRole result={result} request={request} />
     <details>
-      <summary>Flag evidence · {report.rows.length} entries</summary>
+      <summary>Flag evidence · {report.rows.length} {report.rows.length === 1 ? 'entry' : 'entries'}</summary>
       {report.rows.map((row, i) => <Typography key={i} variant="body2" sx={{ py: 0.25 }}>
         {row.key} · {row.value}{row.closed && ' ' + row.closed} · Page {row.page}
       </Typography>)}
@@ -66,7 +70,7 @@ function Findings({ result }: { result: FlagResult }) {
 }
 
 export default function FlagReview({ policy, sessionId, url, busy, onBusy, onSaved, onInvalid,
-  onCancelledTransfer, fileReference }: Props) {
+  onCancelledTransfer, fileReference, request }: Props) {
   const [result, setResult] = useState<FlagResult>();
   const [editing, setEditing] = useState(false);
   const [file, setFile] = useState<File>();
@@ -165,15 +169,15 @@ export default function FlagReview({ policy, sessionId, url, busy, onBusy, onSav
       </Stack>
     </> : <>
       {error && <Alert severity="warning">{error}</Alert>}
-      {result ? <Findings result={result} /> :
+      {result ? <Findings result={result} request={request} /> :
         <Typography variant="body2">{policy.flag_version ? 'A flag review is saved. Recover it to check the latest tier.' :
-          error ? 'Tier withheld until the report is verified.' : 'No flag report · Tier unassigned. Request a dated, signed training report.'}</Typography>}
+          error ? 'Tier and role withheld until verification.' : 'No flag report · Tier unassigned. Role withheld. Request a dated, signed training report.'}</Typography>}
       {!result && (!!policy.flag_version || error === unconfirmed) &&
         <Button disabled={busy} onClick={() => run()}>Recover flag review</Button>}
       {policy.flag_version < 10 ? <Button variant="outlined" disabled={busy} onClick={() => setEditing(true)}>
         {policy.flag_version ? 'Replace flag report' : 'Add flag report'}
       </Button> : <Typography variant="caption">Ten reports saved. Ask a reviewer to continue manually.</Typography>}
-      <Typography variant="caption" color="text.secondary">Training tier only. No lending decision or automatic referral.</Typography>
+      <Typography variant="caption" color="text.secondary">Training guidance only. No approval, assignment or notification.</Typography>
     </>}
   </Stack>;
 }

@@ -45,8 +45,9 @@ class PolicyFixture(ApplicationFixture):
             return AIMessage(content=json.dumps(self.choice))
         self.model.invoke.side_effect = respond
 
-    def prepare(self, product="Business loan", names=BUSINESS, extra=(), received="7 December 2026"):
-        facts = [fact("product", product), fact("amount", "USD 48,000"), fact("rate", "6.5% fixed"),
+    def prepare(self, product="Business loan", names=BUSINESS, extra=(), received="7 December 2026",
+                amount="USD 48,000"):
+        facts = [fact("product", product), fact("amount", amount), fact("rate", "6.5% fixed"),
                  fact("term", "36 months"), fact("received", received), fact("reference", "BN-911")]
         for name in names:
             day = "9 December 2026" if name == "Cash-flow summary" else "7 December 2026"

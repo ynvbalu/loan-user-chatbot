@@ -1,5 +1,9 @@
 # Cohort roadmap
 
+**PR #79 review.** Verify that the amount page follows the confirmed currency when two pages show equal amounts in different currencies. Check that an unreadable authority table withholds only the role and preserves any urgent warning.
+
+**W3.4.4 · Referral role selection by amount and tier.** Show the minimum review role for the verified USD request and current exception tier. Prove inclusive ceilings, overrides, missing evidence and same-session recovery. Keep the referral advisory and the calendar independent.
+
 **PR #78 review.** Check that a flag update cannot leave a stale calendar visible. Keep a known critical warning visible across rejected replacements and calendar changes. Verify the complete page range when recovering a report.
 
 **W3.4.3 · Exception flag reconciliation.** Reconcile a dated training flag report with the current file. Cite each distinct item and the applicable RISK-008 rule. Check duplicates, proven closures, contradictory or absent evidence, critical attention and same-session corrections without changing the supported review date.

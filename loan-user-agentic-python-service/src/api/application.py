@@ -29,6 +29,7 @@ from src.review.flags import (MAX_REPORTS, FlagReport, FlagResult, UnverifiedFla
 from src.review.holds import HoldRegister
 from src.review.models import ApplicationResult, PdfCheck
 from src.review.policy_models import PolicyRequest, PolicyResult
+from src.review.referral import referral_for
 
 router = APIRouter(prefix="/review", tags=["review"])
 NO_STORE = {"Cache-Control": "no-store"}
@@ -380,7 +381,8 @@ async def _apply_holds(request: Request, chat: Conversation, receipt: ReviewRece
 
 
 async def _flags(request: Request, chat: Conversation, receipt: ReviewReceipt, reference: str,
-                 verify: Callable[..., PolicyResult], version: int, *, recover: bool) -> FlagResult:
+                 verify: Callable[..., PolicyResult], version: int, *, recover: bool,
+                 source: ExtractionResult, intake: Clarifications) -> FlagResult:
     saved = receipt.exception_result
     if not saved or not saved.draft:
         raise HTTPException(422, "Review the receipt evidence first.", headers=NO_STORE)
@@ -426,6 +428,7 @@ async def _flags(request: Request, chat: Conversation, receipt: ReviewReceipt, r
         extraction_id=verified.extraction_id, validation_id=verified.validation_id, revision=verified.revision,
         hold_version=receipt.hold_register.version if receipt.hold_register else 0,
         version=len(reports), assessments=assessments, edition=edition, clauses=clauses,
+        referral=referral_for(library.snapshot, source, intake, reports[-1].assessed, assessments[-1].tier),
         replayed=replay, transfer_cancelled=not replay and chat.pending is not None,
     )
     if not replay:
@@ -499,7 +502,7 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                             return await _apply_holds(request, chat, receipt, reference, verify, version)
                         if mode in ("flags", "recover_flags"):
                             return await _flags(request, chat, receipt, reference, verify, version,
-                                                recover=mode == "recover_flags")
+                                                recover=mode == "recover_flags", source=source, intake=intake)
                         if mode == "verify":
                             verified = await asyncio.to_thread(verify)
                             if receipt.exception_started:

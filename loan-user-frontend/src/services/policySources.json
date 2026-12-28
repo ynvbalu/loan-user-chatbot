@@ -1,4 +1,9 @@
 {
+  "AUTH-007@1.0": {
+    "1": "Use the full application amount in USD. For a standard-risk file, select the lowest listed role\nwhose inclusive ceiling covers the request.\nReview role Ceiling in USD Scope\nLoan officer 100,000 Standard risk\nSenior loan officer 350,000 Standard or elevated risk\nCredit manager 750,000 Standard or elevated risk\nCredit committee No fixed ceiling Any risk tier, review only",
+    "2": "High-risk files always require committee review regardless of amount. Elevated risk starts at\nsenior loan officer level. Requests above USD 750,000 go to committee. See RISK-008 for tier\ndefinitions.",
+    "3": "Ask for the amount and risk tier before naming a reviewer. Never infer a personal limit from a\nname. A routing decision identifies a reviewer and does not constitute approval."
+  },
   "DOC-012@1.0": {
     "1": "Every file needs an application form and an income summary. Add the items in the matching\nproduct row. All listed items are required.\nProduct Additional documents Review owner\nHome loan Property summary and valuation Housing desk\nPersonal loan Expense summary Consumer desk\nBusiness loan Business profile and cash-flow summary Enterprise desk",
     "2": "Mark the file incomplete and request only the missing items from the sample file owner. Log the\ndate when the final item arrives. The SLA-009 review clock starts on that date."
