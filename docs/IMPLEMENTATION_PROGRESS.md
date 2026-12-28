@@ -1,5 +1,17 @@
 # Implementation progress
 
+## 2026-12-28 · W3.4.2 documented holds and deadline recalculation
+
+**Demo evidence.** The [three-page report](W3.4.2_HOLDS_EVIDENCE.pdf) follows one fictional business file through the live C01 and C02 checks. Five cropped screenshots show how to verify each date without exposing the rest of the desktop.
+
+**Change.** Added a versioned training register to complete exception drafts. The service rechecks sources, matches the application reference and rebuilds the calendar from day zero. The widget independently checks dates and shows the original date, counted weekdays, exclusions and page evidence. The [walkthrough](W3.4.2_DEMO.md) covers the sample generator, consent steps, replacement and recovery.
+
+**Live frontend.** Initial Mistral authentication failed with 401. After a private local key update and service restart, a dedicated Chrome session completed three successful Mistral requests for extraction, policy and exception review. The fictional business file had four receipts. December 9 remained day zero. Two entries for Friday and one weekend entry moved December 15 to 16. Recovery kept the 16th. Replacing the register with a half day restored the 15th. No model requests occurred during those changes. The narrated recording stays local.
+
+**Mac checks.** All 758 Python tests passed in each of eight configurations and in the locked environment, including nine new hold cases. All 130 application tests, nine Java tests, 20 focused browser tests and the complete 277-case simulated Chrome matrix passed. Frontend lint, TypeScript, configuration checks, production build, Poetry validation and wheel build passed. Policy excerpts, four financial previews, the 73-chunk local financial index and 60 saved evaluation rows were checked offline.
+
+**Troubleshooting and limits.** Fixed component styling type errors and separated the production build from browser runs that share its output. The Vite bundle-size warning remains. Windows and unrelated optional live-provider suites were not run. The training register requires a human source check. Durable case history, referral evidence and the consolidated brief remain open.
+
 ## 2026-12-23 · W3.4.1 review of PR #76
 
 **Findings and fixes.** Changing the four-day rule during the simulated model call reproduced a stale date. The API now rechecks sources before saving a result and retains the one-call limit if that check fails. The browser now hides findings when the review expires or verification becomes unavailable, restores keyboard focus to **Retry verification** and offers read-only recovery after **Verify again**. An attempt without a saved response directs the reviewer to a manual check.

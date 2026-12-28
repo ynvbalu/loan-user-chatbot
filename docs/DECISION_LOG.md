@@ -1,6 +1,12 @@
 # Decision log
 
-Status as of 2026-12-23. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-28. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D86 · Recalculate from a complete register
+
+**Adopted · 2026-12-28.** Keep the [hold register](W3.4.2_DEMO.md) separate from model input. A file reference and page sequence connect it to the review. Each complete replacement gets its own version, so a late upload cannot overwrite a correction. Keep the evidence for each entry and exclude a qualifying weekday once, even when two pages report it. Recount from the original last receipt using its verified policy edition. This also handles holds on days reached by an extension.
+
+The local service and browser check the dates independently. This design supports a fixed training format and same-session recovery. A person still checks the source, approval and completeness. Durable review history remains open.
 
 ## D85 · Recheck policy before saving an exception review
 

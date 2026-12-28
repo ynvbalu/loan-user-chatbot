@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { statSync } from 'node:fs';
 import { ask, openChat } from './chat';
 import { backend, chatbot } from '../playwright.config';
@@ -816,10 +816,14 @@ if (reviewEnabled) {
   // Tiny ASCII PDF with an optional second requested amount.
   function disputedFile(extraText = '', conflict = true, receipts?: string[]) {
     const product = receipts?.some(line => line.startsWith('Valuation ')) ? 'Home loan' : 'Business loan';
-    const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>'];
-    for (const rows of [['Facility: ' + (receipts ? product : 'Equipment loan') + extraText,
+    return twoPageFile(['Facility: ' + (receipts ? product : 'Equipment loan') + extraText,
       'Costs USD 75,000 and we seek USD 48,000'],
-      ['Dossier JW-021', conflict ? 'Financing sought USD 49,000' : 'End of application', ...(receipts ?? [])]]) {
+    ['Dossier JW-021', conflict ? 'Financing sought USD 49,000' : 'End of application', ...(receipts ?? [])]);
+  }
+
+  function twoPageFile(first: string[], second: string[]) {
+    const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>'];
+    for (const rows of [first, second]) {
       const stream = 'BT /F1 12 Tf 20 450 Td (' + rows.join(') Tj 0 -20 Td (') + ') Tj ET\n';
       objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 500] /Resources << /Font << /F1 7 0 R >> >>' +
         ' /Contents ' + (objects.length + 2) + ' 0 R >>', `<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
@@ -930,7 +934,76 @@ if (reviewEnabled) {
       await expect(review).toContainText('DOC-012 v1.0 · §2 · Page 3');
       await expect(review).not.toContainText('SLA-009');
       await expect(review).not.toContainText('First review');
+      await expect(review.getByRole('button', { name: 'Add hold register' })).toHaveCount(0);
       expect(await review.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    });
+
+    async function uploadHolds(review: Locator, duration = 'Full day', reference = 'JW-021', replace = false) {
+      const header = 'Training hold register | ' + reference + ' | ';
+      const friday = ' | 2026-12-11 | Approved | ' + duration + ' | Correction';
+      const pdf = twoPageFile([header + '1/2', 'F01' + friday],
+        [header + '2/2', 'F02' + friday, 'S01 | 2026-12-12 | Approved | Full day | Audit']);
+      await review.getByRole('button', { name: replace ? 'Replace hold register' : 'Add hold register' }).press('Enter');
+      await review.getByLabel('Hold register PDF').setInputFiles(pdf);
+      const run = review.getByRole('button', { name: 'Recalculate date' });
+      await expect(run).toBeDisabled();
+      await review.getByRole('checkbox').press('Space');
+      await run.press('Enter');
+    }
+
+    test('documented holds skip Friday once, recover and replace on a narrow screen', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 740 });
+      const { policy, review } = await openExceptions(page);
+      await expect(review).toContainText('First review · 2026-12-15');
+      const methods: string[] = [];
+      page.on('request', req => {
+        if (req.url().includes('/policy/exceptions') && req.method() !== 'OPTIONS') methods.push(req.method());
+      });
+      await uploadHolds(review);
+      await expect(review).toContainText('First review · 2026-12-16');
+      await expect(review).toContainText('2026-12-10 · 2026-12-14 · 2026-12-15 · 2026-12-16');
+      await review.getByText('Hold evidence', { exact: false }).press('Enter');
+      await expect(review).toContainText('F01 · Page 1');
+      await expect(review).toContainText('F02 · Page 2');
+      await expect(review).toContainText('Weekend · Already skipped');
+      expect(await review.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await policy.getByRole('button', { name: 'Verify again' }).click();
+      await review.getByRole('button', { name: 'Recover exception review' }).click();
+      await expect(review).toContainText('First review · 2026-12-16');
+      await uploadHolds(review, 'Half day', 'JW-021', true);
+      await expect(review).toContainText('Register v2 · No change');
+      await expect(review).toContainText('First review · 2026-12-15');
+      await expect(review).not.toContainText('2026-12-16');
+      expect(methods).toEqual(['PUT', 'GET', 'PUT']);
+    });
+
+    test('documented holds reject a register for another application', async ({ page }) => {
+      const { review } = await openExceptions(page);
+      await uploadHolds(review, 'Full day', 'JW-010');
+      await expect(review).toContainText('Register rejected');
+      await expect(review).toContainText('First review · 2026-12-15');
+      await uploadHolds(review);
+      await expect(review).toContainText('First review · 2026-12-16');
+    });
+
+    test('documented holds withhold altered calendars and recover the saved review', async ({ page }) => {
+      const { review } = await openExceptions(page);
+      await page.route(applicationUrl + '/extract/policy/exceptions/holds*', async route => {
+        const req = route.request();
+        expect(req.method()).toBe('PUT');
+        expect(req.headers()['x-share-exception-evidence']).toBeUndefined();
+        expect(req.headers()['x-training-only']).toBe('true');
+        const response = await route.fetch();
+        const json = await response.json();
+        json.draft.excluded_days = ['2026-12-12'];
+        await route.fulfill({ response, json });
+      });
+      await uploadHolds(review);
+      const recover = review.getByRole('button', { name: 'Recover exception review' });
+      await expect(recover).toBeVisible();
+      await expect(review).not.toContainText('First review');
+      await recover.click();
+      await expect(review).toContainText('First review · 2026-12-16');
     });
 
     test('exception specialist counts weekdays and clears the draft on file replacement', async ({ page }) => {
@@ -1076,7 +1149,8 @@ if (reviewEnabled) {
           await route.fulfill({ json: {
             extraction_id: headers['x-review-request'], validation_id: headers['x-validation-request'],
             revision: 1, issue, checklist: null, model_calls: 0,
-            replayed: false, verified_against_sources: false, exception_status: null, transfer_cancelled: false,
+            replayed: false, verified_against_sources: false, exception_status: null, hold_version: 0,
+            transfer_cancelled: false,
             decisions: [{ step: 'policy', reason: 'intake_validated' }, { step: 'manual_review', reason: 'unverified' }],
             validation: { revision: 1, checks: [{ worker: 'policy', input_valid: false, output_valid: false, count: null }] },
           } });

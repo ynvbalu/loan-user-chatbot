@@ -1,6 +1,6 @@
 # Week 3 · Financial review project coverage
 
-**December 23, 2026 · Python track · Project 3B.** The chatbot uses three specialists to extract a fictional application, check dated policies and recommend the next review action. A consolidated brief and durable human review remain open.
+**December 28, 2026 · Python track · Project 3B.** The chatbot uses three specialists to extract a fictional application, check dated policies and recommend the next review action. A consolidated brief and durable human review remain open.
 
 ## What the project needs
 
@@ -8,9 +8,9 @@
 | --- | --- | --- |
 | 1. Extract terms | [Mistral extraction](../loan-user-agentic-python-service/src/review/extraction.py) finds fields in different layouts. The service verifies quotes and pages. Reviewers can resolve competing values. | Include one disputed field and its correction in the final walkthrough. |
 | 2. Check the rules | The [policy specialist](../loan-user-agentic-python-service/src/review/policy.py) checks requirements, receipts, owner and target. [Dated retrieval](W3.3.2_DEMO.md) demonstrates a coverage gap. [Rule selection](W3.3.3_DEMO.md) cites conditions. [Verification](W3.3.4_DEMO.md) checks the sources. [Conflict handling](W3.3.5_DEMO.md) explains excluded rows and stops on ambiguous rules. | Carry the verified finding or unresolved issue into the review brief in W3.4. |
-| 3. Explain exceptions and summarize | The [Exception and Review Specialist](W3.4.1_DEMO.md) asks for missing receipts or shows a provisional weekday calculation and cited next action. | Support documented holds, reconcile flags, check referral evidence and assemble the final review brief. |
+| 3. Explain exceptions and summarize | The [Exception and Review Specialist](W3.4.1_DEMO.md) identifies missing receipts. For complete files, the [review calendar](W3.4.2_DEMO.md) explains documented holds and links each entry to a page. | Reconcile flags, check referral evidence and assemble the final review brief. |
 | Orchestrate the specialists | The [supervisor](../loan-user-agentic-python-service/src/review/supervisor.py) enforces transitions and budgets. The widget connects three separately consented graphs to the same extraction and revision. | Integrate the review brief and add durable pause, correction and continuation across restarts. |
-| Sample output | The [live exception review PDF](W3.4.1_EXCEPTION_EVIDENCE.pdf) compares a missing receipt with a provisional review date. The [verification PDF](W3.3.4_POLICY_EVIDENCE.pdf) shows the policy rows. | Save a reproducible end-to-end brief with a reference to each source page, a justified exception or handoff, and the next action. |
+| Sample output | The [exception review](W3.4.1_EXCEPTION_EVIDENCE.pdf) compares a missing receipt with a provisional review date. The [hold review](W3.4.2_HOLDS_EVIDENCE.pdf) shows the date before and after a correction. The [verification PDF](W3.3.4_POLICY_EVIDENCE.pdf) shows the policy rows. | Save a reproducible end-to-end brief with a reference to each source page, a justified exception or handoff, and the next action. |
 
 ## What the syllabus adds
 

@@ -62,10 +62,44 @@ def write_application(path: Path, complete: bool, *, home_date: str | None = Non
         raise RuntimeError("Missing or unexpected application text")
 
 
+def write_register(path: Path, *, corrected: bool) -> None:
+    """Each page repeats the exact case reference and its page count."""
+    pages = [["H-101 | 2026-12-11 | Approved | Half day | Correction"]] if corrected else [
+        ["H-101 | 2026-12-11 | Approved | Full day | Correction"],
+        ["H-102 | 2026-12-11 | Approved | Full day | Correction",
+         "H-103 | 2026-12-12 | Approved | Full day | Document check"],
+    ]
+    pdf = Canvas(str(path), pagesize=letter, invariant=True)
+    pdf.setTitle("Fictional training hold register")
+    pdf.setAuthor("Loan User Chatbot training")
+    expected = []
+    for page, entries in enumerate(pages, 1):
+        heading = f"Training hold register | BN-1207 | {page}/{len(pages)}"
+        expected.append([heading, *entries])
+        pdf.setFillColor(HexColor("#123848"))
+        pdf.roundRect(36, 660, 540, 70, 8, fill=1, stroke=0)
+        pdf.setFillColor(HexColor("#FFFFFF"))
+        pdf.setFont("Helvetica-Bold", 18)
+        pdf.drawString(54, 689, heading)
+        for i, entry in enumerate(entries):
+            y = 590 - 65 * i
+            pdf.setFillColor(HexColor("#E4F4EE"))
+            pdf.roundRect(36, y, 540, 50, 6, fill=1, stroke=0)
+            pdf.setFillColor(HexColor("#123848"))
+            pdf.setFont("Helvetica", 13)
+            pdf.drawString(54, y + 20, entry)
+        pdf.showPage()
+    pdf.save()
+    if [page.extract_text().splitlines() for page in PdfReader(path).pages] != expected:
+        raise RuntimeError("Missing or unexpected hold evidence")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="New directory outside the checkout")
-    parser.add_argument("--home", action="store_true", help="Vary the application date across the December boundary")
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--home", action="store_true", help="Vary the application date across the December boundary")
+    options.add_argument("--holds", action="store_true", help="Include business hold and correction registers")
     args = parser.parse_args()
     output = args.directory
     output.mkdir(parents=True, mode=0o700, exist_ok=False)
@@ -75,3 +109,8 @@ if __name__ == "__main__":
         file = output / f"Training-{kind}-{suffix}.pdf"
         write_application(file, suffix == "Complete" or args.home, home_date=dates.get(suffix))
         print(file.name)
+    if args.holds:
+        for suffix in ("Full", "Half"):
+            file = output / f"Training-Holds-{suffix}.pdf"
+            write_register(file, corrected=suffix == "Half")
+            print(file.name)
