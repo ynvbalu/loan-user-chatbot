@@ -1,5 +1,9 @@
 # Cohort roadmap
 
+**PR #77 review.** Recheck the saved calendar after a rejected upload, protect corrected registers against stale verification replies and confirm recovered records still match the cited application and page sequence.
+
+**W3.4.2 · Documented holds and deadline recalculation.** Apply a complete, file-matched training hold register to a verified exception draft. Prove each excluded weekday with its page and references. Check duplicate entries, a half day, a weekend, replacement and recovery without another model call.
+
 **PR #76 review.** Recheck sources after the exception call, keep unavailable findings hidden and recover saved drafts without asking for paid consent again. Exercise a rule change during selection and keyboard recovery after a failed check.
 
 **W3.4.1 · Exception and Review Specialist.** [Review the verified checklist](WEEK3_IMPLEMENTATION_PLAN.md#w341--exception-and-review-specialist) inside the chatbot. Check the proposed next action against cited receipts, block incomplete or unsupported dates and show a conditional weekday calculation for complete files. Exercise stale evidence, recovery and the manual stop.

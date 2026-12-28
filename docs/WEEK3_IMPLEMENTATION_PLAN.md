@@ -1,6 +1,6 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.4.1 · Exception and Review Specialist**
+**W3.4.2 · Documented holds and deadline recalculation**
 
 See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). Prioritize documented exceptions and an integrated review brief before optional tools or additional frameworks.
 
@@ -179,6 +179,16 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.4.2 · Documented holds and deadline recalculation
+
+**PR #77 acceptance checks.** Reject a register while the policy changes. Hide the old date unless a read-only check can verify the saved calendar. After correcting a register, reject verification replies that predate the correction. Test saved evidence with another file reference or a gap in the page sequence. Recovery must make no new model calls and must preserve a later transfer proposal.
+
+After the exception specialist produces a complete draft, let a reviewer supply a separate, complete training register PDF. Bind every page to the cited application reference. Check the current revision, register version and applicable policy before replacing the calendar. Keep register text local. Show the baseline, counted dates, excluded dates, reasons and page references. Never accept a user-supplied deadline or silently combine different registers.
+
+- Reproduce C01 and C02. December 9 remains day zero. Exclude December 11 once even with two references. Move December 15 to 16. A replacement with a half day keeps December 15.
+- Count through newly extended dates. Ignore weekends, unapproved entries and days outside the clock. Keep the policy edition selected at completion.
+- Reject conflicting identifiers, invalid PDFs, foreign references and stale updates. Recovery must return the current verified calendar without another paid request. Withhold timing on incomplete or unsupported evidence. Preserve existing intake correction and session isolation.
 
 ## W3.4.1 · Exception and Review Specialist
 

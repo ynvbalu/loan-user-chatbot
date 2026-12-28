@@ -136,6 +136,16 @@ Use a bodyless GET on the exception URL with the three identifiers for recovery.
 | Changed evidence | HTTP 412. Withhold findings and recheck the policy |
 | Stale, missing or unsupported input | HTTP 409, 410 or 422. Refresh the revision or obtain current evidence |
 
+## Documented holds
+
+After a complete exception draft, send a single training PDF with `PUT /api/v1/review/application/extract/policy/exceptions/holds?revision=1&version=0`. Use the current revision, the three review identifiers, `Content-Type: application/pdf` and `X-Training-Only: true`. Use zero for the first upload. For a replacement, use the current `draft.register.version` or the `hold_version` returned by verification. See the [training register format and walkthrough](../docs/W3.4.2_DEMO.md).
+
+The service checks the file reference, register, policy and saved draft under the session lock. It returns the original `baseline`, revised `counted_days`, distinct `excluded_days` and the versioned `register`. It saves parsed entries and a digest in session memory. A successful replacement clears pending transfer confirmation. No hold operation calls a model or changes a loan.
+
+An identical retry of the most recent upload at its original version returns the saved result. On a stale revision or version (409), verify again and recover the exception review. An expired review (410) needs a new intake. Changed evidence (412) requires rechecking the sources. An invalid or mismatched register (422) leaves the saved result intact. Correcting the intake clears the register.
+
+The browser reads the saved exception review after a file rejection because the upload can fail before the policy check. Recovery, verification and replay reject saved registers with a different application reference or skipped or reversed page numbers. A fresh verification cannot lower the register version that the browser has already confirmed for that intake.
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

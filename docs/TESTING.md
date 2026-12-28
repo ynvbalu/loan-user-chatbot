@@ -2,6 +2,14 @@
 
 On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-checks) using Chrome, the service's Unix virtual environment and `mvn`. The same scenarios use native select type-ahead on Mac and arrow keys on Windows. Both paths check the selected values, submitted strategies, and new-chat reset. The commands below use Windows PowerShell.
 
+## Documented holds
+
+For PR #77, change the reference or page sequence in both saved copies and check that recovery, replay and verification reject them. In Chrome, reject a foreign register and fail the subsequent read. The date must disappear. After a successful correction, return an older version on verification. Check that the browser withholds the draft, then recovers the corrected date on a fresh check.
+
+From the Python service directory run `python -m unittest discover -s tests -p 'test_application_holds.py' -v`. Check duplicate dates across pages, weekends, half days, unapproved entries, holds on extended dates, invalid input, stale replacements, recovery and reset. Run the Chrome suite below with review enabled and the simulated Mistral provider for the upload and replacement scenarios.
+
+Keep the [live walkthrough](W3.4.2_DEMO.md) separate. It uses fictional files and three paid model requests on the successful path. Applying, recovering and replacing the register must leave the request count unchanged.
+
 ## Explicit review routing
 
 For W3.4.1, run the [exception tests](../loan-user-agentic-python-service/tests/test_application_exceptions.py) with the application suite. The [Chrome tests](../e2e/tests/chatbot.spec.ts) matching `exception specialist` require simulated Mistral and review enabled. Use the [two-file walkthrough](W3.4.1_DEMO.md) separately for live calls.

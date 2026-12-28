@@ -13,7 +13,7 @@ URL = POLICY + "/exceptions"
 SHARE = "X-Share-Exception-Evidence"
 
 
-class ExceptionTests(PolicyFixture):
+class ExceptionFixture(PolicyFixture):
     def ready(self, complete=True):
         self.prepare(names=BUSINESS if complete else BUSINESS[:-1])
         if not complete:
@@ -31,6 +31,8 @@ class ExceptionTests(PolicyFixture):
     def read(self):
         return self.api.get(URL, headers=self.headers, params={"revision": 1})
 
+
+class ExceptionTests(ExceptionFixture):
     def test_complete_draft_uses_exact_policy_and_weekdays(self):
         self.ready()
         answer = self.review()

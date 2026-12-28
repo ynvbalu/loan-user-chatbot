@@ -38,6 +38,7 @@ export type Checklist = {
 export type PolicyResult = {
   verified_against_sources: boolean;
   exception_status: 'saved' | 'unavailable' | null;
+  hold_version: number;
   extraction_id: string; validation_id: string; revision: number;
   replayed: boolean; transfer_cancelled: boolean; model_calls: number;
   checklist: Checklist | null; issue: keyof typeof issues | null;
@@ -147,6 +148,8 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
       data.validation.checks.length !== 1 || typeof data.replayed !== 'boolean' ||
       typeof data.transfer_cancelled !== 'boolean' || ![0, 1].includes(data.model_calls) ||
       data.verified_against_sources !== verifying || (verifying && !data.checklist) ||
+      !Number.isSafeInteger(data.hold_version) || data.hold_version < 0 ||
+      (data.hold_version > 0 && data.exception_status !== 'saved') ||
       (data.exception_status !== null && (!verifying ||
         (data.exception_status !== 'saved' && data.exception_status !== 'unavailable'))) ||
       ((recovering || verifying) && !data.replayed) ||

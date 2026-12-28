@@ -1,5 +1,15 @@
 # Brainstorming and open questions
 
+## PR #77 · Is the previous date still usable after a rejected upload?
+
+The rejected file leaves the saved calendar unchanged, but the policy may have changed or another tab may have supplied a correction. A local read adds one request on that error path and lets the reviewer see the current evidence. If verification fails, hide the date and offer recovery.
+
+## W3.4.2 · How can a reviewer correct a hold?
+
+Adding one day for each entry would double-count duplicate paperwork and miss holds on newly reached days. Appending a correction could leave the earlier approval active. Instead a reviewer supplies a complete replacement for the same file. The calendar starts again at the verified completion date and the reviewer can inspect the source pages.
+
+The fixed training layout keeps the hold records local. Accepting arbitrary memos would require separate checks for authorization, dates and missing pages. Before durable handoffs, decide who can replace a register and how to retain superseded versions.
+
 ## PR #76 · What can change while the reviewer waits?
 
 The session lock protects the intake. It cannot prevent a policy file from changing while the model answers. Check the current sources again before saving a draft. When the reviewer verifies again, the server can distinguish a saved response from a timed-out attempt even if the browser lost the reply. Use that information to offer recovery or a manual check.

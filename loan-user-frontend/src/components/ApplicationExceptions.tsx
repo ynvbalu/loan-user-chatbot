@@ -3,16 +3,16 @@ import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, 
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import { readExceptions, type ExceptionResult } from '../services/exceptions';
 import type { PolicyResult } from '../services/policy';
+import { HoldUpload, ReviewCalendar } from './ReviewCalendar';
 
 type Props = {
   policy: PolicyResult; sessionId: string; url: string; busy: boolean;
   onBusy: (busy: boolean) => void; onCancelledTransfer: () => void;
-  onSaved: () => void; onInvalid: (restoreFocus: boolean) => void;
+  fileReference: string; onSaved: (version: number) => void; onInvalid: (restoreFocus: boolean) => void;
 };
 
 function ReviewDraft({ draft }: { draft: NonNullable<ExceptionResult['draft']> }) {
   const { missing } = draft.recommendation;
-  const dates = draft.counted_days;
   return <>
     <Typography variant="body2">{draft.product} · Application page {draft.product_page}</Typography>
     {missing.length ? <Alert severity="warning">
@@ -22,16 +22,7 @@ function ReviewDraft({ draft }: { draft: NonNullable<ExceptionResult['draft']> }
         {missing.map(name => <li key={name}>{name}</li>)}
       </Box>
       Timing stays blocked until all required items are documented.
-    </Alert> : <Box sx={{ bgcolor: 'action.hover', p: 1.25, borderRadius: 1, borderLeft: 3, borderColor: 'info.main' }}>
-      <Typography variant="subtitle2">First review · {dates[dates.length - 1]}</Typography>
-      <Typography variant="body2">Provisional date assuming no holds. Day zero is {draft.day_zero}.</Typography>
-      <Typography variant="body2" sx={{ mt: 0.5 }}>
-        Counted weekdays · {dates.join(' · ')}
-      </Typography>
-      <Typography variant="body2" sx={{ mt: 1, fontWeight: 600 }}>
-        Check the original documents and any full-day holds before relying on this date.
-      </Typography>
-    </Box>}
+    </Alert> : <ReviewCalendar draft={draft} />}
     <Box component="details" sx={{ '& summary': { cursor: 'pointer', color: 'primary.main', typography: 'body2' } }}>
       <summary>Evidence for this draft</summary>
       {draft.items.map(item => <Typography key={item.name} variant="body2" sx={{ mt: 0.5 }}>
@@ -46,8 +37,9 @@ function ReviewDraft({ draft }: { draft: NonNullable<ExceptionResult['draft']> }
 }
 
 export default function ApplicationExceptions({ policy, sessionId, url, busy, onBusy,
-  onCancelledTransfer, onSaved, onInvalid }: Props) {
+  onCancelledTransfer, onSaved, onInvalid, fileReference }: Props) {
   const [consent, setConsent] = useState(false);
+  const [registerError, setRegisterError] = useState(false);
   const [result, setResult] = useState<ExceptionResult>();
   const [phase, setPhase] = useState<'idle' | 'running' | 'recover' | 'saved' | 'unavailable'>(
     policy.exception_status ?? 'idle');
@@ -64,33 +56,53 @@ export default function ApplicationExceptions({ policy, sessionId, url, busy, on
     }
   }, [phase]);
 
-  async function run() {
+  async function run(file?: File) {
     const recovering = phase === 'recover' || phase === 'saved';
-    if (busy || active.current || (!recovering && !consent) || result || phase === 'unavailable') return;
+    if (busy || active.current || phase === 'unavailable') return;
+    if (file ? !result?.draft?.day_zero : !recovering && (!consent || result)) return;
     const controller = new AbortController();
     active.current = controller;
     const timer = window.setTimeout(() => controller.abort(), 65000);
     restoreFocus.current = panel.current?.contains(document.activeElement) ?? false;
     setPhase('running');
+    setRegisterError(false);
     onBusy(true);
     try {
-      const response = await fetch(url + '/exceptions?revision=' + policy.revision, {
-        method: recovering ? 'GET' : 'POST', cache: 'no-store', signal: controller.signal, redirect: 'error',
+      const readUrl = url + '/exceptions?revision=' + policy.revision;
+      const path = file ? url + '/exceptions/holds?revision=' + policy.revision + '&version=' + policy.hold_version :
+        readUrl;
+      const options = {
+        cache: 'no-store', signal: controller.signal, redirect: 'error',
         headers: { 'X-Review-Session': sessionId, 'X-Review-Request': policy.extraction_id,
-          'X-Validation-Request': policy.validation_id,
-          ...(!recovering && { 'X-Share-Exception-Evidence': 'mistral' }) },
+          'X-Validation-Request': policy.validation_id },
+      } as const;
+      let response = await fetch(path, {
+        ...options,
+        method: file ? 'PUT' : recovering ? 'GET' : 'POST', body: file,
+        headers: { ...options.headers,
+          ...(file ? { 'Content-Type': 'application/pdf', 'X-Training-Only': 'true' } :
+            !recovering && { 'X-Share-Exception-Evidence': 'mistral' }) },
       });
       if (active.current !== controller) return;
+      const rejected = !!file && [400, 413, 415, 422].includes(response.status);
+      if (rejected) {
+        // Invalid PDFs can fail before the server rechecks policy or the saved draft.
+        // Read back the current review without resending the file or authorizing a model call.
+        response = await fetch(readUrl, options);
+        if (active.current !== controller) return;
+      }
       if ([409, 410, 412, 422, 503, 504].includes(response.status)) {
         onInvalid(restoreFocus.current);
         return;
       }
-      const checked = response.ok && readExceptions(await response.json(), policy, recovering);
+      const checked = response.ok && readExceptions(await response.json(), policy, recovering || rejected,
+        fileReference, !!file && !rejected);
       if (!checked) throw new Error();
       if (active.current === controller) {
+        setRegisterError(rejected);
         setResult(checked);
         setPhase('idle');
-        if (policy.exception_status !== 'saved') onSaved();
+        onSaved(checked.draft?.register?.version ?? 0);
         if (checked.transfer_cancelled) onCancelledTransfer();
       }
     } catch {
@@ -111,15 +123,20 @@ export default function ApplicationExceptions({ policy, sessionId, url, busy, on
       phase === 'recover' || phase === 'saved' ? <>
         {phase === 'saved' ? <Typography variant="body2">A review is saved for this revision. No new model call.</Typography> :
           <Alert severity="warning">Could not confirm the draft. Check for a saved review without another model call.</Alert>}
-        <Button disabled={busy} onClick={run}>Recover exception review</Button>
+        <Button disabled={busy} onClick={() => run()}>Recover exception review</Button>
       </> : phase === 'unavailable' ? <Alert severity="warning">
         No saved exception review. Check the file manually or validate a new PDF.
       </Alert> : result ? <>
+        {registerError && <Alert severity="warning">
+          Register rejected. Check the file reference, page numbers and entries. Showing the latest verified calendar.
+        </Alert>}
         <Typography variant="caption">Revision {result.revision} · {result.replayed ? 'Recovered locally' :
           result.model_calls ? '1 Mistral call' : 'No model call'}</Typography>
         {result.transfer_cancelled && <Alert severity="info">Pending transfer cancelled.</Alert>}
         {result.draft ? <ReviewDraft draft={result.draft} /> :
           <Alert severity="warning">Manual review needed. Check the receipts and policy sources before proceeding.</Alert>}
+        {result.draft?.day_zero && fileReference && <HoldUpload fileReference={fileReference}
+          replacing={!!result.draft.register} busy={busy} onApply={run} />}
       </> : <>
         <Typography variant="body2">Check for missing receipts and prepare the next step for a reviewer.</Typography>
         <FormControlLabel control={<Checkbox size="small" checked={consent} disabled={busy}
@@ -129,7 +146,7 @@ export default function ApplicationExceptions({ policy, sessionId, url, busy, on
         <Typography variant="caption" color="text.secondary">
           Up to one paid call. Dates and amounts stay local. Starting clears a pending transfer.
         </Typography>
-        <Button variant="contained" disableElevation disabled={busy || !consent} onClick={run}>
+        <Button variant="contained" disableElevation disabled={busy || !consent} onClick={() => run()}>
           Review exceptions
         </Button>
       </>}

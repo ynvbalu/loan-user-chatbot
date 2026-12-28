@@ -1,5 +1,27 @@
 # Implementation progress
 
+## 2026-12-28 · W3.4.2 review of PR #77
+
+**Full regression.** All 759 Python tests passed in each of eight configurations and again in the locked environment. All nine Java tests, 279 simulated Chrome scenarios and 22 focused Chrome reruns passed. Lint, both TypeScript projects, the production build, Poetry lock validation and the wheel build passed. The existing Vite bundle-size warning remains. Policy quotes, four financial previews, 73 cached financial chunks and 60 saved experiment rows passed offline checks.
+
+**Findings and fixes.** A rejected register could bring back a date without a fresh policy check. A stale verification could also lower the version after a correction. Both failures reproduced in Chrome. The browser now checks the saved review by GET after a rejection and hides the date if verification fails or the version goes backwards. Two simulated recovery cases also returned HTTP 200 for inconsistent saved evidence. Rechecking the file reference and page order now rejects those records with HTTP 412.
+
+**Additional checks.** All ten hold tests passed. Four simultaneous identical submissions saved one version. Two competing updates produced one success and one conflict. A corrected file reference accepted only its matching register, and reopening the choice cleared the review. The browser accepted ten valid results and withheld 134 altered variants. An independent calendar check matched 1,200 generated registers and their baselines. The four regenerated example PDFs matched the live walkthrough inputs byte for byte.
+
+**Scope.** These checks used fictional records and simulated providers on macOS. The [live evidence](W3.4.2_HOLDS_EVIDENCE.pdf) comes from the earlier walkthrough. This review made no new paid calls. Windows and the separate optional live dashboard smoke test were not run.
+
+## 2026-12-28 · W3.4.2 documented holds and deadline recalculation
+
+**Demo evidence.** The [three-page report](W3.4.2_HOLDS_EVIDENCE.pdf) follows one fictional business file through the live C01 and C02 checks. Five cropped screenshots show how to verify each date without exposing the rest of the desktop.
+
+**Change.** Added a versioned training register to complete exception drafts. The service rechecks sources, matches the application reference and rebuilds the calendar from day zero. The widget independently checks dates and shows the original date, counted weekdays, exclusions and page evidence. The [walkthrough](W3.4.2_DEMO.md) covers the sample generator, consent steps, replacement and recovery.
+
+**Live frontend.** Initial Mistral authentication failed with 401. After a private local key update and service restart, a dedicated Chrome session completed three successful Mistral requests for extraction, policy and exception review. The fictional business file had four receipts. December 9 remained day zero. Two entries for Friday and one weekend entry moved December 15 to 16. Recovery kept the 16th. Replacing the register with a half day restored the 15th. No model requests occurred during those changes. The narrated recording stays local.
+
+**Mac checks.** All 758 Python tests passed in each of eight configurations and in the locked environment, including nine new hold cases. All 130 application tests, nine Java tests, 20 focused browser tests and the complete 277-case simulated Chrome matrix passed. Frontend lint, TypeScript, configuration checks, production build, Poetry validation and wheel build passed. Policy excerpts, four financial previews, the 73-chunk local financial index and 60 saved evaluation rows were checked offline.
+
+**Troubleshooting and limits.** Fixed component styling type errors and separated the production build from browser runs that share its output. The Vite bundle-size warning remains. Windows and unrelated optional live-provider suites were not run. The training register requires a human source check. Durable case history, referral evidence and the consolidated brief remain open.
+
 ## 2026-12-23 · W3.4.1 review of PR #76
 
 **Findings and fixes.** Changing the four-day rule during the simulated model call reproduced a stale date. The API now rechecks sources before saving a result and retains the one-call limit if that check fails. The browser now hides findings when the review expires or verification becomes unavailable, restores keyboard focus to **Retry verification** and offers read-only recovery after **Verify again**. An attempt without a saved response directs the reviewer to a manual check.

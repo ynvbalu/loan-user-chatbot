@@ -222,6 +222,8 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
   const verificationAction = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const hasResult = !!result;
+  const reference = data.answers.find(answer => answer.key === 'reference')?.value ??
+    fields.find(field => field.key === 'reference')?.evidence[0]?.value;
 
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
   useEffect(() => {
@@ -262,7 +264,8 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
       if (response.status === 410) { setPhase('expired'); return; }
       if ([409, 422].includes(response.status)) { setPhase('stale'); return; }
       const checked = response.ok && readPolicy(await response.json(), data, fields, recovering, verifying);
-      if (!checked) throw new Error();
+      // A verification for this same intake must never roll back a corrected register.
+      if (!checked || (result && checked.hold_version < result.hold_version)) throw new Error();
       if (active.current === controller) {
         onResult(checked);
         setPhase('idle');
@@ -311,7 +314,8 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
         <Findings report={result.checklist} verified={result.verified_against_sources} />
         {result.verified_against_sources && <ApplicationExceptions policy={result} sessionId={sessionId}
           url={url} busy={busy} onBusy={onBusy} onCancelledTransfer={onCancelledTransfer}
-          onSaved={() => onResult({ ...result, exception_status: 'saved' })}
+          fileReference={reference ?? ''}
+          onSaved={version => onResult({ ...result, exception_status: 'saved', hold_version: version })}
           onInvalid={restore => {
             restoreFocus.current = restore;
             onResult(result, true);
