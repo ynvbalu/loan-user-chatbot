@@ -1,5 +1,29 @@
 # Implementation progress
 
+## 2026-12-29 · W3.4.5 review of PR #80
+
+**Findings and fixes.** A malformed risk section could block the whole brief. A missing rule could prompt a request for a new report even when the file owner had supplied a valid one. The brief now retains the validated rows, page references, critical warning and independently supported calendar. It withholds the tier and role and asks for a policy check. An unreadable checklist or timing rule invalidates the calendar. The browser also hides the old date during a service outage and preserves a known critical warning while the user retries.
+
+**Evidence.** Three new API tests reproduced the defects before the fixes. Three new Chrome scenarios covered the fallback, report validation and recovery. The browser validator accepted 117 service responses across complete and partial applications, amounts, currencies, holds and policy gaps. It rejected 1,197 altered responses. All six inputs to the [live demonstration](W3.4.5_BRIEF_EVIDENCE.pdf) reproduced byte for byte. This review used simulated providers and made no new paid calls.
+
+**Independent checks.** The five browser policy references matched the training sources. Four financial previews, the cached policy and financial indexes and 60 stored v8 evaluation rows passed offline. ESLint, TypeScript, the production build, Poetry lock and wheel checks passed. The existing bundle-size warning remains.
+
+**Regression on macOS.** All 793 Python tests passed in each of eight configurations and in the locked environment. All nine Java tests and 297 Chrome scenarios passed (115, 66, 58 and 58). Windows and the separate paid dashboard smoke test were skipped.
+
+## 2026-12-28 · W3.4.5 consolidated review brief
+
+**Demo evidence.** The [five-page report](W3.4.5_BRIEF_EVIDENCE.pdf) shows the missing receipt, both review dates, source records, corrected calendar and critical alert in the chatbot.
+
+**Change.** The existing Application PDF panel now offers **View review brief**. A single local read checks the selected application facts, current rules, receipts, holds and flag report together. The draft explains the next action and lets the reviewer inspect source pages and calculations. Stale evidence requires a recheck. The brief makes no assignment, notification or credit decision.
+
+**Live Chrome walkthrough.** The [worked example](W3.4.5_DEMO.md) used two fictional BN-1207 PDFs. Six Mistral calls succeeded across extraction, policy selection and exception review. The partial file needed a cash-flow summary. The replacement file showed December 15, then December 16 with one full-day hold. A repeated open flag counted once and suggested a senior loan officer. Correcting the hold to a half day restored December 15. A critical event took priority and raised the suggested role to credit committee. Five brief reads and four register updates made no model calls. The narrated replay and six inputs remain outside Git.
+
+**Regression.** Eight new Python tests and four new Chrome scenarios passed. All 790 Python tests passed in each of eight configurations and the locked environment. All nine Java tests and 294 Chrome scenarios passed (112, 66, 58 and 58).
+
+**Build and data checks.** ESLint, both TypeScript projects, the production build, Poetry lock and wheel checks passed. The first type check caught an unsupported typography prop. Moving the style to `sx` fixed it. Vite still warns about bundle size. Four offline financial previews, the cached indexes, 60 saved evaluation rows and policy references passed.
+
+**Scope.** Regression tests used simulated providers on macOS. Windows and the separate paid dashboard smoke test were skipped. A replacement application starts a fresh extraction. Saving the case across restarts and recording a human decision remain future work.
+
 ## 2026-12-28 · W3.4.4 review of PR #79
 
 **Currency selection.** With CAD 48,000 on the first page and USD 48,000 on the second, selecting USD still returned `usd_required`. The service and browser now match the confirmed currency to its amount citation. A separate Chrome regression confirmed both page references for USD 49,000 on page 2. Selecting CAD still withholds the role. A single flag entry now has a singular label.

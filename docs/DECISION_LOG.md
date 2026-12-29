@@ -2,6 +2,10 @@
 
 Status as of 2026-12-28. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D92 · Assemble the brief from checked findings
+
+**Adopted · 2026-12-28.** The three specialists already supply the facts, policy choices and exception checks. A local read checks them together and derives the next human action. This avoids a fourth model request and keeps the calendar reproducible. A critical event takes priority even when a receipt is missing. An unverified rule cannot supply a date or role. Reviewers must reopen the draft after editing evidence.
+
 ## D91 · Keep the amount tied to the confirmed currency
 
 **Adopted · 2026-12-28.** When several citations support one number, prefer the matching currency citation and check the page again in the browser. The service keeps the original unit private to the extraction. A confirmed non-USD choice still requires manual review. If the authority table is unreadable, preserve the separately verified flag assessment and withhold the role on both submission and recovery.

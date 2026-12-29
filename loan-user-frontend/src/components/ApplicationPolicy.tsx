@@ -7,6 +7,8 @@ import type { Answers } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
 import { issues, readPolicy, type Checklist, type Edition, type PolicyResult } from '../services/policy';
 import ApplicationExceptions from './ApplicationExceptions';
+import ReviewBriefButton from './ReviewBrief';
+import { SavedCriticalWarning } from './FlagReview';
 import { requestEvidence } from '../services/referral';
 
 type Props = {
@@ -293,6 +295,7 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
       : phase === 'expired' ? <Alert severity="warning">No saved policy result. Validate and extract the PDF again.</Alert>
       : phase === 'stale' ? <Button ref={verificationAction} onClick={onRefresh} disabled={busy}>Reload latest intake</Button>
       : withheld ? <>
+        {result?.flag_urgent && <SavedCriticalWarning version={result.flag_version} />}
         <Alert severity="warning">Could not verify the saved evidence. Findings are hidden. Retry or review the sources manually.</Alert>
         <Button ref={verificationAction} onClick={run} disabled={busy}>Retry verification</Button>
       </> : result ? <>
@@ -326,6 +329,14 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
             onResult(result, true);
           }} />}
       </>}
+      {(result.issue || result.exception_status === 'saved') && <ReviewBriefButton
+        key={[result.extraction_id, result.revision, result.hold_version, result.flag_version].join('/')}
+        policy={result} sessionId={sessionId} url={url} intake={data} fields={fields} busy={busy} onBusy={onBusy}
+        onInvalid={() => {
+          if (result.issue) return setPhase('stale');
+          restoreFocus.current = true;
+          onResult(result, true);
+        }} />}
     </> : phase === 'pending' ? <LinearProgress aria-label="Checking policy" />
       : phase === 'recover' ? <>
         <Alert severity="warning">Could not verify the result. Recovery checks for a saved response only.</Alert>

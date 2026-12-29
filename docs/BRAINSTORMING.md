@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## W3.4.5 · What belongs in a single review?
+
+Combining separate screen results could pair a corrected calendar with an earlier flag report. Recheck them under the same session lock and show the current versions together. Let the processor expand the receipts and rules without losing the next action. Durable decisions and recovery across restarts remain separate work.
+
 ## PR #79 · Which page supports the confirmed currency?
 
 Equal figures in CAD and USD can give one numeric amount and two currency choices. Always citing the first page would make page order determine whether a referral appears. Prefer the amount on the confirmed currency's page with the same quote. Keep an explicit amount selection when the figures differ.

@@ -183,7 +183,7 @@ def assess_history(snapshot: dict, reports: tuple[FlagReport, ...], reference: s
     for report in validated_reports(reports, reference, start, snapshot["as_of"]):
         try:
             edition, clauses = retrieve(snapshot, "RISK-008", report.assessed, sections=("1", "2", "5", "6"))
-        except (ValueError, IngestionError, KeyError) as exc:
+        except (ValueError, IngestionError, KeyError, TypeError, AttributeError) as exc:
             raise UnverifiedFlagPolicy from exc
         if digest([edition.model_dump(), *[c.model_dump() for c in clauses]]) != REVIEWED_RULES:
             raise UnverifiedFlagPolicy("Unreviewed exception policy")

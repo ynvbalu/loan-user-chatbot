@@ -1,8 +1,8 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.4.4 · Referral role selection by amount and tier**
+**W3.4.5 · Consolidated review brief**
 
-See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). Prioritize documented exceptions and an integrated review brief before optional tools or additional frameworks.
+See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). The [current brief](W3.4.5_DEMO.md) lasts for this session. A replacement PDF starts a fresh extraction. Saving the case across restarts and recording a human decision are still planned.
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -38,7 +38,7 @@ Use the fictional case in [DOC-012, pages 2 and 6](../loan-user-agentic-python-s
 
 **Example draft after the hold**
 
-> Business file · Intake complete on Dec 9. First review due Dec 16. The approved full-day hold on Dec 11 moved the deadline by one business day. Please verify the hold record before accepting this brief. Sources are DOC-012 §01 and §07, and SLA-009 v2.0 §01–02.
+> Business file · Intake complete on Dec 9. First review due Dec 16. The approved full-day hold on Dec 11 moved the deadline by one business day. Please verify the hold record before relying on this date. See application page 1, hold register pages 1–2, DOC-012 v1.0 §§1–2 and SLA-009 v2.0 §§1–2.
 
 The demo should link each case fact to its own synthetic document and page. The policy examples above illustrate the expected result. They cannot supply missing facts about a new file.
 
@@ -180,6 +180,16 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
 
+## W3.4.5 · Consolidated review brief
+
+**PR #80 checks.** Exercise missing and malformed RISK-008 sections separately from an invalid flag report. Keep validated rows and critical attention visible while withholding unsupported tiers and roles. Require fresh verification when a checklist or timing source becomes unreadable. Confirm recovery without another model call.
+
+Bring the three specialists' findings into one read-only draft in the existing chatbot. Recheck the selected application terms, current policy, receipt evidence, holds and flag report under the session lock. Include page references and a prioritized next step for a person. Keep the draft local to the current session.
+
+- Show a specific evidence request when a receipt is missing. Support manual review when policy or exception checks cannot establish a result. Withhold unsupported dates and roles.
+- Reproduce December 15, the documented hold moving it to December 16, and the corrected calendar. Keep urgency visible with incomplete flags. Cite the report and the matrix for a supported role.
+- Reject mismatched identities, versions, changed evidence and altered responses. Verify keyboard and mobile use, reopening, corrections and reset. Opening the brief must not call a model, approve a loan, assign work, change a transfer or save a decision.
+
 ## W3.4.4 · Referral role selection by amount and tier
 
 **PR #79 checks.** Exercise the same figure in CAD and USD on separate pages. Follow the confirmed currency and keep an explicit amount choice intact. With malformed AUTH-007 evidence, test submission and recovery of the critical flag independently of the role.
@@ -306,7 +316,7 @@ Deliver one independently testable change at a time. Proposed file locations are
 | **W3.1.1–W3.1.5** · Foundation | Python dependency files, `src/api/routes.py` and proposed `src/review/` modules. | All exits terminate, disabled mode preserves existing behavior and the review tool list contains no business writes. |
 | **W3.2.1–W3.2.4** · Intake | Attachment control in [ChatbotWidget](../loan-user-frontend/src/components/ChatbotWidget.tsx), upload validation, PDF extraction and clarification. | Show the source page for each usable field. Reject unsupported input and ask only for missing evidence. |
 | **W3.3.1–W3.3.5** · Policy | Adapt the [retriever](../loan-user-agentic-python-service/src/rag/retriever.py) and [citations](../loan-user-agentic-python-service/src/rag/citations.py) for scoped checks, rule selection, verification and conflict handling. | Choose the applicable edition and preserve table conditions. Missing, conflicting or historical evidence cannot produce an unsupported result. |
-| **W3.4.1–W3.4.4** · Exceptions | Add deterministic checks, flag reconciliation, role referral and the structured review brief. | Reproduce the worked example. Block unsupported fields and explain exceptions with evidence. |
+| **W3.4.1–W3.4.5** · Exceptions | Add deterministic checks, flag reconciliation, role referral and the structured review brief. | Reproduce the worked example. Block unsupported fields and explain exceptions with evidence. |
 | **W3.5.1–W3.5.5** · Human review | Add reviewer decisions, interrupts, SQLite checkpoints, resume and a minimal event history. | Resume after restart, reject stale decisions and demonstrate that one acceptance closes only one revision with no loan mutation. |
 | **W3.6.1–W3.6.6** · Frontend | Complete the attachment experience, step progress, expandable execution details, cited brief, review controls and [metrics](../loan-user-agentic-python-service/src/core/metrics_store.py). | Complete the workflow by keyboard in the existing widget. Expanding details makes no provider request. Replayed responses do not double-count usage. |
 | **W3.7** · Evaluation | Run the [30-case scorecard](WEEK3_EVALUATION_PLAN.md), existing regression suites and a separately approved live demonstration. | Report every outcome, failures and skipped tests. Reproduce the pause, correction, timeout and human handoff paths. |
