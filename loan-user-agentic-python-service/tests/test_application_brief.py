@@ -101,6 +101,54 @@ class BriefTests(ExceptionFixture):
         self.assertEqual(body["flags"]["referral"], "matrix_unverified")
         self.assertEqual(body["review"]["draft"]["baseline"], "2026-12-15")
 
+    def test_unreadable_flag_rule_preserves_latest_critical_page_and_calendar(self):
+        self.start()
+        self.upload(flags.URL, flags.report(flags.ZERO))
+        self.upload(flags.URL, flags.report("Open count | 0", "Critical | Yes"), 1)
+        rule = self.rules.return_value["active"]["RISK-008@1.0"]
+        sections = rule["sections"]
+        for broken in (None, [dict(sections[0], text=None), *sections[1:]]):
+            with self.subTest(sections_missing=broken is None):
+                rule["sections"] = broken
+                response = self.brief(flag=2)
+                self.assertEqual(response.status_code, 200)
+                body = response.json()
+                self.assertEqual(body["action"], "urgent")
+                self.assertIsNone(body["flags"])
+                self.assertTrue(body["policy"]["flag_urgent"])
+                self.assertEqual(body["unassessed_report"]["rows"][-1],
+                                 {"key": "Critical", "value": "Yes", "page": 2, "closed": None})
+                self.assertEqual(body["review"]["draft"]["counted_days"][-1], "2026-12-15")
+        rule["sections"] = sections
+        restored = self.brief(flag=2).json()
+        self.assertIsNone(restored["unassessed_report"])
+        self.assertEqual(restored["flags"]["referral"]["role"], "Credit committee")
+        self.model.invoke.assert_called_once()
+
+    def test_missing_risk_rule_requires_policy_check_instead_of_a_new_report(self):
+        self.start()
+        self.upload(flags.URL, flags.report(flags.ZERO))
+        del self.rules.return_value["active"]["RISK-008@1.0"]
+        body = self.brief(flag=1).json()
+        self.assertEqual(body["action"], "check_flag_policy")
+        self.assertIsNone(body["flags"])
+        self.assertEqual(body["unassessed_report"]["file_reference"], "BN-911")
+        self.assertFalse(body["policy"]["flag_urgent"])
+
+    def test_unreadable_timing_or_checklist_withholds_stale_brief_and_allows_recheck(self):
+        self.start()
+        for key in ("SLA-009@2.0", "DOC-012@1.0"):
+            with self.subTest(document=key):
+                section = self.rules.return_value["active"][key]["sections"][0]
+                original = section["text"]
+                section["text"] = None
+                response = self.brief()
+                self.assertEqual(response.status_code, 412)
+                self.assertNotIn("2026-12-15", response.text)
+                section["text"] = original
+                self.assertEqual(self.brief().status_code, 200)
+        self.model.invoke.assert_called_once()
+
     def test_conflicting_policy_gives_a_handoff_without_inventing_a_deadline(self):
         self.prepare()
         self.rules.return_value["active"]["SLA-009@3.0"] = dict(

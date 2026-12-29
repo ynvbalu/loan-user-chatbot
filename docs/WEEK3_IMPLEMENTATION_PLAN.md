@@ -182,6 +182,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.4.5 · Consolidated review brief
 
+**PR #80 checks.** Exercise missing and malformed RISK-008 sections separately from an invalid flag report. Keep validated rows and critical attention visible while withholding unsupported tiers and roles. Require fresh verification when a checklist or timing source becomes unreadable. Confirm recovery without another model call.
+
 Bring the three specialists' findings into one read-only draft in the existing chatbot. Recheck the selected application terms, current policy, receipt evidence, holds and flag report under the session lock. Include page references and a prioritized next step for a person. Keep the draft local to the current session.
 
 - Show a specific evidence request when a receipt is missing. Support manual review when policy or exception checks cannot establish a result. Withhold unsupported dates and roles.

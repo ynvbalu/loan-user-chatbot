@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #80 review.** Verify that a broken risk rule preserves the report, critical warning and supported calendar. Hide stale deadlines when the timing source fails. Ask the reviewer to check the policy when a valid report cannot be assessed.
+
 **W3.4.5 · Consolidated review brief.** Open one cited draft from the existing application review. Recheck the current revision, receipts, calendar and optional referral together. Show the next human action, including missing evidence and urgent cases. Test stale changes and recovery without new model calls.
 
 **PR #79 review.** Verify that the amount page follows the confirmed currency when two pages show equal amounts in different currencies. Check that an unreadable authority table withholds only the role and preserves any urgent warning.

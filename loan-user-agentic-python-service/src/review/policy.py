@@ -18,7 +18,7 @@ from src.core.token_usage import track_usage, usage_context
 from src.core.turn_deadline import Deadline, deadline, remaining
 from src.rag import chat
 from src.rag.ingestion import DuplicateSection, ingest
-from src.rag.manifest import OverlappingEditions
+from src.rag.manifest import IngestionError, OverlappingEditions
 
 from .application_fields import Evidence, ExtractionResult, normalize_value
 from .clarification import Clarifications
@@ -240,7 +240,8 @@ class PolicyGraph:
         evidence = _selected_evidence(source, intake)
         try:
             _check_sources(saved.checklist, evidence, (library or Library()).snapshot)
-        except (OverlappingEditions, DuplicateSection) as exc:
+        except (IngestionError, KeyError, TypeError, AttributeError) as exc:
+            # An unreadable checklist or timing row invalidates the saved calendar.
             raise ValueError("Cannot confirm the applicable policy") from exc
         return saved.model_copy(update={"verified_against_sources": True, "replayed": True,
                                         "model_calls": 0, "transfer_cancelled": False})

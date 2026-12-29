@@ -18,6 +18,7 @@ const actions = {
   manual_review: 'Ask a person to check the file and the applicable rules before continuing.',
   request_receipts: 'Ask the file owner for the missing documents and their receipt dates.',
   check_flags: 'Obtain a corrected, signed flag report and recheck the risk rules.',
+  check_flag_policy: 'Ask the policy owner to verify RISK-008 before assigning a tier or suggesting a reviewer.',
   check_authority: 'Confirm the review limits with the policy owner before choosing a reviewer.',
   check_documents: 'Verify the original documents and any holds before relying on the review date.',
 };
@@ -35,6 +36,7 @@ function Summary({ brief, request }: { brief: ReviewBrief; request: RequestEvide
   const draft = review?.draft;
   const report = policy.checklist;
   const current = flags?.assessments[flags.version - 1];
+  const flagReport = current?.report ?? brief.unassessed_report;
   const missing = draft?.recommendation.missing ?? [];
   const days = draft?.counted_days ?? [];
   const excluded = draft?.excluded_days ?? [];
@@ -76,7 +78,7 @@ function Summary({ brief, request }: { brief: ReviewBrief; request: RequestEvide
     </Box>}
     {draft && <Box>
       {!policy.flag_version ? <Typography variant="body2">No flag report. Add one if a referral is needed.</Typography> :
-        !current ? <Alert severity="warning">Cannot verify the flag rules. Ask a reviewer to check the report.</Alert> :
+        !current ? <Alert severity="warning">Cannot verify the flag rules. Only the reported entries are shown.</Alert> :
         <>
           {current.problems.map(issue => <Typography variant="body2" key={issue}>{flagIssues[issue]}</Typography>)}
           {typeof referral === 'string' && current.tier && <Typography variant="body2">{unavailable[referral]}</Typography>}
@@ -107,9 +109,9 @@ function Summary({ brief, request }: { brief: ReviewBrief; request: RequestEvide
         {draft.register.entries.map((row, i) => <Row key={i} label={row.reference + ' · ' + row.day}
           value={[row.reason, row.status, row.duration, 'Page ' + row.page].join(' · ')} />)}
       </>}
-      {current && <>
-        <Typography component="h4" variant="subtitle2">Flag report v{flags?.version} · {current.report.assessed}</Typography>
-        {current.report.rows.map((row, i) => <Row key={i} label={row.key}
+      {flagReport && <>
+        <Typography component="h4" variant="subtitle2">Flag report v{policy.flag_version} · {flagReport.assessed}</Typography>
+        {flagReport.rows.map((row, i) => <Row key={i} label={row.key}
           value={[row.value, row.closed, 'Page ' + row.page].filter(Boolean).join(' · ')} />)}
       </>}
       {sources.length > 0 && <Typography component="h4" variant="subtitle2">Training policies</Typography>}
@@ -149,7 +151,7 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
         headers: { 'X-Review-Session': sessionId, 'X-Review-Request': policy.extraction_id,
           'X-Validation-Request': policy.validation_id } });
       if (active.current !== controller) return;
-      if ([409, 410, 412, 422].includes(response.status)) return onInvalid();
+      if ([409, 410, 412, 422, 503, 504].includes(response.status)) return onInvalid();
       const checked = response.ok && readBrief(await response.json(), policy, intake, fields);
       if (!checked) throw new Error();
       if (active.current === controller) setBrief(checked);

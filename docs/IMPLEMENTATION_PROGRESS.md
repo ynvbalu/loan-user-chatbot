@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-29 · W3.4.5 review of PR #80
+
+**Findings and fixes.** A malformed risk section could block the whole brief. A missing rule could prompt a request for a new report even when the file owner had supplied a valid one. The brief now retains the validated rows, page references, critical warning and independently supported calendar. It withholds the tier and role and asks for a policy check. An unreadable checklist or timing rule invalidates the calendar. The browser also hides the old date during a service outage and preserves a known critical warning while the user retries.
+
+**Evidence.** Three new API tests reproduced the defects before the fixes. Three new Chrome scenarios covered the fallback, report validation and recovery. The browser validator accepted 117 service responses across complete and partial applications, amounts, currencies, holds and policy gaps. It rejected 1,197 altered responses. All six inputs to the [live demonstration](W3.4.5_BRIEF_EVIDENCE.pdf) reproduced byte for byte. This review used simulated providers and made no new paid calls.
+
+**Independent checks.** The five browser policy references matched the training sources. Four financial previews, the cached policy and financial indexes and 60 stored v8 evaluation rows passed offline. ESLint, TypeScript, the production build, Poetry lock and wheel checks passed. The existing bundle-size warning remains.
+
+**Regression on macOS.** All 793 Python tests passed in each of eight configurations and in the locked environment. All nine Java tests and 297 Chrome scenarios passed (115, 66, 58 and 58). Windows and the separate paid dashboard smoke test were skipped.
+
 ## 2026-12-28 · W3.4.5 consolidated review brief
 
 **Demo evidence.** The [five-page report](W3.4.5_BRIEF_EVIDENCE.pdf) shows the missing receipt, both review dates, source records, corrected calendar and critical alert in the chatbot.

@@ -23,8 +23,9 @@ class ReviewBrief(Contract):
     policy: PolicyResult
     review: ExceptionResult | None
     flags: FlagResult | None
+    unassessed_report: FlagReport | None = Field(default=None, repr=False)
     action: Literal["urgent", "manual_review", "request_receipts", "check_flags",
-                    "check_authority", "check_documents"]
+                    "check_flag_policy", "check_authority", "check_documents"]
     model_calls: Literal[0] = 0
 
 
@@ -72,6 +73,7 @@ def assemble_brief(source: ExtractionResult, intake: Clarifications, policy: Pol
     review.check_against(policy, register)
     version = register.version if register else 0
     flags = None
+    unassessed = None
     if reports:
         if not review.draft:
             raise ValueError("Missing draft")
@@ -80,8 +82,8 @@ def assemble_brief(source: ExtractionResult, intake: Clarifications, policy: Pol
             flags = checked_flags(snapshot, reports, reference, policy, source, intake, version,
                                   replayed=True, cancelled=False)
         except UnverifiedFlagPolicy:
-            # Keep the confirmed critical warning independently of the unavailable tier.
-            flags = None
+            # The validated report still supports an alert and its page, but no tier or role.
+            unassessed = reports[-1]
     urgent = bool(reports and reports[-1].urgent)
     if urgent:
         action = "urgent"
@@ -89,14 +91,16 @@ def assemble_brief(source: ExtractionResult, intake: Clarifications, policy: Pol
         action = "manual_review"
     elif review.draft.recommendation.missing:
         action = "request_receipts"
-    elif reports and (not flags or not flags.assessments[-1].tier):
+    elif unassessed:
+        action = "check_flag_policy"
+    elif flags and not flags.assessments[-1].tier:
         action = "check_flags"
     elif flags and isinstance(flags.referral, str):
         action = "check_authority"
     else:
         action = "check_documents"
     return ReviewBrief(
-        facts=facts, action=action, flags=flags,
+        facts=facts, action=action, flags=flags, unassessed_report=unassessed,
         policy=policy.model_copy(update={"exception_status": "saved", "hold_version": version,
                                          "flag_version": len(reports), "flag_urgent": urgent}),
         review=review.model_copy(update={"replayed": True, "model_calls": 0, "transfer_cancelled": False}),

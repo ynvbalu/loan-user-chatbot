@@ -11,8 +11,9 @@ export const issues = {
   count_mismatch: 'The count does not match the distinct open IDs. Check the list and total.',
 };
 type Row = { page: number; key: string; value: string; closed: string | null };
+export type FlagReport = { file_reference: string; assessed: string; page_count: number; rows: Row[] };
 type Assessment = {
-  report: { file_reference: string; assessed: string; page_count: number; rows: Row[] };
+  report: FlagReport;
   urgent: boolean; tier: 'High' | 'Standard' | 'Elevated' | null; problems: (keyof typeof issues)[];
   open_ids: string[]; closed_ids: string[]; disputed_ids: string[];
 };
@@ -27,9 +28,8 @@ function matches(actual: string[], expected: string[]) {
   return Array.isArray(actual) && actual.length === expected.length && expected.every((s, i) => actual[i] === s);
 }
 
-// Derive the treatment independently from the cited rows before displaying a tier or urgency.
-function consistent(a: Assessment) {
-  const { rows, assessed } = a.report;
+// A report can support a critical warning even when the tier policy is unavailable.
+function reportDetails({ rows, page_count }: FlagReport) {
   if (!Array.isArray(rows) || rows.length < 1 || rows.length > 100) return false;
   const critical = new Set<string>(), counts = new Set<string>();
   const groups = new Map<string, Set<string>>();
@@ -54,7 +54,24 @@ function consistent(a: Assessment) {
       groups.set(row.key, statuses);
     }
   }
-  if (page !== a.report.page_count) return false;
+  if (page !== page_count) return false;
+  return { critical, counts, groups };
+}
+
+export function validUnassessedReport(report: FlagReport | null, policy: PolicyResult, file: string) {
+  const checklist = policy.checklist;
+  if (!report || !checklist || report.file_reference !== file || !isDay(report.assessed) ||
+      report.assessed < checklist.application_date || report.assessed > checklist.as_of) return false;
+  const details = reportDetails(report);
+  return !!details && details.critical.has('Yes') === policy.flag_urgent;
+}
+
+// Derive the treatment independently from the cited rows before displaying a tier or urgency.
+function consistent(a: Assessment) {
+  const details = reportDetails(a.report);
+  if (!details) return false;
+  const { critical, counts, groups } = details;
+  const { assessed } = a.report;
   const problems = new Set<keyof typeof issues>();
   const urgent = critical.has('Yes');
   if (!critical.size || critical.has('Unknown')) problems.add('critical_missing');

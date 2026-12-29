@@ -4,6 +4,8 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Consolidated review brief
 
+For the PR #80 regression, simulate an unreadable RISK-008 section after saving a two-page critical report. Verify the alert, cited page and supported date remain visible while the tier and referral are withheld. With a noncritical report the next step asks the policy owner to verify the rule. Reject mismatched files, dates, incomplete pages and contradictory critical status. Check that failed timing verification hides the old calendar and preserves a known alert. Retry verification and reopen the brief without another model call.
+
 Follow the [worked walkthrough](W3.4.5_DEMO.md). Verify December 15, then December 16 with a duplicated full-day hold, then December 15 with a half-day correction. Check that the referral survives the correction. Keep a critical event visible even if the count or a receipt is missing. Try a policy gap, an altered page, a stale register and a new chat. Open the brief by keyboard at 375 pixels, expand a clause and close it. One opening should perform one read. Expanding evidence should make no requests.
 
 ## Referral roles

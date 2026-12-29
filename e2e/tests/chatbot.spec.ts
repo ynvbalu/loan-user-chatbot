@@ -1013,6 +1013,78 @@ if (reviewEnabled) {
       await expect(urgent).not.toContainText('Credit committee');
     });
 
+    test('review brief keeps cited critical evidence when the tier policy cannot be verified', async ({ page }) => {
+      const { policy, review } = await openExceptions(page);
+      const flags = await uploadFlags(review, ['Open count | 0'], ['Critical | Yes']);
+      await expect(flags).toContainText('Credit committee');
+      const endpoint = applicationUrl + '/extract/policy/brief*';
+      for (const change of ['file', 'date', 'page', 'urgent', 'missing', 'valid']) {
+        await page.route(endpoint, async route => {
+          const response = await route.fetch();
+          const json = await response.json();
+          const report = json.flags.assessments[0].report;
+          json.flags = null;
+          json.unassessed_report = change === 'missing' ? null : report;
+          if (change === 'file') report.file_reference = 'OTHER';
+          if (change === 'date') report.assessed = '2025-12-10';
+          if (change === 'page') report.rows.pop();
+          if (change === 'urgent') report.rows[1].value = 'No';
+          await route.fulfill({ response, json });
+        }, { times: 1 });
+        if (change !== 'valid') {
+          await policy.getByRole('button', { name: 'View review brief' }).click();
+          await expect(policy).toContainText('Could not verify the brief');
+          await expect(page.getByRole('dialog', { name: /Review brief/ })).toHaveCount(0);
+        }
+      }
+      const brief = await openBrief(page, policy);
+      await expect(brief).toContainText('Immediate human attention');
+      await expect(brief).toContainText('Cannot verify the flag rules');
+      await expect(brief).toContainText('First review · 2026-12-15');
+      await expect(brief).not.toContainText('Credit committee');
+      await brief.getByText('Sources and calculations').press('Enter');
+      await expect(brief.getByText('Yes · Page 2', { exact: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(await openBrief(page, policy)).toContainText('Credit committee');
+    });
+
+    test('review brief asks for a policy check if the report is valid but risk rules are unavailable', async ({ page }) => {
+      const { policy, review } = await openExceptions(page);
+      const flags = await uploadFlags(review, ['Critical | No'], ['Open count | 0']);
+      await expect(flags).toContainText('Suggested reviewer · Loan officer');
+      await page.route(applicationUrl + '/extract/policy/brief*', async route => {
+        const response = await route.fetch();
+        const json = await response.json();
+        json.unassessed_report = json.flags.assessments[0].report;
+        json.flags = null;
+        json.action = 'check_flag_policy';
+        await route.fulfill({ response, json });
+      }, { times: 1 });
+      const brief = await openBrief(page, policy);
+      await expect(brief).toContainText('Ask the policy owner to verify RISK-008');
+      await expect(brief).not.toContainText('corrected, signed flag report');
+      await expect(brief).toContainText('Withheld');
+    });
+
+    test('review brief hides the old date during a source outage and keeps the critical alert', async ({ page }) => {
+      const { policy, review } = await openExceptions(page);
+      const flags = await uploadFlags(review, ['Critical | Yes'], ['Open count | 0']);
+      await expect(flags).toContainText('Credit committee');
+      await expect(review).toContainText('First review · 2026-12-15');
+      for (const status of [412, 503, 504]) {
+        await page.route(applicationUrl + '/extract/policy/brief*',
+          route => route.fulfill({ status }), { times: 1 });
+        await policy.getByRole('button', { name: 'View review brief' }).click();
+        await expect(policy).toContainText('Findings are hidden');
+        await expect(policy).toContainText('Immediate human attention');
+        await expect(policy).not.toContainText('First review ·');
+        await policy.getByRole('button', { name: 'Retry verification' }).click();
+      }
+      const brief = await openBrief(page, policy);
+      await expect(brief).toContainText('First review · 2026-12-15');
+      await expect(brief).toContainText('Credit committee');
+    });
+
     test('review brief shows a manual handoff when no policy covers the file', async ({ page }) => {
       const panel = await extractApplication(page, disputedFile(
         terms.replace('7 December 2026', '30 November 2026'), false, partial));
