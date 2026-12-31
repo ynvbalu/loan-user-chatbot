@@ -1,11 +1,14 @@
 """Human choices apply to one checked, session-bound brief."""
 import json
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 from uuid import uuid4
 
 import test_application_flags as flags
 import test_application_holds as holds
 from test_application_exceptions import ExceptionFixture, POLICY
 from src.core import memory
+from src.review.flags import MAX_REPORTS
 
 BRIEF = POLICY + "/brief"
 DECIDE = BRIEF + "/decision"
@@ -111,6 +114,62 @@ class DecisionTests(ExceptionFixture):
         brief = self.brief(flag=1)
         self.assertEqual(self.submit(self.choose(brief)).status_code, 422)
         self.assertEqual(self.submit(self.choose(brief, "escalate", "critical")).status_code, 200)
+
+    def test_register_correction_requires_more_than_reordering_or_repagination(self):
+        self.start()
+        other = holds.FRIDAY.replace("H-1", "H-2")
+        self.assertEqual(self.put(holds.URL, holds.register(holds.FRIDAY, other)).status_code, 200)
+        self.assertEqual(self.submit(self.choose(self.brief(1), "correct", "holds")).status_code, 200)
+        same = holds.register(other + "\n" + holds.FRIDAY.replace("H-1", "h-1"))
+        self.assertEqual(self.put(holds.URL, same, 1).status_code, 422)
+        self.assertEqual(self.brief(1)["decision"]["choice"]["reason"], "holds")
+
+    def test_flag_correction_requires_changed_evidence_not_a_different_layout(self):
+        self.start()
+        self.assertEqual(self.put(flags.URL, flags.report(flags.ONE)).status_code, 200)
+        self.assertEqual(self.submit(self.choose(self.brief(flag=1), "correct", "flags")).status_code, 200)
+        same = flags.report("F-1 | Open", "Open count | 1\nCritical | No")
+        self.assertEqual(self.put(flags.URL, same, 1).status_code, 422)
+        self.assertEqual(self.brief(flag=1)["decision"]["choice"]["reason"], "flags")
+
+    def test_report_limit_does_not_lock_the_reviewer_into_an_impossible_correction(self):
+        self.start()
+        for version in range(MAX_REPORTS):
+            self.assertEqual(self.put(flags.URL, flags.report(flags.ZERO), version).status_code, 200)
+        last = self.brief(flag=MAX_REPORTS)
+        self.assertEqual(self.submit(self.choose(last, "correct", "flags")).status_code, 422)
+        self.assertEqual(self.submit(self.choose(last, "escalate", "manual")).status_code, 200)
+
+    @patch("src.api.application.MAX_DECISIONS", 3)
+    def test_last_decision_slot_is_reserved_for_closure_and_can_be_reopened(self):
+        self.start()
+        for version in range(2):
+            draft = self.brief(version)
+            choice = self.choose(draft, "correct", "holds")
+            self.assertEqual(self.submit(choice).status_code, 200)
+            self.assertEqual(self.brief(version)["decision"]["choice"], choice)
+            row = holds.FRIDAY.replace("H-1", f"H-{version}")
+            self.assertEqual(self.put(holds.URL, holds.register(row), version).status_code, 200)
+        draft = self.brief(2)
+        self.assertEqual(self.submit(self.choose(draft, "correct", "holds")).status_code, 422)
+        self.assertFalse(draft["can_request_correction"])
+        final = self.choose(draft)
+        self.assertEqual(self.submit(final).status_code, 200)
+        self.assertEqual(self.brief(2)["decision"]["choice"], final)
+        self.assertTrue(self.submit(final).json()["replayed"])
+
+    def test_competing_choices_save_only_one_and_expiry_prevents_replay(self):
+        self.start()
+        draft = self.brief()
+        choices = [self.choose(draft), self.choose(draft, "escalate", "manual")]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            replies = list(pool.map(self.submit, choices))
+        self.assertCountEqual([r.status_code for r in replies], [200, 409])
+        self.assertEqual(len(self.receipt.reviewer_decisions), 1)
+        saved = next(r.json()["choice"] for r in replies if r.status_code == 200)
+        self.assertEqual(self.brief()["decision"]["choice"], saved)
+        self.receipt.created -= memory.IDLE_SECONDS + 1
+        self.assertEqual(self.submit(saved).status_code, 410)
 
     def test_manual_handoff_is_allowed_for_a_policy_gap(self):
         self.prepare(received="30 November 2026")

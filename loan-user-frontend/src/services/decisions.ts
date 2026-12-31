@@ -1,5 +1,5 @@
 import type { ReviewBrief } from './brief';
-import type { PolicyResult } from './policy';
+import { MAX_FLAG_REPORTS, type PolicyResult } from './policy';
 
 export const reasons = {
   verified: 'I checked the evidence and the review date',
@@ -25,9 +25,10 @@ export function allowedReasons(brief: ReviewBrief, action: Action): Reason[] {
   const draft = brief.review?.draft;
   if (action === 'accept') return brief.action === 'check_documents' ? ['verified'] : [];
   if (action === 'correct') {
+    if (!brief.can_request_correction) return [];
     const list: Reason[] = ['application'];
     if (draft?.day_zero) list.push('holds');
-    if (draft) list.push('flags');
+    if (draft && brief.policy.flag_version < MAX_FLAG_REPORTS) list.push('flags');
     return list;
   }
   if (action === 'escalate') return brief.policy.flag_urgent ? ['critical', 'policy', 'manual'] : ['policy', 'manual'];
@@ -39,6 +40,13 @@ export function appliesTo(decision: Decision, policy: PolicyResult) {
   return decision.extraction_id === policy.extraction_id && decision.validation_id === policy.validation_id &&
     choice.revision === policy.revision && choice.hold_version === policy.hold_version &&
     choice.flag_version === policy.flag_version;
+}
+
+// A replay changes the transport flags, never the outcome or when it was recorded.
+export function matchesSavedDecision(saved: Decision, reopened: Decision | null) {
+  return reopened?.choice.decision_id === saved.choice.decision_id &&
+    reopened.choice.brief_id === saved.choice.brief_id && reopened.choice.action === saved.choice.action &&
+    reopened.choice.reason === saved.choice.reason && reopened.recorded_at === saved.recorded_at;
 }
 
 export function readDecision(raw: unknown, brief: ReviewBrief, expected?: Choice) {

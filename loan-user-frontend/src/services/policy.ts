@@ -2,6 +2,8 @@ import type { Answers } from './clarifications';
 import { documents, type ExtractedField } from './extraction';
 import policySources from './policySources.json';
 
+export const MAX_FLAG_REPORTS = 10;
+
 // Reviewed public text, generated independently of the current API response.
 const quotes: Record<string, Record<string, string>> = policySources;
 
@@ -151,7 +153,7 @@ export function readPolicy(value: unknown, intake: Answers, fields: ExtractedFie
       typeof data.transfer_cancelled !== 'boolean' || ![0, 1].includes(data.model_calls) ||
       data.verified_against_sources !== verifying || (verifying && !data.checklist) ||
       !Number.isSafeInteger(data.hold_version) || data.hold_version < 0 ||
-      !Number.isSafeInteger(data.flag_version) || data.flag_version < 0 || data.flag_version > 10 ||
+      !Number.isSafeInteger(data.flag_version) || data.flag_version < 0 || data.flag_version > MAX_FLAG_REPORTS ||
       typeof data.flag_urgent !== 'boolean' || (data.flag_urgent && !data.flag_version) ||
       ((data.hold_version > 0 || data.flag_version > 0) && data.exception_status !== 'saved') ||
       (data.exception_status !== null && (!verifying ||

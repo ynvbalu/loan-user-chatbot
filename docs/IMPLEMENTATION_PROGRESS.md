@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-30 · W3.5.1 review of PR #81
+
+**Findings and fixes.** Reordering the same evidence could satisfy a correction. A reviewer could ask for a flag report after the tenth report or use the last receipt slot for a correction. The service now checks the actual rows across pages, respects the report limit and reserves a final choice for closure. A reopened receipt must match the original outcome, reason, evidence and time. A failed confirmation check hides unverified findings and keeps the critical alert.
+
+**Evidence.** Four API checks reproduced the correction and capacity issues before the fixes. The regression suite also covers competing choices, expiry, changed receipts and unavailable verification. An independent check exercised all 32 decision slots and all ten flag reports using simulated providers. The frontend accepted 45 complete API round trips and rejected 1,485 altered receipts. The [live demo evidence](W3.5.1_REVIEWER_EVIDENCE.pdf) records the original walkthrough.
+
+**Regression on macOS.** All 806 Python tests passed in each of the eight configurations and in the locked environment. All nine Java tests passed. Chrome passed 304 simulated scenarios (122, 66, 58 and 58) and the separate live Mistral dashboard check. ESLint, both TypeScript projects, the production build, Poetry lock and wheel checks, four offline financial previews, policy references, both indexes and the 60 stored evaluation rows passed. The existing frontend bundle-size warning remains. Windows was not run.
+
 ## 2026-12-30 · W3.5.1 human reviewer decisions
 
 **Workflow.** The reviewer confirms acceptance, correction or escalation in the existing brief. The service checks the session, document versions and current evidence before recording one choice. Only the requested evidence can change during a correction. Acceptance and escalation close the review. An exact retry recovers the receipt without applying another action. The decision remains in process memory and expires with the underlying review. New Chat clears it. Durable pause and resume remain future work.

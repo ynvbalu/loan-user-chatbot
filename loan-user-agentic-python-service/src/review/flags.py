@@ -1,6 +1,6 @@
 """Reconcile fictional review records locally. No borrower scoring or assignment."""
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Literal
 from uuid import UUID
 
@@ -73,6 +73,13 @@ class FlagReport(Contract):
         if page != self.page_count:
             raise ValueError("Incomplete flag report")
         return self
+
+    def same_evidence(self, other: "FlagReport") -> bool:
+        def entries(report):
+            return Counter((r.key, r.value, r.closed) for r in report.rows)
+
+        return (self.file_reference == other.file_reference and self.assessed == other.assessed
+                and entries(self) == entries(other))
 
     @classmethod
     def read(cls, pages: PageText, reference: str) -> "FlagReport":

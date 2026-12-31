@@ -4,12 +4,14 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Human reviewer decisions
 
-Run the [API tests](../loan-user-agentic-python-service/tests/test_application_decisions.py) and the four reviewer scenarios in the Mistral Chrome suite with review enabled and live providers off. Check the following behaviors.
+Run the [API tests](../loan-user-agentic-python-service/tests/test_application_decisions.py) and the seven reviewer scenarios in the Mistral Chrome suite with review enabled and live providers off. Check the following behaviors.
 
 - On a 375 px viewport, use the keyboard to request a corrected register. Replacing it updates the date. Accept the new brief, then reopen it and check for a single receipt and no edit controls.
 - Check missing receipts and critical evidence separately. Acceptance stays disabled. Escalating a critical exception preserves the warning and shows that nobody was contacted.
 - Drop a successful response and retry the same decision. Verify the server replays the receipt. Return a stale response and check that the user must verify the sources again.
 - Check conflicting requests, cross-session access, expired evidence, reset, source changes and a pending transfer created after the original choice.
+- Reorder the same hold or flag rows across pages and confirm the requested correction stays open. At ten reports, a flag correction must be unavailable. At the last available decision, verify acceptance or escalation can still close the review.
+- Alter an otherwise valid outcome or timestamp on a reopened receipt and check that the UI keeps the confirmed choice. During a failed decision check, hide the old date while retaining critical attention.
 
 The separate [live walkthrough](W3.5.1_DEMO.md) uses six Mistral calls. Keep the two training PDFs, supporting documents, audio and logs outside Git.
 

@@ -63,7 +63,7 @@ export function ReviewerDecision({ brief, sessionId, url, saving, onBusy, onBack
         body: JSON.stringify(choice),
       });
       if (active.current !== controller) return;
-      if ([409, 410, 412, 422].includes(response.status)) return onInvalid();
+      if ([409, 410, 412, 422, 503, 504].includes(response.status)) return onInvalid();
       const result = response.ok && readDecision(await response.json(), brief, choice);
       if (!result) throw new Error();
       if (active.current === controller) onSaved(result);
@@ -89,7 +89,10 @@ export function ReviewerDecision({ brief, sessionId, url, saving, onBusy, onBack
     </Box>
     {!canAccept && <Alert severity={policy.flag_urgent ? 'error' : 'warning'}>
       {policy.flag_urgent ? 'Immediate human attention required.' : 'The evidence still needs review.'}
-      {' '}Acceptance is unavailable. Request a correction or escalate.
+      {' '}Acceptance is unavailable. {brief.can_request_correction ? 'Request a correction or escalate.' : 'Escalate for manual review.'}
+    </Alert>}
+    {!brief.can_request_correction && <Alert severity="info">
+      This review has one decision left. Further corrections require a new review.
     </Alert>}
     <RadioGroup aria-label="Reviewer decision" value={action ?? ''} onChange={(_, value) => {
       setAction(value as Action);
@@ -97,7 +100,7 @@ export function ReviewerDecision({ brief, sessionId, url, saving, onBusy, onBack
     }}>
       {(Object.keys(actions) as Action[]).map(key => <FormControlLabel key={key} value={key}
         control={<Radio size="small" />} label={actions[key][0]}
-        disabled={saving || !!retry || (key === 'accept' && !canAccept)} />)}
+        disabled={saving || !!retry || !allowedReasons(brief, key).length} />)}
     </RadioGroup>
     {action && action !== 'accept' && <Box component="label" sx={{ typography: 'body2', fontWeight: 600 }}>
       {action === 'correct' ? 'What needs correction?' : 'Reason for escalation'}

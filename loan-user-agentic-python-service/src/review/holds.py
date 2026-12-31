@@ -1,4 +1,5 @@
 """A complete training register is separate from the model-readable application."""
+from collections import Counter
 from datetime import date, timedelta
 from typing import Literal
 
@@ -42,6 +43,13 @@ class HoldRegister(Contract):
             if by_id.setdefault(row.reference.casefold(), details) != details:
                 raise ValueError("Conflicting entries for the same reference")
         return self
+
+    def same_evidence(self, other: "HoldRegister") -> bool:
+        # Pagination and row order are presentation. Retain repeated entries as evidence.
+        def rows(register):
+            return Counter((r.reference.casefold(), r.day, r.status, r.duration, r.reason) for r in register.entries)
+
+        return self.file_reference == other.file_reference and rows(self) == rows(other)
 
     @classmethod
     def read(cls, pages: PageText, file_reference: str, version: int) -> "HoldRegister":

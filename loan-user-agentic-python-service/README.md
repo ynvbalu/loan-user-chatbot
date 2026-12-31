@@ -179,12 +179,12 @@ The brief includes a `brief_id` derived from the checked evidence and a nullable
 | Action | Reason | Effect |
 | --- | --- | --- |
 | `accept` | `verified` | Only a draft at `check_documents` can close as accepted. |
-| `correct` | `application`, `holds` or `flags` | Permit changes to the selected evidence. Holds require an established calendar. Flags require a draft. |
+| `correct` | `application`, `holds` or `flags` | Requires `can_request_correction`. Holds require an established calendar. Flags require a draft with fewer than ten reports. |
 | `escalate` | `manual`, `policy` or `critical` | Close for manual follow-up. The critical reason requires a confirmed critical exception. |
 
 The service checks the current sources and versions under the session lock. A new choice cancels any pending transfer. An exact retry returns the original receipt with `replayed: true` and leaves a later transfer alone. Reopening the current brief also returns its recorded choice. A changed decision under the same ID, a competing decision or a stale version receives 409. Expired sessions receive 410. Unverifiable evidence receives 412. Invalid choices receive 422.
 
-Receipts are limited to 32 per extraction in process memory. New Chat, expiry or service restart ends access. The [reviewer walkthrough](../docs/W3.5.1_DEMO.md) uses the current session without identity verification, loan changes, external messages or an additional model call for the choice.
+The service keeps up to 32 receipts per extraction in process memory. After 31 corrections, `can_request_correction` becomes false so the reviewer can still accept an eligible brief or escalate. A change in page layout or row order alone cannot satisfy a correction. The original pages remain available for citations. New Chat, expiry or service restart ends access. The [reviewer walkthrough](../docs/W3.5.1_DEMO.md) uses the current session without identity verification, loan changes, external messages or an additional model call for the choice.
 
 ## Scripted file review
 

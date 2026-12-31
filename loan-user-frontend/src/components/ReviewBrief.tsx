@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material';
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import { readBrief, type ReviewBrief } from '../services/brief';
-import type { Decision } from '../services/decisions';
+import { matchesSavedDecision, type Decision } from '../services/decisions';
 import { DecisionStatus, ReviewerDecision } from './ReviewerDecision';
 import type { Answers } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
@@ -162,7 +162,7 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
       if (active.current !== controller) return;
       if ([409, 410, 412, 422, 503, 504].includes(response.status)) return onInvalid();
       const checked = response.ok && readBrief(await response.json(), policy, intake, fields);
-      if (!checked || (decision && checked.decision?.choice.decision_id !== decision.choice.decision_id)) throw new Error();
+      if (!checked || (decision && !matchesSavedDecision(decision, checked.decision))) throw new Error();
       if (active.current === controller) {
         if (checked.decision) onDecision(checked.decision);
         setBrief(checked);

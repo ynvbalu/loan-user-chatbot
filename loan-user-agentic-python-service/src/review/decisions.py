@@ -7,6 +7,8 @@ from pydantic import Field, model_validator
 
 from .supervisor import Contract
 
+MAX_DECISIONS = 32
+
 
 class DecisionRequest(Contract):
     decision_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")

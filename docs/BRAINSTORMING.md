@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## PR #81 · What counts as corrected evidence?
+
+A new PDF can move the same facts onto another page. Compare the register entries or dated flag rows without relying on page order. Preserve row counts so a reviewer can correct a duplicate entry. Keep the page references in the source records for inspection. Reserve a final decision for closure so the processor can still escalate at the end of the session budget.
+
 ## W3.5.1 · Who decides what happens next?
 
 A chat message such as “yes” could refer to a different request or an earlier date. Put the choices beside the evidence and ask the reviewer to confirm a specific action. A structured reason lets the widget offer the right document to replace. How should a second reviewer establish identity and recover the same evidence after a restart? That needs a separate design for access and durable review state.

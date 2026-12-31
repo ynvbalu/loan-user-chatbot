@@ -1,6 +1,10 @@
 # Decision log
 
-Status as of 2026-12-29. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-30. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D94 · Keep a way to complete a review
+
+**Adopted · 2026-12-30.** Only offer corrections that the current review can accept. Respect the ten-report limit and keep the final decision available for acceptance or escalation. On reopening, compare the complete saved choice and timestamp with the response. A retry may change the replay and transfer indicators without changing what the reviewer confirmed.
 
 ## D93 · Bind the human decision to the reviewed evidence
 

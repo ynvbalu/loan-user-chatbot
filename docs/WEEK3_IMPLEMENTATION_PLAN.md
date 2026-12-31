@@ -182,6 +182,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.5.1 · Human reviewer decisions
 
+**PR #81 checks.** Reject unchanged evidence split across different pages or reordered. Keep a final decision available after repeated corrections and refuse a flag correction when no further report can be uploaded. Reopen only the saved decision with its original time and reason. When verification is unavailable during confirmation, withhold the previous findings and preserve any critical warning.
+
 Present a deliberate reviewer choice in the existing brief with a confirmation step. Accept only a complete, supported draft. Return a file for correction of the application, hold register or flag report, or record why it needs escalation. Keep the reason structured. An acceptance closes the review only. Escalation records a local handoff without contacting another person.
 
 **Acceptance checks.** Recheck session and document IDs, the intake, hold and flag revisions, and the current sources under one lock. Reject changes to a closed review, an earlier draft or a reused request ID. Handle duplicate submissions and lost replies without repeating a write. Keep corrections open until evidence is updated. Verify reset, keyboard operation, blocked cases and the complete review in Chrome. No new model call, transfer, loan update, restart persistence or external notification.

@@ -9,7 +9,7 @@ from .application_fields import CORE, ExtractionResult
 from .clarification import Clarifications
 from .decisions import DecisionReceipt, DecisionRequest
 from .exception_models import ExceptionResult
-from .flags import FlagReport, FlagResult, UnverifiedFlagPolicy, assess_history, validated_reports
+from .flags import MAX_REPORTS, FlagReport, FlagResult, UnverifiedFlagPolicy, assess_history, validated_reports
 from .holds import HoldRegister
 from .policy_models import PolicyResult
 from .referral import referral_for, request_evidence
@@ -30,6 +30,7 @@ class ReviewBrief(Contract):
     action: Literal["urgent", "manual_review", "request_receipts", "check_flags",
                     "check_flag_policy", "check_authority", "check_documents"]
     model_calls: Literal[0] = 0
+    can_request_correction: bool
     decision: DecisionReceipt | None = None
 
     @computed_field
@@ -41,6 +42,8 @@ class ReviewBrief(Contract):
         return sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
     def permits(self, choice: DecisionRequest) -> bool:
+        if choice.action == "correct" and not self.can_request_correction:
+            return False
         if choice.action == "accept":
             return self.action == "check_documents"
         if choice.reason == "critical":
@@ -48,7 +51,7 @@ class ReviewBrief(Contract):
         if choice.reason == "holds":
             return bool(self.review and self.review.draft and self.review.draft.day_zero)
         if choice.reason == "flags":
-            return bool(self.review and self.review.draft)
+            return bool(self.review and self.review.draft and self.policy.flag_version < MAX_REPORTS)
         return True
 
 
@@ -76,7 +79,7 @@ def checked_flags(snapshot: dict, reports: tuple[FlagReport, ...], reference: st
 
 def assemble_brief(source: ExtractionResult, intake: Clarifications, policy: PolicyResult,
                    saved: ExceptionResult | None, register: HoldRegister | None,
-                   reports: tuple[FlagReport, ...], snapshot: dict | None) -> ReviewBrief:
+                   reports: tuple[FlagReport, ...], snapshot: dict | None, *, can_request_correction: bool) -> ReviewBrief:
     facts = selected_facts(source, intake)
     reference = facts["reference"].value
     if (policy.extraction_id != source.request_id or policy.validation_id != source.validation_id
@@ -87,7 +90,8 @@ def assemble_brief(source: ExtractionResult, intake: Clarifications, policy: Pol
         if saved or register or reports:
             raise ValueError("Unexpected findings")
         manual = policy.model_copy(update={"replayed": True, "model_calls": 0, "transfer_cancelled": False})
-        return ReviewBrief(facts=facts, policy=manual, review=None, flags=None, action="manual_review")
+        return ReviewBrief(facts=facts, policy=manual, review=None, flags=None, action="manual_review",
+                           can_request_correction=can_request_correction)
     if not saved or not policy.checklist or not policy.verified_against_sources or snapshot is None:
         raise ValueError("Missing exception review")
     if register and HoldRegister.model_validate(register).file_reference != reference:
@@ -124,6 +128,7 @@ def assemble_brief(source: ExtractionResult, intake: Clarifications, policy: Pol
         action = "check_documents"
     return ReviewBrief(
         facts=facts, action=action, flags=flags, unassessed_report=unassessed,
+        can_request_correction=can_request_correction,
         policy=policy.model_copy(update={"exception_status": "saved", "hold_version": version,
                                          "flag_version": len(reports), "flag_urgent": urgent}),
         review=review.model_copy(update={"replayed": True, "model_calls": 0, "transfer_cancelled": False}),
