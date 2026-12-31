@@ -172,6 +172,20 @@ If the saved report is valid but RISK-008 cannot be verified, `unassessed_report
 
 Expect 409 after a revision or register change, 410 for an absent session or receipt, 412 for evidence that no longer verifies and 422 for incomplete intake or missing review steps. Recheck the current evidence before reopening. This read does not consume a pending transfer or save a human decision. See the [worked example](../docs/W3.4.5_DEMO.md).
 
+## Human reviewer decisions
+
+The brief includes a `brief_id` derived from the checked evidence and a nullable `decision`. After explicit confirmation, send JSON to `POST /api/v1/review/application/extract/policy/brief/decision` with the same `X-Review-Session`, `X-Review-Request` and `X-Validation-Request`. Copy `brief_id`, `revision`, `hold_version` and `flag_version` from the displayed brief and its policy. Add a fresh UUIDv4 `decision_id`, `confirmed: true` and one supported pair.
+
+| Action | Reason | Effect |
+| --- | --- | --- |
+| `accept` | `verified` | Only a draft at `check_documents` can close as accepted. |
+| `correct` | `application`, `holds` or `flags` | Permit changes to the selected evidence. Holds require an established calendar. Flags require a draft. |
+| `escalate` | `manual`, `policy` or `critical` | Close for manual follow-up. The critical reason requires a confirmed critical exception. |
+
+The service checks the current sources and versions under the session lock. A new choice cancels any pending transfer. An exact retry returns the original receipt with `replayed: true` and leaves a later transfer alone. Reopening the current brief also returns its recorded choice. A changed decision under the same ID, a competing decision or a stale version receives 409. Expired sessions receive 410. Unverifiable evidence receives 412. Invalid choices receive 422.
+
+Receipts are limited to 32 per extraction in process memory. New Chat, expiry or service restart ends access. The [reviewer walkthrough](../docs/W3.5.1_DEMO.md) uses the current session without identity verification, loan changes, external messages or an additional model call for the choice.
+
 ## Scripted file review
 
 W3.1.2 adds an opt-in [LangGraph workflow](src/review/graph.py) to the existing [FastAPI app](src/main.py). Run the same graph from this service directory without starting servers, loading `.env`, supplying API keys or uploading a file. Install the [service dependencies](requirements.txt) in the project's Python 3.11 environment first.

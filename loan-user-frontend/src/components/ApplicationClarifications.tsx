@@ -3,6 +3,7 @@ import { Alert, Box, Button, LinearProgress, Radio, Stack, TextField, Typography
 import { entryHint, matchesChange, matchesReload, readAnswers, type Answer, type Answers, type Change } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
 import type { PolicyResult } from '../services/policy';
+import { appliesTo, type Decision } from '../services/decisions';
 import ApplicationIntake from './ApplicationIntake';
 import ApplicationPolicy from './ApplicationPolicy';
 
@@ -72,6 +73,7 @@ export default function ApplicationClarifications({
 }: Props) {
   const [data, setData] = useState<Answers>();
   const [policy, setPolicy] = useState<{ sessionId: string; result: PolicyResult; withheld?: boolean }>();
+  const [recorded, setRecorded] = useState<Decision>();
   const [selected, setSelected] = useState<string>();
   const [error, setError] = useState<'invalid' | 'currency' | 'expired' | 'retry' | 'stale'>();
   const [attempt, setAttempt] = useState<{ previous?: Answers; stale: boolean }>({ stale: false });
@@ -167,11 +169,13 @@ export default function ApplicationClarifications({
   const saved = policy?.sessionId === sessionId ? policy.result : undefined;
   const current = saved?.extraction_id === extractionId && saved.validation_id === validationId &&
     saved.revision === data.revision ? saved : undefined;
+  const decision = current && recorded && appliesTo(recorded, current) ? recorded : undefined;
   const intake = <Stack spacing={1}>
     <ApplicationIntake data={data} fields={fields} busy={busy} onRefresh={field ? undefined : reload} />
     {!field && data.intake.status === 'ready_for_policy' &&
       <ApplicationPolicy key={extractionId + data.revision} data={data} fields={fields}
         result={current} withheld={!!current && policy?.withheld}
+        decision={decision} onDecision={setRecorded}
         onResult={(result, withheld) => setPolicy({ sessionId, result, withheld })}
         url={url + '/policy'} sessionId={sessionId} busy={busy}
         onBusy={onBusy} onCancelledTransfer={onCancelledTransfer} onRefresh={reload} />}
@@ -204,7 +208,8 @@ export default function ApplicationClarifications({
           <Typography variant="caption" color="text.secondary">{answer.page ? 'Selected from page ' + answer.page
             : 'Reviewer entry · No PDF citation'}</Typography>
         </Box>
-        <Button size="small" disabled={busy} aria-label={'Edit ' + fields.find(f => f.key === answer.key)?.title}
+        <Button size="small" disabled={busy || (!!decision && decision.choice.reason !== 'application')}
+          aria-label={'Edit ' + fields.find(f => f.key === answer.key)?.title}
           onClick={() => choose(answer.key)}>Edit</Button>
       </Stack>)}
     </Stack>}

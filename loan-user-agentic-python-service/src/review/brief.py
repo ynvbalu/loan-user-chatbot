@@ -1,10 +1,13 @@
 """Read-only synthesis from one locked review revision and one policy snapshot."""
+import json
+from hashlib import sha256
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, computed_field
 
 from .application_fields import CORE, ExtractionResult
 from .clarification import Clarifications
+from .decisions import DecisionReceipt, DecisionRequest
 from .exception_models import ExceptionResult
 from .flags import FlagReport, FlagResult, UnverifiedFlagPolicy, assess_history, validated_reports
 from .holds import HoldRegister
@@ -27,6 +30,26 @@ class ReviewBrief(Contract):
     action: Literal["urgent", "manual_review", "request_receipts", "check_flags",
                     "check_flag_policy", "check_authority", "check_documents"]
     model_calls: Literal[0] = 0
+    decision: DecisionReceipt | None = None
+
+    @computed_field
+    @property
+    def brief_id(self) -> str:
+        # Include the cited evidence, not just versions. Rechecking a changed rule
+        # can withhold a referral without advancing either document counter.
+        data = self.model_dump(mode="json", exclude={"decision"}, exclude_computed_fields=True)
+        return sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    def permits(self, choice: DecisionRequest) -> bool:
+        if choice.action == "accept":
+            return self.action == "check_documents"
+        if choice.reason == "critical":
+            return self.policy.flag_urgent
+        if choice.reason == "holds":
+            return bool(self.review and self.review.draft and self.review.draft.day_zero)
+        if choice.reason == "flags":
+            return bool(self.review and self.review.draft)
+        return True
 
 
 def selected_facts(source: ExtractionResult, intake: Clarifications) -> dict[str, Fact]:

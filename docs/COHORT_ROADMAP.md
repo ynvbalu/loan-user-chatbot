@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**W3.5.1 · Human reviewer decisions.** Let a reviewer explicitly accept a verified brief, request a specific correction or escalate for manual review in the widget. Bind the decision to the current session and evidence, reject stale or contradictory submissions and recover a lost response safely. Do not approve credit or notify anyone.
+
 **PR #80 review.** Verify that a broken risk rule preserves the report, critical warning and supported calendar. Hide stale deadlines when the timing source fails. Ask the reviewer to check the policy when a valid report cannot be assessed.
 
 **W3.4.5 · Consolidated review brief.** Open one cited draft from the existing application review. Recheck the current revision, receipts, calendar and optional referral together. Show the next human action, including missing evidence and urgent cases. Test stale changes and recovery without new model calls.

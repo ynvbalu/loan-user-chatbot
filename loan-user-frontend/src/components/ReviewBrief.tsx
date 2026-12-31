@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material';
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import { readBrief, type ReviewBrief } from '../services/brief';
+import type { Decision } from '../services/decisions';
+import { DecisionStatus, ReviewerDecision } from './ReviewerDecision';
 import type { Answers } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
 import { issues as policyIssues, type PolicyResult } from '../services/policy';
@@ -11,6 +13,7 @@ import { readReferral, requestEvidence, unavailable, type RequestEvidence } from
 type Props = {
   policy: PolicyResult; sessionId: string; url: string; intake: Answers; fields: ExtractedField[];
   busy: boolean; onBusy: (value: boolean) => void; onInvalid: () => void;
+  decision?: Decision; onDecision: (decision: Decision) => void; onCancelledTransfer: () => void;
 };
 
 const actions = {
@@ -58,12 +61,13 @@ function Summary({ brief, request }: { brief: ReviewBrief; request: RequestEvide
             draft.register ? 'No full business days excluded' : 'Provisional · No hold register supplied'}
       </Typography>
     </Box>
-    <Alert severity={severity}>
+    {brief.decision && <DecisionStatus decision={brief.decision} />}
+    {(!brief.decision || policy.flag_urgent) && <Alert severity={severity}>
       <strong>{policy.flag_urgent ? 'Immediate human attention' : 'Next step'}</strong>
       <div>{actions[action]}</div>
       {policy.issue && <div>{policyIssues[policy.issue]}</div>}
       {missing.length > 0 && <div>Missing · {missing.join(', ')}</div>}
-    </Alert>
+    </Alert>}
     {report && <Box>
       <Row label="Review desk" value={report.owner} />
       <Row label="Receipts cited" value={(report.items.filter(item => item.received).length) +
@@ -123,16 +127,20 @@ function Summary({ brief, request }: { brief: ReviewBrief; request: RequestEvide
       </Box>)}
     </Box>
     <Typography variant="caption" color="text.secondary">
-      Training draft for human review. No credit decision, assignment or notification.
+      Training review only. No credit decision, assignment or notification.
     </Typography>
   </Stack>;
 }
 
-export default function ReviewBriefButton({ policy, sessionId, url, intake, fields, busy, onBusy, onInvalid }: Props) {
+export default function ReviewBriefButton({ policy, sessionId, url, intake, fields, busy, onBusy, onInvalid,
+  decision, onDecision, onCancelledTransfer }: Props) {
   const title = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [brief, setBrief] = useState<ReviewBrief>();
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
 
@@ -140,6 +148,7 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
     if (busy || active.current) return;
     const controller = new AbortController();
     active.current = controller;
+    setChoosing(false);
     const timer = window.setTimeout(() => controller.abort(), 30000);
     setLoading(true);
     setFailed(false);
@@ -153,8 +162,11 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
       if (active.current !== controller) return;
       if ([409, 410, 412, 422, 503, 504].includes(response.status)) return onInvalid();
       const checked = response.ok && readBrief(await response.json(), policy, intake, fields);
-      if (!checked) throw new Error();
-      if (active.current === controller) setBrief(checked);
+      if (!checked || (decision && checked.decision?.choice.decision_id !== decision.choice.decision_id)) throw new Error();
+      if (active.current === controller) {
+        if (checked.decision) onDecision(checked.decision);
+        setBrief(checked);
+      }
     } catch {
       if (active.current === controller) setFailed(true);
     } finally {
@@ -168,21 +180,40 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
   }
 
   return <>
+    {decision && <DecisionStatus decision={decision} />}
     {failed && <Alert severity="warning">Could not verify the brief. Recheck the evidence and try again.</Alert>}
     <Button disabled={busy} variant="contained" disableElevation startIcon={<AssignmentOutlinedIcon />} onClick={open}>
       {loading ? 'Checking sources…' : 'View review brief'}
     </Button>
-    {brief && <Dialog open onClose={() => setBrief(undefined)} aria-labelledby={title} fullWidth maxWidth="sm"
+    {brief && <Dialog open onClose={() => { if (!saving) setBrief(undefined); }} aria-labelledby={title} fullWidth maxWidth="sm"
       sx={{ '& .MuiDialog-paper': { m: 1.5, width: 'calc(100% - 24px)', maxHeight: 'calc(100% - 32px)' } }}>
-      <DialogTitle id={title} sx={{ py: 1.5, overflowWrap: 'anywhere' }}>
+      <DialogTitle id={title} ref={titleRef} tabIndex={-1} sx={{ py: 1.5, overflowWrap: 'anywhere' }}>
         Review brief · {brief.facts.reference.value}
         <Typography variant="caption" component="span" sx={{ display: 'block' }} color="text.secondary">
           Intake v{brief.policy.revision} · Holds v{brief.policy.hold_version} · Flags v{brief.policy.flag_version}
           {' · '}Checked locally · No model call
         </Typography>
       </DialogTitle>
-      <DialogContent dividers><Summary brief={brief} request={requestEvidence(fields, intake)} /></DialogContent>
-      <DialogActions><Button onClick={() => setBrief(undefined)}>Close brief</Button></DialogActions>
+      <DialogContent key={choosing ? 'decision' : 'summary'} dividers>
+        {choosing ? <ReviewerDecision brief={brief} url={url} sessionId={sessionId} saving={saving}
+          onBusy={value => { setSaving(value); onBusy(value); }}
+          onBack={() => {
+            setChoosing(false);
+            titleRef.current?.focus();
+          }}
+          onSaved={saved => {
+            setBrief({ ...brief, decision: saved });
+            setChoosing(false);
+            titleRef.current?.focus();
+            onDecision(saved);
+            if (saved.transfer_cancelled) onCancelledTransfer();
+          }} onInvalid={onInvalid} /> : <Summary brief={brief} request={requestEvidence(fields, intake)} />}
+      </DialogContent>
+      <DialogActions sx={{ flexWrap: 'wrap' }}>
+        <Button disabled={saving} onClick={() => setBrief(undefined)}>Close brief</Button>
+        {!choosing && !brief.decision && <Button variant="contained" disableElevation
+          onClick={() => setChoosing(true)}>Review decision</Button>}
+      </DialogActions>
     </Dialog>}
   </>;
 }

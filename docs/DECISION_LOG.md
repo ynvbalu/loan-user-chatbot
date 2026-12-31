@@ -1,6 +1,10 @@
 # Decision log
 
-Status as of 2026-12-28. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+Status as of 2026-12-29. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
+
+## D93 · Bind the human decision to the reviewed evidence
+
+**Adopted · 2026-12-29.** The reviewer confirms an action on one version of the brief. The server rechecks the evidence because a rule can change even when the document counters stay the same. Retain the request ID and receipt in the existing session so a lost response can be recovered safely. Limit corrections to the requested evidence. Leave durable checkpoints and authenticated reviewer identity for later work. Acceptance closes only the review and escalation requires a person to follow up.
 
 ## D92 · Assemble the brief from checked findings
 

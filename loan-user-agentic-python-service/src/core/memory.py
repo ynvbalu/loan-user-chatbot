@@ -15,6 +15,7 @@ from src.core.models import AvailabilityData, ChatResponse, LoanCountData, Retri
 from src.rag.strategy import SearchStrategy
 from src.review.application_fields import ExtractionResult
 from src.review.clarification import ClarificationState
+from src.review.decisions import DecisionReceipt
 from src.review.exception_models import ExceptionResult
 from src.review.flags import FlagReport
 from src.review.holds import HoldRegister
@@ -145,6 +146,16 @@ class ReviewReceipt:
     hold_digest: str | None = field(default=None, repr=False)
     flag_reports: tuple[FlagReport, ...] = field(default=(), repr=False)
     flag_digest: str | None = field(default=None, repr=False)
+    reviewer_decisions: dict[str, DecisionReceipt] = field(default_factory=dict, repr=False)
+
+    @property
+    def current_decision(self) -> DecisionReceipt | None:
+        last = next(reversed(self.reviewer_decisions.values()), None)
+        if (last and last.choice.revision == self.policy_revision
+                and last.choice.hold_version == (self.hold_register.version if self.hold_register else 0)
+                and last.choice.flag_version == len(self.flag_reports)):
+            return last
+        return None
 
 
 @dataclass

@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## W3.5.1 · Who decides what happens next?
+
+A chat message such as “yes” could refer to a different request or an earlier date. Put the choices beside the evidence and ask the reviewer to confirm a specific action. A structured reason lets the widget offer the right document to replace. How should a second reviewer establish identity and recover the same evidence after a restart? That needs a separate design for access and durable review state.
+
 ## W3.4.5 · What belongs in a single review?
 
 Combining separate screen results could pair a corrected calendar with an earlier flag report. Recheck them under the same session lock and show the current versions together. Let the processor expand the receipts and rules without losing the next action. Durable decisions and recovery across restarts remain separate work.

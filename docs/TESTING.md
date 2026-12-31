@@ -2,6 +2,17 @@
 
 On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-checks) using Chrome, the service's Unix virtual environment and `mvn`. The same scenarios use native select type-ahead on Mac and arrow keys on Windows. Both paths check the selected values, submitted strategies, and new-chat reset. The commands below use Windows PowerShell.
 
+## Human reviewer decisions
+
+Run the [API tests](../loan-user-agentic-python-service/tests/test_application_decisions.py) and the four reviewer scenarios in the Mistral Chrome suite with review enabled and live providers off. Check the following behaviors.
+
+- On a 375 px viewport, use the keyboard to request a corrected register. Replacing it updates the date. Accept the new brief, then reopen it and check for a single receipt and no edit controls.
+- Check missing receipts and critical evidence separately. Acceptance stays disabled. Escalating a critical exception preserves the warning and shows that nobody was contacted.
+- Drop a successful response and retry the same decision. Verify the server replays the receipt. Return a stale response and check that the user must verify the sources again.
+- Check conflicting requests, cross-session access, expired evidence, reset, source changes and a pending transfer created after the original choice.
+
+The separate [live walkthrough](W3.5.1_DEMO.md) uses six Mistral calls. Keep the two training PDFs, supporting documents, audio and logs outside Git.
+
 ## Consolidated review brief
 
 For the PR #80 regression, simulate an unreadable RISK-008 section after saving a two-page critical report. Verify the alert, cited page and supported date remain visible while the tier and referral are withheld. With a noncritical report the next step asks the policy owner to verify the rule. Reject mismatched files, dates, incomplete pages and contradictory critical status. Check that failed timing verification hides the old calendar and preserves a known alert. Retry verification and reopen the brief without another model call.
