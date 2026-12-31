@@ -8,10 +8,12 @@ import type { ExtractedField } from '../services/extraction';
 import { issues, readPolicy, type Checklist, type Edition, type PolicyResult } from '../services/policy';
 import ApplicationExceptions from './ApplicationExceptions';
 import ReviewBriefButton from './ReviewBrief';
+import type { Decision } from '../services/decisions';
 import { SavedCriticalWarning } from './FlagReview';
 import { requestEvidence } from '../services/referral';
 
 type Props = {
+  decision?: Decision; onDecision: (decision: Decision) => void;
   data: Answers; fields: ExtractedField[]; url: string; sessionId: string;
   result?: PolicyResult; withheld?: boolean; onResult: (result: PolicyResult, withheld?: boolean) => void;
   busy: boolean; onBusy: (busy: boolean) => void; onCancelledTransfer: () => void; onRefresh: () => void;
@@ -217,6 +219,7 @@ function Findings({ report, verified }: { report: Checklist; verified: boolean }
 }
 
 export default function ApplicationPolicy({ data, fields, url, sessionId, result, withheld, onResult, busy, onBusy,
+  decision, onDecision,
   onCancelledTransfer, onRefresh }: Props) {
   const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'pending' | 'verifying' | 'recover' | 'expired' | 'stale'>('idle');
@@ -318,7 +321,9 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
           <Typography variant="caption" color="text.secondary">Local check · No model call</Typography>
         </Stack>
         <Findings report={result.checklist} verified={result.verified_against_sources} />
-        {result.verified_against_sources && <ApplicationExceptions policy={result} sessionId={sessionId}
+        {decision && result.flag_urgent && <SavedCriticalWarning version={result.flag_version} />}
+        {result.verified_against_sources && (!decision || decision.choice.action === 'correct') &&
+          <ApplicationExceptions policy={result} sessionId={sessionId} correction={decision?.choice.reason}
           url={url} busy={busy} onBusy={onBusy} onCancelledTransfer={onCancelledTransfer}
           fileReference={reference ?? ''}
           request={requestEvidence(fields, data)}
@@ -332,6 +337,7 @@ export default function ApplicationPolicy({ data, fields, url, sessionId, result
       {(result.issue || result.exception_status === 'saved') && <ReviewBriefButton
         key={[result.extraction_id, result.revision, result.hold_version, result.flag_version].join('/')}
         policy={result} sessionId={sessionId} url={url} intake={data} fields={fields} busy={busy} onBusy={onBusy}
+        decision={decision} onDecision={onDecision} onCancelledTransfer={onCancelledTransfer}
         onInvalid={() => {
           if (result.issue) return setPhase('stale');
           restoreFocus.current = true;

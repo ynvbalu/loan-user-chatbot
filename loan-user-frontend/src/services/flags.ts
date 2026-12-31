@@ -1,4 +1,4 @@
-import { isDay, verifiedEdition, type Clause, type Edition, type PolicyResult } from './policy';
+import { isDay, MAX_FLAG_REPORTS, verifiedEdition, type Clause, type Edition, type PolicyResult } from './policy';
 import sources from './policySources.json';
 
 export const issues = {
@@ -105,7 +105,7 @@ export function readFlags(value: unknown, policy: PolicyResult, file: string, re
   if (!data || !policy.checklist || data.extraction_id !== policy.extraction_id ||
       data.validation_id !== policy.validation_id || data.revision !== policy.revision ||
       data.hold_version !== policy.hold_version || !Array.isArray(data.assessments) ||
-      data.version !== data.assessments.length || data.version < 1 || data.version > 10 ||
+      data.version !== data.assessments.length || data.version < 1 || data.version > MAX_FLAG_REPORTS ||
       typeof data.replayed !== 'boolean' || typeof data.transfer_cancelled !== 'boolean' ||
       data.model_calls !== 0 || (data.replayed && data.transfer_cancelled) ||
       (recovering ? !data.replayed || data.version < policy.flag_version : data.version !== policy.flag_version + 1) ||

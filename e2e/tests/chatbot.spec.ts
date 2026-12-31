@@ -1085,6 +1085,162 @@ if (reviewEnabled) {
       await expect(brief).toContainText('Credit committee');
     });
 
+    const decisionUrl = applicationUrl + '/extract/policy/brief/decision';
+
+    async function openDecision(page: Page, policy: Locator) {
+      const brief = await openBrief(page, policy);
+      await brief.getByRole('button', { name: 'Review decision' }).press('Enter');
+      await expect(brief.getByRole('button', { name: 'Confirm decision' })).toBeDisabled();
+      return brief;
+    }
+
+    test('reviewer requests a corrected hold and accepts only the new brief on mobile', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 740 });
+      const { policy, review } = await openExceptions(page);
+      await uploadHolds(review);
+      await expect(review).toContainText('First review · 2026-12-16');
+      const brief = await openDecision(page, policy);
+      await brief.getByRole('radio', { name: 'Request correction' }).press('Space');
+      const confirm = brief.getByRole('button', { name: 'Confirm correction' });
+      await expect(confirm).toBeDisabled();
+      await brief.getByLabel('Decision reason').selectOption('holds');
+      expect(await brief.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await confirm.press('Enter');
+      await expect(brief).toContainText('Correction requested');
+      await expect(brief.getByRole('button', { name: 'Review decision' })).toHaveCount(0);
+      await brief.getByRole('button', { name: 'Close brief' }).press('Enter');
+      await expect(brief).toHaveCount(0);
+      await uploadHolds(review, 'Half day', 'JW-021', true);
+      await expect(review).toContainText('First review · 2026-12-15');
+      const updated = await openDecision(page, policy);
+      await expect(updated).toContainText('Holds v2');
+      await updated.getByRole('radio', { name: 'Accept brief' }).check();
+      await updated.getByRole('button', { name: 'Confirm acceptance' }).click();
+      await expect(updated).toContainText('Brief accepted');
+      await page.keyboard.press('Escape');
+      await expect(updated).toHaveCount(0);
+      await expect(policy).toContainText('Review closed. The loan is unchanged.');
+      await expect(review).toHaveCount(0);
+      const closed = await openBrief(page, policy);
+      await expect(closed).toContainText('Brief accepted');
+      await expect(closed.getByRole('button', { name: 'Review decision' })).toHaveCount(0);
+    });
+
+    test('reviewer cannot accept missing evidence or clear a critical alert by escalating', async ({ page }) => {
+      const { policy, review } = await openExceptions(page, false);
+      await expect(review).toContainText('Timing stays blocked');
+      const missing = await openDecision(page, policy);
+      await expect(missing.getByRole('radio', { name: 'Accept brief' })).toBeDisabled();
+      await missing.getByRole('button', { name: 'Back to brief' }).click();
+      await expect(missing.getByRole('heading', { name: /Review brief/ })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(missing).toHaveCount(0);
+      const flags = await uploadFlags(review, ['Critical | Yes'], ['Open count | 0']);
+      await expect(flags).toContainText('Credit committee');
+      const urgent = await openDecision(page, policy);
+      await expect(urgent.getByRole('radio', { name: 'Accept brief' })).toBeDisabled();
+      await urgent.getByRole('radio', { name: 'Escalate' }).check();
+      await urgent.getByLabel('Decision reason').selectOption('critical');
+      await urgent.getByRole('button', { name: 'Confirm escalation' }).click();
+      for (const message of ['Escalation recorded', 'No notification was sent.', 'Credit committee']) {
+        await expect(urgent).toContainText(message);
+      }
+    });
+
+    test('reviewer can retry the same confirmed choice after a lost response', async ({ page }) => {
+      const { policy, review } = await openExceptions(page);
+      await expect(review).toContainText('First review · 2026-12-15');
+      const brief = await openDecision(page, policy);
+      await page.route(decisionUrl, async route => {
+        const saved = await route.fetch();
+        expect(saved.ok()).toBe(true);
+        await route.abort('failed');
+      }, { times: 1 });
+      await brief.getByRole('radio', { name: 'Accept brief' }).check();
+      await brief.getByRole('button', { name: 'Confirm acceptance' }).click();
+      const retry = brief.getByRole('button', { name: 'Retry same decision' });
+      await expect(retry).toBeEnabled();
+      await expect(brief.getByRole('radio', { name: 'Escalate' })).toBeDisabled();
+      const reply = page.waitForResponse(decisionUrl);
+      await retry.click();
+      expect((await (await reply).json()).replayed).toBe(true);
+      await expect(brief).toContainText('Brief accepted');
+    });
+
+    test('reviewer cannot request another correction on the final decision', async ({ page }) => {
+      const { policy, review } = await openExceptions(page);
+      await expect(review).toContainText('First review · 2026-12-15');
+      await page.route(applicationUrl + '/extract/policy/brief*', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...await response.json(), can_request_correction: false } });
+      }, { times: 1 });
+      const brief = await openDecision(page, policy);
+      await expect(brief).toContainText('one decision left');
+      await expect(brief.getByRole('radio', { name: 'Request correction' })).toBeDisabled();
+      await expect(brief.getByRole('radio', { name: 'Escalate' })).toBeEnabled();
+      await expect(brief.getByRole('radio', { name: 'Accept brief' })).toBeEnabled();
+    });
+
+    test('reviewer rejects a different outcome or timestamp under the saved decision ID', async ({ page }) => {
+      const { policy, review } = await openExceptions(page);
+      await expect(review).toContainText('First review · 2026-12-15');
+      const brief = await openDecision(page, policy);
+      await brief.getByRole('radio', { name: 'Accept brief' }).check();
+      await brief.getByRole('button', { name: 'Confirm acceptance' }).click();
+      await expect(brief).toContainText('Brief accepted');
+      await brief.getByRole('button', { name: 'Close brief' }).click();
+      await expect(brief).toHaveCount(0);
+      for (const change of ['outcome', 'time']) {
+        await page.route(applicationUrl + '/extract/policy/brief*', async route => {
+          const response = await route.fetch();
+          const json = await response.json();
+          if (change === 'outcome') Object.assign(json.decision.choice, { action: 'escalate', reason: 'manual' });
+          else json.decision.recorded_at = '2025-01-15T00:00:00Z';
+          await route.fulfill({ response, json });
+        }, { times: 1 });
+        await policy.getByRole('button', { name: 'View review brief' }).click();
+        await expect(policy).toContainText('Could not verify the brief');
+        await expect(brief).toHaveCount(0);
+        await expect(policy).toContainText('Brief accepted');
+        await expect(policy).not.toContainText('Escalation recorded');
+      }
+      await expect(await openBrief(page, policy)).toContainText('Brief accepted');
+    });
+
+    test('reviewer retains the critical alert and hides the date after an unavailable decision check', async ({ page }) => {
+      const { policy, review } = await openExceptions(page);
+      const flags = await uploadFlags(review, ['Critical | Yes'], ['Open count | 0']);
+      await expect(flags).toContainText('Credit committee');
+      for (const status of [503, 504]) {
+        const brief = await openDecision(page, policy);
+        await page.route(decisionUrl, route => route.fulfill({ status }), { times: 1 });
+        await brief.getByRole('radio', { name: 'Escalate' }).check();
+        await brief.getByLabel('Decision reason').selectOption('critical');
+        await brief.getByRole('button', { name: 'Confirm escalation' }).click();
+        await expect(brief).toHaveCount(0);
+        await expect(policy).toContainText('Findings are hidden');
+        await expect(policy).toContainText('Immediate human attention');
+        await expect(policy).not.toContainText('First review ·');
+        await expect(policy).not.toContainText('Escalation recorded');
+        await policy.getByRole('button', { name: 'Retry verification' }).click();
+      }
+      await expect(await openBrief(page, policy)).toContainText('Credit committee');
+    });
+
+    test('reviewer must recheck the evidence when the brief becomes stale', async ({ page }) => {
+      const { policy, review } = await openExceptions(page);
+      await expect(review).toContainText('First review · 2026-12-15');
+      const brief = await openDecision(page, policy);
+      await page.route(decisionUrl, route => route.fulfill({ status: 409 }), { times: 1 });
+      await brief.getByRole('radio', { name: 'Accept brief' }).check();
+      await brief.getByRole('button', { name: 'Confirm acceptance' }).click();
+      await expect(brief).toHaveCount(0);
+      await expect(policy).toContainText('Findings are hidden');
+      await expect(policy).not.toContainText('Brief accepted');
+      await policy.getByRole('button', { name: 'Retry verification' }).click();
+      await expect(await openBrief(page, policy)).toContainText('First review · 2026-12-15');
+    });
+
     test('review brief shows a manual handoff when no policy covers the file', async ({ page }) => {
       const panel = await extractApplication(page, disputedFile(
         terms.replace('7 December 2026', '30 November 2026'), false, partial));

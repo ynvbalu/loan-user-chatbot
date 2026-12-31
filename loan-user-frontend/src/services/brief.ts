@@ -1,4 +1,5 @@
 import type { Answers } from './clarifications';
+import { readDecision, type Decision } from './decisions';
 import type { ExtractedField } from './extraction';
 import { readPolicy, type PolicyResult } from './policy';
 import { readExceptions, type ExceptionResult } from './exceptions';
@@ -11,6 +12,7 @@ type Action = 'urgent' | 'manual_review' | 'request_receipts' | 'check_flags' | 
   'check_authority' | 'check_documents';
 
 export type ReviewBrief = {
+  brief_id: string; decision: Decision | null; can_request_correction: boolean;
   facts: Facts; policy: PolicyResult; review: ExceptionResult | null; flags: FlagResult | null;
   unassessed_report: FlagReport | null; action: Action; model_calls: 0;
 };
@@ -20,10 +22,13 @@ export type ReviewBrief = {
 export function readBrief(raw: unknown, current: PolicyResult, intake: Answers, fields: ExtractedField[]) {
   const data = raw as ReviewBrief;
   if (!data || data.model_calls !== 0 || intake.intake.status !== 'ready_for_policy') return;
+  if (typeof data.brief_id !== 'string' || !/^[a-f0-9]{64}$/.test(data.brief_id) ||
+      typeof data.can_request_correction !== 'boolean') return;
   const policy = readPolicy(data.policy, intake, fields, true, !current.issue);
   if (!policy || policy.issue !== current.issue || policy.hold_version !== current.hold_version ||
       policy.flag_version !== current.flag_version || policy.flag_urgent !== current.flag_urgent ||
       policy.exception_status !== current.exception_status) return;
+  if (data.decision !== null && !readDecision(data.decision, data)) return;
   const request = requestEvidence(fields, intake);
   for (const key of keys) {
     const selected = intake.answers.find(a => a.key === key);

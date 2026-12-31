@@ -1,8 +1,8 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.4.5 · Consolidated review brief**
+**W3.5.1 · Human reviewer decisions**
 
-See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). The [current brief](W3.4.5_DEMO.md) lasts for this session. A replacement PDF starts a fresh extraction. Saving the case across restarts and recording a human decision are still planned.
+See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). The [current brief](W3.4.5_DEMO.md) and its [reviewer decision](W3.5.1_DEMO.md) last for this session. A replacement application PDF starts a fresh extraction. Saving the case across restarts is still planned.
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -179,6 +179,14 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.5.1 · Human reviewer decisions
+
+**PR #81 checks.** Reject unchanged evidence split across different pages or reordered. Keep a final decision available after repeated corrections and refuse a flag correction when no further report can be uploaded. Reopen only the saved decision with its original time and reason. When verification is unavailable during confirmation, withhold the previous findings and preserve any critical warning.
+
+Present a deliberate reviewer choice in the existing brief with a confirmation step. Accept only a complete, supported draft. Return a file for correction of the application, hold register or flag report, or record why it needs escalation. Keep the reason structured. An acceptance closes the review only. Escalation records a local handoff without contacting another person.
+
+**Acceptance checks.** Recheck session and document IDs, the intake, hold and flag revisions, and the current sources under one lock. Reject changes to a closed review, an earlier draft or a reused request ID. Handle duplicate submissions and lost replies without repeating a write. Keep corrections open until evidence is updated. Verify reset, keyboard operation, blocked cases and the complete review in Chrome. No new model call, transfer, loan update, restart persistence or external notification.
 
 ## W3.4.5 · Consolidated review brief
 

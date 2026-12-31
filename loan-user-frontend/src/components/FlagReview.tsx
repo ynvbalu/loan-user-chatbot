@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, Typography } from '@mui/material';
 import OutlinedFlagIcon from '@mui/icons-material/OutlinedFlag';
 import { issues, readFlags, type FlagResult } from '../services/flags';
-import type { PolicyResult } from '../services/policy';
+import { MAX_FLAG_REPORTS, type PolicyResult } from '../services/policy';
 import type { RequestEvidence } from '../services/referral';
 import ReferralRole from './ReferralRole';
 
@@ -174,7 +174,7 @@ export default function FlagReview({ policy, sessionId, url, busy, onBusy, onSav
           error ? 'Tier and role withheld until verification.' : 'No flag report · Tier unassigned. Role withheld. Request a dated, signed training report.'}</Typography>}
       {!result && (!!policy.flag_version || error === unconfirmed) &&
         <Button disabled={busy} onClick={() => run()}>Recover flag review</Button>}
-      {policy.flag_version < 10 ? <Button variant="outlined" disabled={busy} onClick={() => setEditing(true)}>
+      {policy.flag_version < MAX_FLAG_REPORTS ? <Button variant="outlined" disabled={busy} onClick={() => setEditing(true)}>
         {policy.flag_version ? 'Replace flag report' : 'Add flag report'}
       </Button> : <Typography variant="caption">Ten reports saved. Ask a reviewer to continue manually.</Typography>}
       <Typography variant="caption" color="text.secondary">Training guidance only. No approval, assignment or notification.</Typography>
