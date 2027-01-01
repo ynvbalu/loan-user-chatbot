@@ -12,9 +12,13 @@ export const reasons = {
 };
 export type Reason = keyof typeof reasons;
 export type Action = 'accept' | 'correct' | 'escalate';
-export type Choice = {
-  decision_id: string; brief_id: string; revision: number; hold_version: number; flag_version: number;
-  action: Action; reason: Reason; confirmed: true;
+type Binding = Pick<PolicyResult, 'revision' | 'hold_version' | 'flag_version'> & { brief_id: string };
+type PauseReceipt = Binding & {
+  extraction_id: string; validation_id: string; status: 'awaiting_reviewer';
+  replayed: boolean; transfer_cancelled: boolean; model_calls: 0;
+};
+export type Choice = Binding & {
+  decision_id: string; action: Action; reason: Reason; confirmed: true;
 };
 export type Decision = {
   extraction_id: string; validation_id: string; choice: Choice; recorded_at: string;
@@ -35,11 +39,24 @@ export function allowedReasons(brief: ReviewBrief, action: Action): Reason[] {
   return [];
 }
 
-export function appliesTo(decision: Decision, policy: PolicyResult) {
-  const choice = decision.choice;
-  return decision.extraction_id === policy.extraction_id && decision.validation_id === policy.validation_id &&
-    choice.revision === policy.revision && choice.hold_version === policy.hold_version &&
-    choice.flag_version === policy.flag_version;
+export function briefBinding(brief: ReviewBrief): Binding {
+  const { revision, hold_version, flag_version } = brief.policy;
+  return { brief_id: brief.brief_id, revision, hold_version, flag_version };
+}
+
+export function appliesTo(receipt: Decision | PauseReceipt, policy: PolicyResult) {
+  const binding = 'choice' in receipt ? receipt.choice : receipt;
+  return receipt.extraction_id === policy.extraction_id && receipt.validation_id === policy.validation_id &&
+    binding.revision === policy.revision && binding.hold_version === policy.hold_version &&
+    binding.flag_version === policy.flag_version;
+}
+
+export function readPause(raw: unknown, brief: ReviewBrief) {
+  const record = raw as PauseReceipt;
+  if (record?.status !== 'awaiting_reviewer' || 'choice' in record || !appliesTo(record, brief.policy) ||
+      record.brief_id !== brief.brief_id || record.model_calls !== 0 || typeof record.replayed !== 'boolean' ||
+      typeof record.transfer_cancelled !== 'boolean' || (record.replayed && record.transfer_cancelled)) return;
+  return record;
 }
 
 // A replay changes the transport flags, never the outcome or when it was recorded.

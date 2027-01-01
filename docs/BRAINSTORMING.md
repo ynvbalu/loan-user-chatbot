@@ -1,5 +1,9 @@
 # Brainstorming and open questions
 
+## W3.5.2 · When should the review pause?
+
+A processor may open a brief simply to check a page. Start the wait only when the reviewer asks for the decision form. A checkpoint lets the browser close the dialog without holding a request open or rerunning the three specialists. A changed register needs a new pause because it can change the date. Before supporting restarts, decide which verified references can be retained and how to verify ownership and expiry on recovery.
+
 ## PR #81 · What counts as corrected evidence?
 
 A new PDF can move the same facts onto another page. Compare the register entries or dated flag rows without relying on page order. Preserve row counts so a reviewer can correct a duplicate entry. Keep the page references in the source records for inspection. Reserve a final decision for closure so the processor can still escalate at the end of the session budget.

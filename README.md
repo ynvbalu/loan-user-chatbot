@@ -44,7 +44,9 @@ In **Exception flags**, choose **Add flag report** to check a dated fictional re
 
 Choose **View review brief** after reviewing exceptions to see the file, review date, missing receipts, holds, risk tier, suggested role and next action together. Open **Sources and calculations** to trace each finding to its page. The [brief walkthrough](docs/W3.4.5_DEMO.md) shows how a correction changes the date while preserving the supported referral. Opening the draft checks current evidence locally and makes no model call.
 
-Choose **Review decision** inside the brief. [Accept the checked brief, request a correction or escalate](docs/W3.5.1_DEMO.md), then confirm. Missing evidence or a critical exception blocks acceptance. A correction identifies which document to replace. Acceptance and escalation close only this review. The decision stays in the current session and makes no loan change or external notification.
+Choose **Review decision** inside the brief. When **LangGraph paused** appears, you can close the brief and return in the same chat. Reopen **View review brief → Review decision** to continue. Only a confirmed choice resumes the review. Changing the evidence requires a new review of that version. [Try the pause and return steps](docs/W3.5.2_REVIEW.md).
+
+[Accept the checked brief, request a correction or escalate](docs/W3.5.1_DEMO.md), then confirm. Missing evidence or a critical exception blocks acceptance. A correction identifies which document to replace. Acceptance and escalation close only this review. The decision stays in the current session and makes no loan change or external notification.
 
 Look for **Suggested reviewer** after reconciling a report. A USD 100,000 request at Standard tier goes to a loan officer for review. One open flag raises the minimum to senior loan officer. Open **Referral evidence** to compare the application page, flag report and review limits. The [referral walkthrough](docs/W3.4.4_DEMO.md) covers all four roles and a missing answer. The chatbot suggests a role only. It cannot assign the file or approve a loan.
 

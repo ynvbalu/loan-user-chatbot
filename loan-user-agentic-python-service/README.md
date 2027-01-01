@@ -174,7 +174,10 @@ Expect 409 after a revision or register change, 410 for an absent session or rec
 
 ## Human reviewer decisions
 
-The brief includes a `brief_id` derived from the checked evidence and a nullable `decision`. After explicit confirmation, send JSON to `POST /api/v1/review/application/extract/policy/brief/decision` with the same `X-Review-Session`, `X-Review-Request` and `X-Validation-Request`. Copy `brief_id`, `revision`, `hold_version` and `flag_version` from the displayed brief and its policy. Add a fresh UUIDv4 `decision_id`, `confirmed: true` and one supported pair.
+The brief includes a `brief_id` derived from the checked evidence, an `awaiting_reviewer` flag and a nullable `decision`. Reading it does not start a review. Use the same `X-Review-Session`, `X-Review-Request` and `X-Validation-Request` headers for both JSON requests below. Send no query parameters.
+
+1. On **Review decision**, POST to `/api/v1/review/application/extract/policy/brief/pause`. Copy `brief_id`, `revision`, `hold_version` and `flag_version` from the displayed brief and its policy. A new pause cancels a pending transfer. Check the returned versions, IDs and `status: "awaiting_reviewer"`. An identical retry returns the same wait with `replayed: true`. The [LangGraph node](src/review/human.py) uses an in-memory checkpoint on the extraction receipt. The server owns the thread and interrupt IDs. No HTTP request stays open while the person reviews the file.
+2. On explicit confirmation, POST to `/api/v1/review/application/extract/policy/brief/decision`. Send the same four fields plus a fresh UUIDv4 `decision_id`, `confirmed: true` and one supported pair below. The service rechecks eligibility and resumes the pending interrupt. A fresh choice without a matching pause receives 409. A failed resume requires reopening the brief before making a new choice.
 
 | Action | Reason | Effect |
 | --- | --- | --- |

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material';
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import { readBrief, type ReviewBrief } from '../services/brief';
-import { matchesSavedDecision, type Decision } from '../services/decisions';
+import { briefBinding, matchesSavedDecision, readPause, type Decision } from '../services/decisions';
 import { DecisionStatus, ReviewerDecision } from './ReviewerDecision';
 import type { Answers } from '../services/clarifications';
 import type { ExtractedField } from '../services/extraction';
@@ -62,6 +62,9 @@ function Summary({ brief, request }: { brief: ReviewBrief; request: RequestEvide
       </Typography>
     </Box>
     {brief.decision && <DecisionStatus decision={brief.decision} />}
+    {brief.awaiting_reviewer && <Alert severity="info" role="status">
+      Waiting for your decision. Reopen the decision form to continue this review.
+    </Alert>}
     {(!brief.decision || policy.flag_urgent) && <Alert severity={severity}>
       <strong>{policy.flag_urgent ? 'Immediate human attention' : 'Next step'}</strong>
       <div>{actions[action]}</div>
@@ -128,6 +131,7 @@ function Summary({ brief, request }: { brief: ReviewBrief; request: RequestEvide
     </Box>
     <Typography variant="caption" color="text.secondary">
       Training review only. No credit decision, assignment or notification.
+      {!brief.decision && !brief.awaiting_reviewer && ' Starting a reviewer decision clears a pending transfer.'}
     </Typography>
   </Stack>;
 }
@@ -144,36 +148,56 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
 
-  async function open() {
+  async function open(pause?: ReviewBrief) {
     if (busy || active.current) return;
     const controller = new AbortController();
     active.current = controller;
     setChoosing(false);
     const timer = window.setTimeout(() => controller.abort(), 30000);
-    setLoading(true);
+    if (pause) setSaving(true);
+    else setLoading(true);
     setFailed(false);
     onBusy(true);
     try {
-      const path = url + '/brief?revision=' + policy.revision + '&hold_version=' + policy.hold_version +
+      const path = pause ? '/pause' : '?revision=' + policy.revision + '&hold_version=' + policy.hold_version +
         '&flag_version=' + policy.flag_version;
-      const response = await fetch(path, { signal: controller.signal, cache: 'no-store', redirect: 'error',
-        headers: { 'X-Review-Session': sessionId, 'X-Review-Request': policy.extraction_id,
-          'X-Validation-Request': policy.validation_id } });
+      const headers = new Headers({ 'X-Review-Session': sessionId, 'X-Review-Request': policy.extraction_id,
+        'X-Validation-Request': policy.validation_id });
+      if (pause) headers.set('Content-Type', 'application/json');
+      const response = await fetch(url + '/brief' + path, {
+        signal: controller.signal, cache: 'no-store', redirect: 'error', headers,
+        method: pause ? 'POST' : 'GET', body: pause ? JSON.stringify(briefBinding(pause)) : undefined,
+      });
       if (active.current !== controller) return;
       if ([409, 410, 412, 422, 503, 504].includes(response.status)) return onInvalid();
-      const checked = response.ok && readBrief(await response.json(), policy, intake, fields);
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (active.current !== controller) return;
+      if (pause) {
+        const receipt = readPause(data, pause);
+        if (!receipt) throw new Error();
+        setBrief({ ...pause, awaiting_reviewer: true });
+        setChoosing(true);
+        if (receipt.transfer_cancelled) onCancelledTransfer();
+        return;
+      }
+      const checked = readBrief(data, policy, intake, fields);
       if (!checked || (decision && !matchesSavedDecision(decision, checked.decision))) throw new Error();
       if (active.current === controller) {
         if (checked.decision) onDecision(checked.decision);
         setBrief(checked);
       }
     } catch {
-      if (active.current === controller) setFailed(true);
+      if (active.current === controller) {
+        setBrief(undefined);
+        setFailed(true);
+      }
     } finally {
       window.clearTimeout(timer);
       if (active.current === controller) {
         active.current = null;
         setLoading(false);
+        setSaving(false);
         onBusy(false);
       }
     }
@@ -182,7 +206,7 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
   return <>
     {decision && <DecisionStatus decision={decision} />}
     {failed && <Alert severity="warning">Could not verify the brief. Recheck the evidence and try again.</Alert>}
-    <Button disabled={busy} variant="contained" disableElevation startIcon={<AssignmentOutlinedIcon />} onClick={open}>
+    <Button disabled={busy} variant="contained" disableElevation startIcon={<AssignmentOutlinedIcon />} onClick={() => open()}>
       {loading ? 'Checking sources…' : 'View review brief'}
     </Button>
     {brief && <Dialog open onClose={() => { if (!saving) setBrief(undefined); }} aria-labelledby={title} fullWidth maxWidth="sm"
@@ -202,7 +226,7 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
             titleRef.current?.focus();
           }}
           onSaved={saved => {
-            setBrief({ ...brief, decision: saved });
+            setBrief({ ...brief, decision: saved, awaiting_reviewer: false });
             setChoosing(false);
             titleRef.current?.focus();
             onDecision(saved);
@@ -211,8 +235,8 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap' }}>
         <Button disabled={saving} onClick={() => setBrief(undefined)}>Close brief</Button>
-        {!choosing && !brief.decision && <Button variant="contained" disableElevation
-          onClick={() => setChoosing(true)}>Review decision</Button>}
+        {!choosing && !brief.decision && <Button variant="contained" disableElevation disabled={busy || saving}
+          onClick={() => open(brief)}>{saving ? 'Checking review…' : 'Review decision'}</Button>}
       </DialogActions>
     </Dialog>}
   </>;

@@ -1086,13 +1086,65 @@ if (reviewEnabled) {
     });
 
     const decisionUrl = applicationUrl + '/extract/policy/brief/decision';
+    const pauseUrl = applicationUrl + '/extract/policy/brief/pause';
 
     async function openDecision(page: Page, policy: Locator) {
       const brief = await openBrief(page, policy);
       await brief.getByRole('button', { name: 'Review decision' }).press('Enter');
+      await expect(brief).toContainText('LangGraph paused');
       await expect(brief.getByRole('button', { name: 'Confirm decision' })).toBeDisabled();
       return brief;
     }
+
+    test('reviewer can close a paused brief and return without submitting a choice', async ({ page }) => {
+      const { policy, review } = await openExceptions(page);
+      await expect(review).toContainText('First review · 2026-12-15');
+      const posts: string[] = [];
+      page.on('request', r => {
+        if (r.method() === 'POST' && r.url().includes('/application/')) posts.push(new URL(r.url()).pathname);
+      });
+      const paused = page.waitForResponse(pauseUrl);
+      const brief = await openDecision(page, policy);
+      expect(await (await paused).json()).toMatchObject({ status: 'awaiting_reviewer', replayed: false, model_calls: 0 });
+      await brief.getByRole('radio', { name: 'Accept brief' }).check();
+      await brief.getByRole('button', { name: 'Close brief' }).click();
+      await expect(brief).toHaveCount(0);
+      const reopened = await openBrief(page, policy);
+      await expect(reopened).toContainText('Waiting for your decision');
+      await expect(reopened).not.toContainText('Brief accepted');
+      const reused = page.waitForResponse(pauseUrl);
+      await reopened.getByRole('button', { name: 'Review decision' }).press('Enter');
+      expect((await (await reused).json()).replayed).toBe(true);
+      await expect(reopened.getByRole('button', { name: 'Confirm decision' })).toBeDisabled();
+      const pausePath = pauseUrl.slice(2);
+      expect(posts).toEqual([pausePath, pausePath]);
+      await reopened.getByRole('radio', { name: 'Accept brief' }).check();
+      await reopened.getByRole('button', { name: 'Confirm acceptance' }).click();
+      await expect(reopened).toContainText('Review resumed');
+      await expect(reopened).toContainText('Brief accepted');
+      await expect(reopened).not.toContainText('Waiting for your decision');
+      expect(posts).toEqual([pausePath, pausePath, decisionUrl.slice(2)]);
+    });
+
+    test('reviewer recovers a lost pause and rejects a mismatched pause receipt', async ({ page }) => {
+      const { policy, review } = await openExceptions(page);
+      await expect(review).toContainText('First review · 2026-12-15');
+      for (const kind of ['lost', 'mismatched']) {
+        const brief = await openBrief(page, policy);
+        await page.route(pauseUrl, async route => {
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          if (kind === 'lost') return route.abort('failed');
+          await route.fulfill({ response, json: { ...await response.json(), hold_version: 7 } });
+        }, { times: 1 });
+        await brief.getByRole('button', { name: 'Review decision' }).click();
+        await expect(brief).toHaveCount(0);
+        await expect(policy).toContainText('Could not verify the brief');
+      }
+      const reused = page.waitForResponse(pauseUrl);
+      await openDecision(page, policy);
+      expect((await (await reused).json()).replayed).toBe(true);
+    });
 
     test('reviewer requests a corrected hold and accepts only the new brief on mobile', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 740 });

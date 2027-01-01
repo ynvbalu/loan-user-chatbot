@@ -10,12 +10,24 @@ from .supervisor import Contract
 MAX_DECISIONS = 32
 
 
-class DecisionRequest(Contract):
-    decision_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+class BriefBinding(Contract):
     brief_id: str = Field(pattern=r"^[0-9a-f]{64}$", repr=False)
     revision: int = Field(ge=1)
     hold_version: int = Field(ge=0)
     flag_version: int = Field(ge=0)
+
+
+class PauseReceipt(BriefBinding):
+    extraction_id: UUID
+    validation_id: UUID
+    status: Literal["awaiting_reviewer"] = "awaiting_reviewer"
+    model_calls: Literal[0] = 0
+    transfer_cancelled: bool
+    replayed: bool
+
+
+class DecisionRequest(BriefBinding):
+    decision_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
     action: Literal["accept", "correct", "escalate"]
     reason: Literal["verified", "application", "holds", "flags", "critical", "policy", "manual"]
     confirmed: bool

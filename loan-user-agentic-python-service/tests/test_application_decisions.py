@@ -11,6 +11,7 @@ from src.core import memory
 from src.review.flags import MAX_REPORTS
 
 BRIEF = POLICY + "/brief"
+PAUSE = BRIEF + "/pause"
 DECIDE = BRIEF + "/decision"
 
 
@@ -21,11 +22,19 @@ class DecisionTests(ExceptionFixture):
         self.chat = memory.conversation(self.session)
         self.receipt = self.chat.review_receipt(self.key)
 
-    def brief(self, hold=0, flag=0):
+    def brief(self, hold=0, flag=0, *, pause=True):
         r = self.api.get(BRIEF, headers=self.headers,
                          params=dict(revision=1, hold_version=hold, flag_version=flag))
         self.assertEqual(r.status_code, 200)
-        return r.json()
+        brief = r.json()
+        if pause and not brief["decision"]:
+            self.assertEqual(self.pause(brief).status_code, 200)
+        return brief
+
+    def pause(self, brief, **headers):
+        data = {key: brief["policy"][key] for key in ("revision", "hold_version", "flag_version")}
+        return self.api.post(PAUSE, json=dict(data, brief_id=brief["brief_id"]),
+                             headers={**self.headers, "Content-Type": "application/json", **headers})
 
     def choose(self, brief, action="accept", reason="verified"):
         p = brief["policy"]
@@ -38,6 +47,112 @@ class DecisionTests(ExceptionFixture):
 
     def put(self, endpoint, content, version=0):
         return self.api.put(endpoint, headers=self.headers, params=dict(revision=1, version=version), content=content)
+
+    def test_read_only_brief_and_direct_decision_do_not_start_review(self):
+        self.start()
+        pending = self.chat.pending = memory.Transfer("alex", "jack")
+        draft = self.brief(pause=False)
+        self.assertFalse(draft["awaiting_reviewer"])
+        self.assertEqual(self.submit(self.choose(draft)).status_code, 409)
+        self.assertIsNone(self.receipt.review_pause)
+        self.assertIs(self.chat.pending, pending)
+        self.assertIsNone(self.receipt.current_decision)
+
+    def test_real_checkpoint_reopens_and_only_confirmation_finishes_it(self):
+        self.start()
+        draft = self.brief(pause=False)
+        self.chat.pending = memory.Transfer("alex", "jack")
+        response = self.pause(draft)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        paused = self.receipt.review_pause
+        snapshot = paused._graph.get_state(paused._config)
+        self.assertEqual(snapshot.next, ("reviewer",))
+        self.assertEqual(snapshot.values, {"binding": paused.binding.model_dump()})
+        self.assertEqual(len(snapshot.interrupts), 1)
+        self.assertEqual(snapshot.interrupts[0].value, dict(paused.binding.model_dump(), kind="review_decision"))
+        self.assertEqual(response.json(), dict(paused.binding.model_dump(), status="awaiting_reviewer",
+                         extraction_id=draft["policy"]["extraction_id"], validation_id=draft["policy"]["validation_id"],
+                         replayed=False, model_calls=0, transfer_cancelled=True))
+        self.assertIsNone(self.chat.pending)
+        later = self.chat.pending = memory.Transfer("alex", "linda")
+        self.assertEqual(self.brief(pause=False), dict(draft, awaiting_reviewer=True))
+        self.assertEqual(self.pause(draft).json(), dict(response.json(), replayed=True, transfer_cancelled=False))
+        self.assertIs(self.receipt.review_pause, paused)
+        choice = self.choose(draft)
+        self.assertEqual(self.submit(dict(choice, confirmed=False)).status_code, 422)
+        self.assertIs(self.chat.pending, later)
+        self.assertEqual(self.submit(choice).status_code, 200)
+        finished = paused._graph.get_state(paused._config)
+        self.assertFalse(finished.next or finished.interrupts)
+        self.assertEqual(finished.values["choice"], choice)
+        self.assertIsNone(self.receipt.review_pause)
+        self.assertFalse(self.brief()["awaiting_reviewer"])
+        self.assertEqual(self.pause(draft).status_code, 409)
+        self.assertTrue(self.submit(choice).json()["replayed"])
+        self.assertEqual(paused._graph.get_state(paused._config).config, finished.config)
+        self.model.invoke.assert_called_once()
+
+    def test_pause_rejects_ambiguous_stale_or_injected_fields(self):
+        self.start()
+        draft = self.brief(pause=False)
+        valid = dict(brief_id=draft["brief_id"], revision=1, hold_version=0, flag_version=0)
+        headers = {**self.headers, "Content-Type": "application/json"}
+        for field in ("thread_id", "interrupt_id", "action", "confirmed"):
+            self.assertEqual(self.api.post(PAUSE, json={**valid, field: "yes"}, headers=headers).status_code, 422)
+        duplicate = '{"revision":2,' + json.dumps(valid)[1:]
+        self.assertEqual(self.api.post(PAUSE, content=duplicate, headers=headers).status_code, 422)
+        self.assertEqual(self.api.post(PAUSE + "?revision=1", json=valid, headers=headers).status_code, 422)
+        self.assertEqual(self.pause(dict(draft, brief_id="0"*64)).status_code, 409)
+        self.assertEqual(self.pause(draft, Origin="https://example.org").status_code, 403)
+        self.assertIsNone(self.receipt.review_pause)
+
+    def test_two_simultaneous_opens_share_one_pause_and_reset_discards_it(self):
+        self.start()
+        draft = self.brief(pause=False)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            replies = list(pool.map(self.pause, [draft, draft]))
+        self.assertCountEqual([r.json()["replayed"] for r in replies], [True, False])
+        for key in ("X-Review-Session", "X-Review-Request", "X-Validation-Request"):
+            self.assertEqual(self.pause(draft, **{key: str(uuid4())}).status_code, 410)
+            self.assertEqual(self.submit(self.choose(draft), **{key: str(uuid4())}).status_code, 410)
+        self.assertTrue(self.brief(pause=False)["awaiting_reviewer"])
+        self.api.delete(self.reset)
+        self.assertEqual(self.submit(self.choose(draft)).status_code, 410)
+        self.assertEqual(self.pause(draft).status_code, 410)
+
+    def test_register_and_report_replacements_require_new_interrupts(self):
+        self.start()
+        first = self.brief()
+        paused = self.receipt.review_pause
+        self.assertEqual(self.put(holds.URL, holds.register(holds.FRIDAY), 1).status_code, 409)
+        self.assertIs(self.receipt.review_pause, paused)
+        self.assertEqual(self.put(holds.URL, holds.register(holds.FRIDAY)).status_code, 200)
+        self.assertIsNone(self.receipt.review_pause)
+        self.assertEqual(self.pause(first).status_code, 409)
+        second = self.brief(1)
+        self.assertEqual(self.submit(self.choose(first)).status_code, 409)
+        self.assertEqual(self.put(flags.URL, flags.report(flags.ZERO)).status_code, 200)
+        self.assertIsNone(self.receipt.review_pause)
+        self.assertEqual(self.submit(self.choose(second)).status_code, 409)
+        latest = self.brief(1, 1, pause=False)
+        self.assertEqual(self.submit(self.choose(latest)).status_code, 409)
+        self.assertEqual(self.pause(latest).status_code, 200)
+        self.assertEqual(self.submit(self.choose(latest)).status_code, 200)
+
+    def test_failed_resume_requires_fresh_pause_and_expiry_prevents_reuse(self):
+        self.start()
+        draft = self.brief()
+        choice = self.choose(draft)
+        with patch.object(self.receipt.review_pause, "resume", side_effect=ValueError("private")):
+            result = self.submit(choice)
+            self.assertEqual(result.status_code, 503)
+            self.assertNotIn("private", result.text)
+        self.assertFalse(self.receipt.reviewer_decisions)
+        self.assertEqual(self.submit(choice).status_code, 409)
+        self.assertFalse(self.pause(draft).json()["replayed"])
+        self.receipt.created -= memory.IDLE_SECONDS + 1
+        self.assertEqual(self.submit(choice).status_code, 410)
+        self.assertEqual(self.pause(draft).status_code, 410)
 
     def test_accept_once_replay_after_lost_response_and_reject_conflicting_choice(self):
         self.start()

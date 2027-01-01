@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2027-01-01 · W3.5.2 LangGraph review interrupts
+
+**Workflow.** [Review decision](W3.5.2_REVIEW.md) pauses a local review graph on the verified brief. Closing the dialog leaves it waiting. On confirmation, the service checks the current evidence, resumes the same checkpoint and records one decision. Changing the intake, register or report requires a new pause. The checkpoint expires with the extraction. New Chat and process restart end access. Durable recovery and authenticated ownership remain open.
+
+**Checks.** The API tests inspect the actual LangGraph snapshot before and after confirmation. Chrome covers closing and reopening, a dropped pause response, a mismatched version and all three choices. Additional local checks covered 32 isolated graph runs, disabled review, intake changes and expiry during resume. Twelve concurrent deliveries of one confirmation produced one resume and eleven replays. After loading the policy manifest normally supplied by Vite, an independent frontend check accepted 42 valid responses from six flows and rejected 402 altered ones.
+
+**Live walkthrough.** The [four-page evidence report](W3.5.2_INTERRUPTS_EVIDENCE.pdf) shows the reviewer closing the brief without confirming, returning to the same checkpoint, requesting a correction and accepting the revised brief. Three live Mistral calls prepared fictional file BN-1207. The revised register moved the date from December 16 to December 15 and required a fresh decision. All nine brief, pause and decision responses reported zero additional model calls. The loan stayed unchanged.
+
+**Regression on macOS.** All 812 Python tests passed in each of eight provider, review and retrieval detail configurations and again with locked dependencies. All nine Java tests and 306 Chrome scenarios passed (124, 66, 58 and 58). ESLint, both TypeScript projects, the production build, Poetry lock and wheel checks, four offline financial previews, policy references, two indexes and all 60 stored evaluation rows passed. The existing bundle-size warning remains. These checks used simulated providers. Windows was not tested.
+
 ## 2026-12-30 · W3.5.1 review of PR #81
 
 **Findings and fixes.** Reordering the same evidence could satisfy a correction. A reviewer could ask for a flag report after the tenth report or use the last receipt slot for a correction. The service now checks the actual rows across pages, respects the report limit and reserves a final choice for closure. A reopened receipt must match the original outcome, reason, evidence and time. A failed confirmation check hides unverified findings and keeps the critical alert.

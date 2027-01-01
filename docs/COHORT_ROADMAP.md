@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**W3.5.2 · LangGraph review interrupts.** Pause on the current brief, show the wait in the chatbot and require explicit confirmation to continue the same review. Retire stale pauses on evidence changes and keep retries safe.
+
 **PR #81 review.** Keep corrections actionable at the report and decision limits. Require changed evidence, validate a reopened receipt against the confirmed choice and hide unverified findings after a failed save.
 
 **W3.5.1 · Human reviewer decisions.** Let a reviewer explicitly accept a verified brief, request a specific correction or escalate for manual review in the widget. Bind the decision to the current session and evidence, reject stale or contradictory submissions and recover a lost response safely. Do not approve credit or notify anyone.

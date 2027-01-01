@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, FormControlLabel, Radio, RadioGroup, Stack, Typography } from '@mui/material';
 import type { ReviewBrief } from '../services/brief';
-import { allowedReasons, readDecision, reasons, type Action, type Choice, type Decision, type Reason } from '../services/decisions';
+import { allowedReasons, briefBinding, readDecision, reasons, type Action, type Choice, type Decision, type Reason } from '../services/decisions';
 
 const actions = {
   accept: ['Accept brief', 'Confirm acceptance', 'Brief accepted'],
@@ -22,7 +22,7 @@ export function DecisionStatus({ decision }: { decision: Decision }) {
   return <Alert role="status" severity={action === 'accept' ? 'success' : 'warning'}>
     <strong>{actions[action][2]}</strong> · {reasons[reason]}
     <div>{message}</div>
-    <Typography variant="caption">This session only · {new Date(decision.recorded_at).toLocaleString()}</Typography>
+    <Typography variant="caption">Review resumed · This session only · {new Date(decision.recorded_at).toLocaleString()}</Typography>
   </Alert>;
 }
 
@@ -46,10 +46,9 @@ export function ReviewerDecision({ brief, sessionId, url, saving, onBusy, onBack
   }, []);
 
   async function confirm() {
-    if (active.current || saving || !action || !reason || !allowedReasons(brief, action).includes(reason)) return;
+    if (!brief.awaiting_reviewer || active.current || saving || !action || !reason || !allowedReasons(brief, action).includes(reason)) return;
     const choice: Choice = retry ?? {
-      decision_id: crypto.randomUUID(), brief_id: brief.brief_id, revision: policy.revision,
-      hold_version: policy.hold_version, flag_version: policy.flag_version, action, reason, confirmed: true,
+      ...briefBinding(brief), decision_id: crypto.randomUUID(), action, reason, confirmed: true,
     };
     const controller = new AbortController();
     active.current = controller;
@@ -80,6 +79,10 @@ export function ReviewerDecision({ brief, sessionId, url, saving, onBusy, onBack
 
   return <Stack spacing={1.5}>
     <Typography ref={heading} tabIndex={-1} component="h3" variant="h6">Reviewer decision</Typography>
+    {brief.awaiting_reviewer && !retry && !saving && <Alert severity="info" role="status">
+      <strong>LangGraph paused</strong> · Waiting for your decision.
+      {' '}You can close the brief and return in this session. Only a confirmed choice continues the review.
+    </Alert>}
     <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 1.5 }}>
       <Typography variant="body2" sx={{ fontWeight: 600 }}>
         {brief.facts.product.value} · {brief.facts.currency.value} {brief.facts.amount.value}

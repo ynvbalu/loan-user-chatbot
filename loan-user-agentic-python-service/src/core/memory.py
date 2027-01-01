@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from time import monotonic
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from langchain_core.chat_history import InMemoryChatMessageHistory
@@ -21,6 +22,9 @@ from src.review.flags import FlagReport
 from src.review.holds import HoldRegister
 from src.review.policy_models import PolicyResult
 from src.review.models import ApplicationResult, ReviewResult
+
+if TYPE_CHECKING:
+    from src.review.human import ReviewPause
 
 MAX_EXCHANGES = 10
 MAX_SESSIONS = 256
@@ -147,6 +151,7 @@ class ReviewReceipt:
     flag_reports: tuple[FlagReport, ...] = field(default=(), repr=False)
     flag_digest: str | None = field(default=None, repr=False)
     reviewer_decisions: dict[str, DecisionReceipt] = field(default_factory=dict, repr=False)
+    review_pause: "ReviewPause | None" = field(default=None, repr=False)
 
     @property
     def current_decision(self) -> DecisionReceipt | None:
