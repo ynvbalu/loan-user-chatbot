@@ -182,6 +182,8 @@ After extraction, ask only about disputed, missing or unverified fields in the e
 
 ## W3.5.2 · LangGraph review interrupts
 
+**PR #82 checks.** A delayed choice for a failed pause must never consume a replacement checkpoint, even on identical evidence. Verify matching receipts on retry and reopen. Preserve critical warnings and hide findings when the review service or gateway is unavailable.
+
 Opening the brief stays read-only. Choosing **Review decision** pauses a LangGraph run on the verified brief and releases the HTTP request. The reviewer can return to that pause in the same session. A confirmed, permitted choice resumes it once. Disk checkpoints and recovery across restarts follow separately.
 
 **Acceptance checks.** Reject missing pauses, stale evidence and cross-session requests. Check all three decisions, retries, expiry, reset and disabled mode. Verify there is no additional model call, notification or loan write. Show the checkpoint waiting after the dialog closes and the recorded decision after confirmation.

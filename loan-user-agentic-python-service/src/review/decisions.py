@@ -8,6 +8,7 @@ from pydantic import Field, model_validator
 from .supervisor import Contract
 
 MAX_DECISIONS = 32
+UUID4_PATTERN = r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
 
 
 class BriefBinding(Contract):
@@ -17,7 +18,11 @@ class BriefBinding(Contract):
     flag_version: int = Field(ge=0)
 
 
-class PauseReceipt(BriefBinding):
+class PauseBinding(BriefBinding):
+    pause_id: str = Field(pattern=UUID4_PATTERN, repr=False)
+
+
+class PauseReceipt(PauseBinding):
     extraction_id: UUID
     validation_id: UUID
     status: Literal["awaiting_reviewer"] = "awaiting_reviewer"
@@ -26,8 +31,8 @@ class PauseReceipt(BriefBinding):
     replayed: bool
 
 
-class DecisionRequest(BriefBinding):
-    decision_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+class DecisionRequest(PauseBinding):
+    decision_id: str = Field(pattern=UUID4_PATTERN)
     action: Literal["accept", "correct", "escalate"]
     reason: Literal["verified", "application", "holds", "flags", "critical", "policy", "manual"]
     confirmed: bool

@@ -143,7 +143,7 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
   const [brief, setBrief] = useState<ReviewBrief>();
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [choosing, setChoosing] = useState(false);
+  const [pauseId, setPauseId] = useState<string>();
   const [saving, setSaving] = useState(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
@@ -152,7 +152,7 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
     if (busy || active.current) return;
     const controller = new AbortController();
     active.current = controller;
-    setChoosing(false);
+    setPauseId(undefined);
     const timer = window.setTimeout(() => controller.abort(), 30000);
     if (pause) setSaving(true);
     else setLoading(true);
@@ -169,15 +169,14 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
         method: pause ? 'POST' : 'GET', body: pause ? JSON.stringify(briefBinding(pause)) : undefined,
       });
       if (active.current !== controller) return;
-      if ([409, 410, 412, 422, 503, 504].includes(response.status)) return onInvalid();
-      if (!response.ok) throw new Error();
+      if (!response.ok) return onInvalid();
       const data = await response.json();
       if (active.current !== controller) return;
       if (pause) {
         const receipt = readPause(data, pause);
         if (!receipt) throw new Error();
         setBrief({ ...pause, awaiting_reviewer: true });
-        setChoosing(true);
+        setPauseId(receipt.pause_id);
         if (receipt.transfer_cancelled) onCancelledTransfer();
         return;
       }
@@ -218,16 +217,16 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
           {' · '}Checked locally · No model call
         </Typography>
       </DialogTitle>
-      <DialogContent key={choosing ? 'decision' : 'summary'} dividers>
-        {choosing ? <ReviewerDecision brief={brief} url={url} sessionId={sessionId} saving={saving}
+      <DialogContent key={pauseId ? 'decision' : 'summary'} dividers>
+        {pauseId ? <ReviewerDecision brief={brief} pauseId={pauseId} url={url} sessionId={sessionId} saving={saving}
           onBusy={value => { setSaving(value); onBusy(value); }}
           onBack={() => {
-            setChoosing(false);
+            setPauseId(undefined);
             titleRef.current?.focus();
           }}
           onSaved={saved => {
             setBrief({ ...brief, decision: saved, awaiting_reviewer: false });
-            setChoosing(false);
+            setPauseId(undefined);
             titleRef.current?.focus();
             onDecision(saved);
             if (saved.transfer_cancelled) onCancelledTransfer();
@@ -235,7 +234,7 @@ export default function ReviewBriefButton({ policy, sessionId, url, intake, fiel
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap' }}>
         <Button disabled={saving} onClick={() => setBrief(undefined)}>Close brief</Button>
-        {!choosing && !brief.decision && <Button variant="contained" disableElevation disabled={busy || saving}
+        {!pauseId && !brief.decision && <Button variant="contained" disableElevation disabled={busy || saving}
           onClick={() => open(brief)}>{saving ? 'Checking review…' : 'Review decision'}</Button>}
       </DialogActions>
     </Dialog>}

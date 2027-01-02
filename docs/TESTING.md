@@ -4,9 +4,11 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Human reviewer decisions
 
-Run the [API tests](../loan-user-agentic-python-service/tests/test_application_decisions.py) and the nine reviewer scenarios in the Mistral Chrome suite with review enabled and live providers off. Check the following behaviors.
+Run the [API tests](../loan-user-agentic-python-service/tests/test_application_decisions.py) and the ten reviewer scenarios in the Mistral Chrome suite with review enabled and live providers off. Check the following behaviors.
 
-- Verify that reading the brief leaves no checkpoint. A direct decision without a pause must fail. Open the form twice concurrently and verify one pending LangGraph interrupt with just the brief fingerprint and versions in the state.
+- Verify that reading the brief leaves no checkpoint. A direct decision without a pause must fail. Open the form twice concurrently and verify one pending LangGraph interrupt with just the pause ID, brief fingerprint and versions in the state.
+- Simulate a timeout during resume. Reopen the same brief and verify that the new pause ID differs. Confirming the old choice must return 409 while leaving the replacement pause and any pending transfer intact. Check that the widget rejects a wrong pause ID during retry and on a reopened receipt.
+- Return a gateway error while pausing or a server error while saving. Verify the date disappears, a known critical warning remains and the reviewer can recheck the sources.
 - Close without confirming, reopen the same version, then confirm once. Drop a pause response and alter the version on another. The form must wait for a matching receipt. Follow the [manual steps](W3.5.2_REVIEW.md) to see this in the widget.
 - On a 375 px viewport, use the keyboard to request a corrected register. Replacing it updates the date. Accept the new brief, then reopen it and check for a single receipt and no edit controls.
 - Check missing receipts and critical evidence separately. Acceptance stays disabled. Escalating a critical exception preserves the warning and shows that nobody was contacted.

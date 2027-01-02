@@ -464,15 +464,15 @@ async def _review_action(chat: Conversation, receipt: ReviewReceipt, brief: Revi
             paused = await asyncio.to_thread(ReviewPause, binding)
             if chat.review_receipt(extraction) is not receipt:
                 raise HTTPException(410, "Review expired.", headers=NO_STORE)
-        result = PauseReceipt(**binding.model_dump(), extraction_id=extraction, validation_id=validation,
+        result = PauseReceipt(**paused.binding.model_dump(), extraction_id=extraction, validation_id=validation,
                               transfer_cancelled=not waiting and chat.pending is not None, replayed=waiting)
         if not waiting:
             chat.take_turn()
             receipt.review_pause = paused
         return result
 
-    if not waiting:
-        raise HTTPException(409, "Open the review decision first.", headers=NO_STORE)
+    if not waiting or binding.pause_id != paused.binding.pause_id:
+        raise HTTPException(409, "Reopen the current review decision.", headers=NO_STORE)
     if not brief.permits(binding):
         raise HTTPException(422, "This draft does not support that action.", headers=NO_STORE)
     # Detach before dispatch. A cancelled worker must never leave a consumed

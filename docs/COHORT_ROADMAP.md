@@ -1,5 +1,7 @@
 # Cohort roadmap
 
+**PR #82 review.** Check delayed confirmations after replacing a failed checkpoint for the same brief. Verify that an unavailable pause or decision check hides the date and keeps a critical warning visible.
+
 **W3.5.2 · LangGraph review interrupts.** Pause on the current brief, show the wait in the chatbot and require explicit confirmation to continue the same review. Retire stale pauses on evidence changes and keep retries safe.
 
 **PR #81 review.** Keep corrections actionable at the report and decision limits. Require changed evidence, validate a reopened receipt against the confirmed choice and hide unverified findings after a failed save.

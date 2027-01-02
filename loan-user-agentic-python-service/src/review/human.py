@@ -8,7 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from langsmith import tracing_context
 
-from .decisions import BriefBinding, DecisionRequest
+from .decisions import BriefBinding, DecisionRequest, PauseBinding
 
 
 class _State(TypedDict, total=False):
@@ -20,7 +20,7 @@ def _review(state: _State) -> _State:
     # LangGraph restarts this node on resume. Keep it free of side effects.
     answer = interrupt({"kind": "review_decision", **state["binding"]})
     choice = DecisionRequest.model_validate(answer)
-    if choice.model_dump(include=set(BriefBinding.model_fields)) != state["binding"]:
+    if choice.model_dump(include=set(PauseBinding.model_fields)) != state["binding"]:
         raise ValueError("Decision does not match the paused evidence")
     return {"choice": choice.model_dump()}
 
@@ -35,8 +35,10 @@ class ReviewPause:
         graph.add_edge("reviewer", END)
         self._graph = graph.compile(checkpointer=InMemorySaver(), name="human_review")
         self._config = {"configurable": {"thread_id": str(uuid4())}}
-        self.binding = binding
-        data = binding.model_dump()
+        # A fresh pause can follow a failed resume on the same evidence. Give
+        # each form a public correlation ID separate from LangGraph's IDs.
+        self.binding = PauseBinding(**binding.model_dump(), pause_id=str(uuid4()))
+        data = self.binding.model_dump()
         result = Context().run(self._invoke, {"binding": data})
         pauses = result.get("__interrupt__", ())
         if (len(pauses) != 1 or pauses[0].value != {"kind": "review_decision", **data}

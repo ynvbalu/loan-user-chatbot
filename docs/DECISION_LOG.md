@@ -2,6 +2,10 @@
 
 Status as of 2027-01-01. **Adopted** describes current practice or an agreed direction. **Proposed** needs a decision. **Deferred** has a reason to revisit it later. **Superseded** points to a newer decision. Implementation and test evidence belong in [progress](IMPLEMENTATION_PROGRESS.md).
 
+## D96 · Bind confirmation to the current pause
+
+**Adopted · 2027-01-01.** A failed resume can leave the same brief eligible for a fresh checkpoint. Its evidence fingerprint alone cannot distinguish two attempts. Give each new pause a separate ID, keep it stable on reopen and require it on confirmation. Keep the LangGraph thread and interrupt IDs internal. Recheck findings after a service error and preserve critical warnings.
+
 ## D95 · Pause one verified brief for a human
 
 **Adopted · 2027-01-01.** Keep the brief read-only until the reviewer opens the decision form. Run a separate LangGraph interrupt so resuming never repeats a paid specialist call. Bind the in-memory checkpoint to the current extraction and evidence. Confirm through the existing decision endpoint after rechecking the sources. A changed version requires a fresh pause. Store the resulting decision once and discard the checkpoint. A restart still ends the review.

@@ -27,12 +27,12 @@ export function DecisionStatus({ decision }: { decision: Decision }) {
 }
 
 type Props = {
-  brief: ReviewBrief; url: string; sessionId: string; saving: boolean;
+  brief: ReviewBrief; pauseId: string; url: string; sessionId: string; saving: boolean;
   onBusy: (value: boolean) => void; onBack: () => void;
   onSaved: (decision: Decision) => void; onInvalid: () => void;
 };
 
-export function ReviewerDecision({ brief, sessionId, url, saving, onBusy, onBack, onSaved, onInvalid }: Props) {
+export function ReviewerDecision({ brief, pauseId, sessionId, url, saving, onBusy, onBack, onSaved, onInvalid }: Props) {
   const [action, setAction] = useState<Action>();
   const [reason, setReason] = useState<Reason>();
   const [retry, setRetry] = useState<Choice>();
@@ -48,7 +48,7 @@ export function ReviewerDecision({ brief, sessionId, url, saving, onBusy, onBack
   async function confirm() {
     if (!brief.awaiting_reviewer || active.current || saving || !action || !reason || !allowedReasons(brief, action).includes(reason)) return;
     const choice: Choice = retry ?? {
-      ...briefBinding(brief), decision_id: crypto.randomUUID(), action, reason, confirmed: true,
+      ...briefBinding(brief), pause_id: pauseId, decision_id: crypto.randomUUID(), action, reason, confirmed: true,
     };
     const controller = new AbortController();
     active.current = controller;
@@ -62,8 +62,8 @@ export function ReviewerDecision({ brief, sessionId, url, saving, onBusy, onBack
         body: JSON.stringify(choice),
       });
       if (active.current !== controller) return;
-      if ([409, 410, 412, 422, 503, 504].includes(response.status)) return onInvalid();
-      const result = response.ok && readDecision(await response.json(), brief, choice);
+      if (!response.ok) return onInvalid();
+      const result = readDecision(await response.json(), brief, choice);
       if (!result) throw new Error();
       if (active.current === controller) onSaved(result);
     } catch {

@@ -33,12 +33,20 @@ class DecisionTests(ExceptionFixture):
 
     def pause(self, brief, **headers):
         data = {key: brief["policy"][key] for key in ("revision", "hold_version", "flag_version")}
-        return self.api.post(PAUSE, json=dict(data, brief_id=brief["brief_id"]),
-                             headers={**self.headers, "Content-Type": "application/json", **headers})
+        response = self.api.post(PAUSE, json=dict(data, brief_id=brief["brief_id"]),
+                                 headers={**self.headers, "Content-Type": "application/json", **headers})
+        if response.status_code == 200:
+            self.pause_ids[brief["brief_id"]] = response.json()["pause_id"]
+        return response
+
+    def setUp(self):
+        super().setUp()
+        self.pause_ids = {}
 
     def choose(self, brief, action="accept", reason="verified"):
         p = brief["policy"]
         return dict(decision_id=str(uuid4()), action=action, reason=reason, confirmed=True,
+                    pause_id=self.pause_ids.get(brief["brief_id"], str(uuid4())),
                     brief_id=brief["brief_id"], revision=p["revision"],
                     hold_version=p["hold_version"], flag_version=p["flag_version"])
 
@@ -97,7 +105,7 @@ class DecisionTests(ExceptionFixture):
         draft = self.brief(pause=False)
         valid = dict(brief_id=draft["brief_id"], revision=1, hold_version=0, flag_version=0)
         headers = {**self.headers, "Content-Type": "application/json"}
-        for field in ("thread_id", "interrupt_id", "action", "confirmed"):
+        for field in ("thread_id", "interrupt_id", "pause_id", "action", "confirmed"):
             self.assertEqual(self.api.post(PAUSE, json={**valid, field: "yes"}, headers=headers).status_code, 422)
         duplicate = '{"revision":2,' + json.dumps(valid)[1:]
         self.assertEqual(self.api.post(PAUSE, content=duplicate, headers=headers).status_code, 422)
@@ -138,6 +146,35 @@ class DecisionTests(ExceptionFixture):
         self.assertEqual(self.submit(self.choose(latest)).status_code, 409)
         self.assertEqual(self.pause(latest).status_code, 200)
         self.assertEqual(self.submit(self.choose(latest)).status_code, 200)
+
+    def test_delayed_choice_cannot_consume_a_replacement_pause_on_the_same_brief(self):
+        self.start()
+        draft = self.brief()
+        late = self.choose(draft)
+        with patch.object(self.receipt.review_pause, "resume", side_effect=TimeoutError):
+            self.assertEqual(self.submit(late).status_code, 504)
+        replacement = self.pause(draft).json()
+        self.assertFalse(replacement["replayed"])
+        self.assertNotEqual(replacement["pause_id"], late["pause_id"])
+        pending = self.chat.pending = memory.Transfer("alex", "jack")
+        self.assertEqual(self.submit(late).status_code, 409)
+        self.assertIs(self.chat.pending, pending)
+        self.assertIsNone(self.receipt.current_decision)
+        self.assertTrue(self.pause(draft).json()["replayed"])
+        self.assertEqual(self.submit(self.choose(draft, "escalate", "manual")).status_code, 200)
+
+    def test_require_a_valid_pause_id_and_reject_mismatched_replays(self):
+        self.start()
+        draft = self.brief()
+        choice = self.choose(draft)
+        self.assertEqual(self.submit({k: v for k, v in choice.items() if k != "pause_id"}).status_code, 422)
+        self.assertEqual(self.submit(dict(choice, pause_id="invalid")).status_code, 422)
+        wrong = dict(choice, pause_id=str(uuid4()))
+        self.assertEqual(self.submit(wrong).status_code, 409)
+        self.assertTrue(self.brief(pause=False)["awaiting_reviewer"])
+        self.assertEqual(self.submit(choice).status_code, 200)
+        self.assertEqual(self.submit(wrong).status_code, 409)
+        self.assertTrue(self.submit(choice).json()["replayed"])
 
     def test_failed_resume_requires_fresh_pause_and_expiry_prevents_reuse(self):
         self.start()
