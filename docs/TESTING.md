@@ -4,8 +4,12 @@ On macOS, follow the [Mac developer checks](../MACBOOK_SETUP.md#8-developer-chec
 
 ## Human reviewer decisions
 
-Run the [API tests](../loan-user-agentic-python-service/tests/test_application_decisions.py) and the seven reviewer scenarios in the Mistral Chrome suite with review enabled and live providers off. Check the following behaviors.
+Run the [API tests](../loan-user-agentic-python-service/tests/test_application_decisions.py) and the ten reviewer scenarios in the Mistral Chrome suite with review enabled and live providers off. Check the following behaviors.
 
+- Verify that reading the brief leaves no checkpoint. A direct decision without a pause must fail. Open the form twice concurrently and verify one pending LangGraph interrupt with just the pause ID, brief fingerprint and versions in the state.
+- Simulate a timeout during resume. Reopen the same brief and verify that the new pause ID differs. Confirming the old choice must return 409 while leaving the replacement pause and any pending transfer intact. Check that the widget rejects a wrong pause ID during retry and on a reopened receipt.
+- Return a gateway error while pausing or a server error while saving. Verify the date disappears, a known critical warning remains and the reviewer can recheck the sources.
+- Close without confirming, reopen the same version, then confirm once. Drop a pause response and alter the version on another. The form must wait for a matching receipt. Follow the [manual steps](W3.5.2_REVIEW.md) to see this in the widget.
 - On a 375 px viewport, use the keyboard to request a corrected register. Replacing it updates the date. Accept the new brief, then reopen it and check for a single receipt and no edit controls.
 - Check missing receipts and critical evidence separately. Acceptance stays disabled. Escalating a critical exception preserves the warning and shows that nobody was contacted.
 - Drop a successful response and retry the same decision. Verify the server replays the receipt. Return a stale response and check that the user must verify the sources again.
@@ -13,7 +17,7 @@ Run the [API tests](../loan-user-agentic-python-service/tests/test_application_d
 - Reorder the same hold or flag rows across pages and confirm the requested correction stays open. At ten reports, a flag correction must be unavailable. At the last available decision, verify acceptance or escalation can still close the review.
 - Alter an otherwise valid outcome or timestamp on a reopened receipt and check that the UI keeps the confirmed choice. During a failed decision check, hide the old date while retaining critical attention.
 
-The separate [live walkthrough](W3.5.1_DEMO.md) uses six Mistral calls. Keep the two training PDFs, supporting documents, audio and logs outside Git.
+The [pause and resume walkthrough](W3.5.2_REVIEW.md) uses three live Mistral calls. Compare the waiting message, date and final receipt with the [demo evidence](W3.5.2_INTERRUPTS_EVIDENCE.pdf). The earlier [three-decision walkthrough](W3.5.1_DEMO.md) uses six Mistral calls. Keep training uploads, audio and logs outside Git.
 
 ## Consolidated review brief
 

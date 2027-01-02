@@ -31,6 +31,7 @@ class ReviewBrief(Contract):
                     "check_flag_policy", "check_authority", "check_documents"]
     model_calls: Literal[0] = 0
     can_request_correction: bool
+    awaiting_reviewer: bool = False
     decision: DecisionReceipt | None = None
 
     @computed_field
@@ -38,7 +39,7 @@ class ReviewBrief(Contract):
     def brief_id(self) -> str:
         # Include the cited evidence, not just versions. Rechecking a changed rule
         # can withhold a referral without advancing either document counter.
-        data = self.model_dump(mode="json", exclude={"decision"}, exclude_computed_fields=True)
+        data = self.model_dump(mode="json", exclude={"decision", "awaiting_reviewer"}, exclude_computed_fields=True)
         return sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
     def permits(self, choice: DecisionRequest) -> bool:

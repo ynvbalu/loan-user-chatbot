@@ -1,8 +1,8 @@
 # Week 3 · Loan file review in the existing chatbot
 
-**W3.5.1 · Human reviewer decisions**
+**W3.5.2 · LangGraph review interrupts**
 
-See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). The [current brief](W3.4.5_DEMO.md) and its [reviewer decision](W3.5.1_DEMO.md) last for this session. A replacement application PDF starts a fresh extraction. Saving the case across restarts is still planned.
+See the [Week 3 coverage and submission checklist](WEEK3_COVERAGE.md). The [current brief](W3.4.5_DEMO.md) can [wait for a reviewer](W3.5.2_REVIEW.md) and resume on a [confirmed decision](W3.5.1_DEMO.md) in the same session. A replacement application PDF starts a fresh extraction. Saving the case across restarts is still planned.
 
 Baseline [v2.0.0](https://github.com/ynvbalu/loan-user-chatbot/tree/v2.0.0) at `859b34e`. The architecture below describes the target workflow. See [W3.1.2](#w312--langgraph-foundation) for the first executable slice.
 
@@ -179,6 +179,14 @@ The [service guide](../loan-user-agentic-python-service/README.md#application-ex
 After extraction, ask only about disputed, missing or unverified fields in the existing Application PDF panel. Present conflicts first, with a separate choice for each cited page and value. Accept a typed, validated answer for missing or unverified information. Let the reviewer leave a question open, return to it or correct a prior answer. Always preserve the original quotes and label the source of each answer.
 
 **Acceptance checks.** Bind answers to the current session, validation, extraction and revision. Reject mismatched or expired receipts, stale edits, unsupported fields and invented choices. Exercise replay, recovery after a lost response, new chat, replacement, narrow screens and keyboard controls. Verify the two-page amount conflict and a missing rate with fresh Mistral extraction. Clarification runs locally with no new model request, PDF upload, loan change, deadline, policy inference or durable case. Answering every question still requires a person to check the evidence.
+
+## W3.5.2 · LangGraph review interrupts
+
+**PR #82 checks.** A delayed choice for a failed pause must never consume a replacement checkpoint, even on identical evidence. Verify matching receipts on retry and reopen. Preserve critical warnings and hide findings when the review service or gateway is unavailable.
+
+Opening the brief stays read-only. Choosing **Review decision** pauses a LangGraph run on the verified brief and releases the HTTP request. The reviewer can return to that pause in the same session. A confirmed, permitted choice resumes it once. Disk checkpoints and recovery across restarts follow separately.
+
+**Acceptance checks.** Reject missing pauses, stale evidence and cross-session requests. Check all three decisions, retries, expiry, reset and disabled mode. Verify there is no additional model call, notification or loan write. Show the checkpoint waiting after the dialog closes and the recorded decision after confirmation.
 
 ## W3.5.1 · Human reviewer decisions
 

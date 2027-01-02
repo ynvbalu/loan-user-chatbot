@@ -24,7 +24,7 @@ from src.review import pdf_check
 from src.review.application_fields import ExtractionResult, PageText
 from src.review.brief import ReviewBrief, assemble_brief, checked_flags
 from src.review.clarification import Change, Clarifications, ClarificationState, CurrencyMismatch, StaleRevision
-from src.review.decisions import MAX_DECISIONS, DecisionReceipt, DecisionRequest
+from src.review.decisions import MAX_DECISIONS, BriefBinding, DecisionReceipt, DecisionRequest, PauseReceipt
 from src.review.exception_models import ExceptionDraft, ExceptionResult
 from src.review.flags import MAX_REPORTS, FlagReport, FlagResult, UnverifiedFlagPolicy, validated_reports
 from src.review.holds import HoldRegister
@@ -293,6 +293,7 @@ async def _clarifications(session: UUID, extraction: UUID, validation: UUID,
             receipt.hold_digest = None
             receipt.flag_reports = ()
             receipt.flag_digest = None
+            receipt.review_pause = None
             return result
     except StaleRevision:
         raise HTTPException(409, "Reload the latest answers.", headers=NO_STORE) from None
@@ -382,6 +383,7 @@ async def _apply_holds(request: Request, chat: Conversation, receipt: ReviewRece
     # Commit the replacement only after all checks, while holding the session lock.
     chat.take_turn()
     receipt.hold_register, receipt.hold_digest, receipt.exception_result = register, digest, result
+    receipt.review_pause = None
     return result
 
 
@@ -436,20 +438,67 @@ async def _flags(request: Request, chat: Conversation, receipt: ReviewReceipt, r
     if not replay:
         chat.take_turn()
         receipt.flag_reports, receipt.flag_digest = reports, digest
+        receipt.review_pause = None
     return result
+
+
+async def _review_action(chat: Conversation, receipt: ReviewReceipt, brief: ReviewBrief,
+                         binding: BriefBinding | None) -> ReviewBrief | PauseReceipt | DecisionReceipt:
+    """Called with the session locked and the current sources and versions rechecked."""
+    extraction, validation = brief.policy.extraction_id, brief.policy.validation_id
+    paused = receipt.review_pause
+    current = brief.brief_id
+    waiting = paused is not None and paused.binding.brief_id == current
+    if binding is None:
+        recorded = receipt.current_decision
+        if recorded and recorded.choice.brief_id != current:
+            raise HTTPException(412, "Reviewed evidence has changed.", headers=NO_STORE)
+        return brief.model_copy(update={"decision": recorded.replay() if recorded else None,
+                                        "awaiting_reviewer": waiting})
+    if binding.brief_id != current:
+        raise HTTPException(409, "The brief changed. Reopen it.", headers=NO_STORE)
+    if not isinstance(binding, DecisionRequest):
+        from src.review.human import ReviewPause
+
+        if not waiting:
+            paused = await asyncio.to_thread(ReviewPause, binding)
+            if chat.review_receipt(extraction) is not receipt:
+                raise HTTPException(410, "Review expired.", headers=NO_STORE)
+        result = PauseReceipt(**paused.binding.model_dump(), extraction_id=extraction, validation_id=validation,
+                              transfer_cancelled=not waiting and chat.pending is not None, replayed=waiting)
+        if not waiting:
+            chat.take_turn()
+            receipt.review_pause = paused
+        return result
+
+    if not waiting or binding.pause_id != paused.binding.pause_id:
+        raise HTTPException(409, "Reopen the current review decision.", headers=NO_STORE)
+    if not brief.permits(binding):
+        raise HTTPException(422, "This draft does not support that action.", headers=NO_STORE)
+    # Detach before dispatch. A cancelled worker must never leave a consumed
+    # checkpoint available to the next request. Reopening can start a fresh pause.
+    receipt.review_pause = None
+    choice = await asyncio.to_thread(paused.resume, binding)
+    if chat.review_receipt(extraction) is not receipt:
+        raise HTTPException(410, "Review expired.", headers=NO_STORE)
+    outcome = DecisionReceipt(extraction_id=extraction, validation_id=validation, choice=choice,
+                              transfer_cancelled=chat.pending is not None)
+    chat.take_turn()
+    receipt.reviewer_decisions[choice.decision_id] = outcome
+    return outcome
 
 
 async def _policy(request: Request, response: Response, session: UUID, extraction: UUID,
                   validation: UUID, revision: int, *,
                   mode: Literal["select", "recover", "verify", "exceptions", "recover_exceptions", "holds",
-                                "flags", "recover_flags", "brief", "decision"],
-                  version: int = 0, decision: DecisionRequest | None = None,
-                  ) -> PolicyResult | ExceptionResult | FlagResult | ReviewBrief | DecisionReceipt:
+                                "flags", "recover_flags", "brief", "pause", "decision"],
+                  version: int = 0, binding: BriefBinding | None = None,
+                  ) -> PolicyResult | ExceptionResult | FlagResult | ReviewBrief | PauseReceipt | DecisionReceipt:
     _require_extraction(request, response)
     # FastAPI selects one scalar from repeated headers or query parameters.
     # Reject ambiguous bindings before reading a receipt or reserving a paid call.
     identifiers = ("x-review-session", "x-review-request", "x-validation-request")
-    expected_query = [] if mode in ("select", "decision") else [str(revision)]
+    expected_query = [] if mode in ("select", "pause", "decision") else [str(revision)]
     if (any(len(request.headers.getlist(name)) != 1 for name in identifiers)
             or request.query_params.getlist("revision") != expected_query or revision < 1):
         raise HTTPException(422, "Specify each review identifier and revision once.", headers=NO_STORE)
@@ -480,14 +529,14 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                 raise HTTPException(410, "No matching intake.", headers=NO_STORE)
             # Check membership and expiry before any replay. A retry of an old correction
             # returns its original receipt without consuming a later chat turn.
-            if decision:
-                saved = receipt.reviewer_decisions.get(decision.decision_id)
+            if isinstance(binding, DecisionRequest):
+                saved = receipt.reviewer_decisions.get(binding.decision_id)
                 if saved:
-                    if saved.choice != decision:
+                    if saved.choice != binding:
                         raise HTTPException(409, "Decision ID already used.", headers=NO_STORE)
                     return saved.replay()
-                if receipt.current_decision or len(receipt.reviewer_decisions) >= MAX_DECISIONS:
-                    raise HTTPException(409, "Reopen the latest review.", headers=NO_STORE)
+            if binding and (receipt.current_decision or len(receipt.reviewer_decisions) >= MAX_DECISIONS):
+                raise HTTPException(409, "Reopen the latest review.", headers=NO_STORE)
             if mode in ("holds", "flags") and receipt.current_decision and not receipt.current_decision.permits_edit(mode):
                 raise HTTPException(409, "This review does not allow that change.", headers=NO_STORE)
             current = receipt.clarifications or ClarificationState()
@@ -500,15 +549,15 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                 previous = receipt.policy_result
                 if not previous or receipt.policy_revision != revision:
                     raise HTTPException(410, "No completed policy check.", headers=NO_STORE)
-                if mode in ("brief", "decision"):
+                if mode in ("brief", "pause", "decision"):
                     from src.review.policy import Library
 
                     register = receipt.hold_register
                     versions = {"hold_version": register.version if register else 0,
                                 "flag_version": len(receipt.flag_reports)}
-                    if decision:
-                        stale = (decision.hold_version != versions["hold_version"]
-                                 or decision.flag_version != versions["flag_version"])
+                    if binding:
+                        stale = (binding.hold_version != versions["hold_version"]
+                                 or binding.flag_version != versions["flag_version"])
                     else:
                         stale = any(request.query_params.getlist(k) != [str(v)] for k, v in versions.items())
                     if stale:
@@ -530,19 +579,7 @@ async def _policy(request: Request, response: Response, session: UUID, extractio
                         raise HTTPException(412, "Cannot confirm the review evidence.", headers=NO_STORE) from None
                     if chat.review_receipt(extraction) is not receipt:
                         raise HTTPException(410, "Review expired.", headers=NO_STORE)
-                    if not decision:
-                        if recorded and recorded.choice.brief_id != brief.brief_id:
-                            raise HTTPException(412, "Reviewed evidence has changed.", headers=NO_STORE)
-                        return brief.model_copy(update={"decision": recorded.replay() if recorded else None})
-                    if decision.brief_id != brief.brief_id:
-                        raise HTTPException(409, "The brief changed. Reopen it.", headers=NO_STORE)
-                    if not brief.permits(decision):
-                        raise HTTPException(422, "This draft does not support that action.", headers=NO_STORE)
-                    outcome = DecisionReceipt(extraction_id=extraction, validation_id=validation, choice=decision,
-                                              transfer_cancelled=chat.pending is not None)
-                    chat.take_turn()
-                    receipt.reviewer_decisions[decision.decision_id] = outcome
-                    return outcome
+                    return await _review_action(chat, receipt, brief, binding)
                 if mode in ("verify", "exceptions", "recover_exceptions", "holds", "flags", "recover_flags"):
                     if not previous.checklist:
                         raise HTTPException(422, "No supported policy finding.", headers=NO_STORE)
@@ -639,18 +676,32 @@ async def review_brief(
                          x_validation_request, revision, mode="brief")
 
 
+async def _require_unique_fields(request: Request, body: BriefBinding):
+    if (request.query_params or len(request.headers.getlist("content-type")) != 1
+            or request.headers["content-type"].split(";")[0].strip().lower() != "application/json"
+            or len(json.loads(await request.body(), object_pairs_hook=list)) != len(type(body).model_fields)):
+        raise HTTPException(422, "Submit each review field once.", headers=NO_STORE)
+
+
+@router.post("/application/extract/policy/brief/pause")
+async def pause_brief(
+    request: Request, response: Response, binding: BriefBinding,
+    x_review_session: UUID = Header(), x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
+) -> PauseReceipt:
+    await _require_unique_fields(request, binding)
+    return await _policy(request, response, x_review_session, x_review_request, x_validation_request,
+                         binding.revision, mode="pause", binding=binding)
+
+
 @router.post("/application/extract/policy/brief/decision")
 async def decide_brief(
     request: Request, response: Response, decision: DecisionRequest,
     x_review_session: UUID = Header(), x_review_request: UUID = Header(), x_validation_request: UUID = Header(),
 ) -> DecisionReceipt:
     """Only the explicit reviewer control can submit a decision. No model or loan tools."""
-    if (request.query_params or len(request.headers.getlist("content-type")) != 1
-            or request.headers["content-type"].split(";")[0].strip().lower() != "application/json"
-            or len(json.loads(await request.body(), object_pairs_hook=list)) != len(DecisionRequest.model_fields)):
-        raise HTTPException(422, "Submit each decision field once.", headers=NO_STORE)
+    await _require_unique_fields(request, decision)
     return await _policy(request, response, x_review_session, x_review_request, x_validation_request,
-                         decision.revision, mode="decision", decision=decision)
+                         decision.revision, mode="decision", binding=decision)
 
 
 @router.post("/application/extract/policy/exceptions")

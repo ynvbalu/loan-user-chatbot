@@ -12,7 +12,7 @@ type Action = 'urgent' | 'manual_review' | 'request_receipts' | 'check_flags' | 
   'check_authority' | 'check_documents';
 
 export type ReviewBrief = {
-  brief_id: string; decision: Decision | null; can_request_correction: boolean;
+  brief_id: string; decision: Decision | null; can_request_correction: boolean; awaiting_reviewer: boolean;
   facts: Facts; policy: PolicyResult; review: ExceptionResult | null; flags: FlagResult | null;
   unassessed_report: FlagReport | null; action: Action; model_calls: 0;
 };
@@ -28,7 +28,8 @@ export function readBrief(raw: unknown, current: PolicyResult, intake: Answers, 
   if (!policy || policy.issue !== current.issue || policy.hold_version !== current.hold_version ||
       policy.flag_version !== current.flag_version || policy.flag_urgent !== current.flag_urgent ||
       policy.exception_status !== current.exception_status) return;
-  if (data.decision !== null && !readDecision(data.decision, data)) return;
+  if (typeof data.awaiting_reviewer !== 'boolean' ||
+      (data.decision !== null && (data.awaiting_reviewer || !readDecision(data.decision, data)))) return;
   const request = requestEvidence(fields, intake);
   for (const key of keys) {
     const selected = intake.answers.find(a => a.key === key);
